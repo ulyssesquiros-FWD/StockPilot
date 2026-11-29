@@ -1,0 +1,135 @@
+{
+  "name": "WF-02 - Resumen Diario Tipo de Cambio BCCR",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      },
+      "id": "wf02-daily-cron",
+      "name": "Daily 07:00 CR",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.STOCKPILOT_API_URL + '/api/v1/integrations/bccr/refresh' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.STOCKPILOT_API_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 12000
+        }
+      },
+      "id": "wf02-refresh-bccr",
+      "name": "Refresh BCCR via Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $input.first().json?.data || $input.first().json;\nconst buy = Number(res?.buyRate || 0);\nconst sell = Number(res?.sellRate || 0);\nconst valid = buy > 0 && sell > 0;\nreturn [{\n  json: {\n    valid,\n    buyRate: buy,\n    sellRate: sell,\n    source: res?.source || 'BCCR',\n    referenceDate: res?.referenceDate || new Date().toISOString().slice(0, 10),\n    summaryText: valid\n      ? `Tipo de cambio BCCR (${res?.referenceDate || 'hoy'}): Compra ₡${buy.toFixed(2)} | Venta ₡${sell.toFixed(2)} (${res?.source || 'BCCR'}).`\n      : 'Error validando tasas BCCR obtenidas desde backend.'\n  }\n}];"
+      },
+      "id": "wf02-validate-rate",
+      "name": "Validate Rates & Format Snapshot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.valid }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "wf02-if-valid",
+      "name": "Valid Rate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [980, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.ALERT_SENDER_EMAIL || 'integraciones@stockpilot.local' }}",
+        "toEmail": "={{ $env.ALERT_RECIPIENT_EMAIL || 'compras@stockpilot.local' }}",
+        "subject": "={{ '[StockPilot BCCR] Tipo de cambio USD/CRC actualizado - ' + $json.referenceDate }}",
+        "text": "={{ $json.summaryText }}",
+        "options": {}
+      },
+      "id": "wf02-notify-rate",
+      "name": "Send Daily BCCR Digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1220, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.STOCKPILOT_API_URL + '/api/v1/integrations/n8n-log' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-n8n-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflowCode: 'WF-02', statusCode: 200, outcome: 'success', summary: $node['Validate Rates & Format Snapshot'].json.summaryText }) }}",
+        "options": {}
+      },
+      "id": "wf02-log-backend",
+      "name": "Log BCCR Sync in StockPilot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1460, 220]
+    }
+  ],
+  "connections": {
+    "Daily 07:00 CR": {
+      "main": [[{ "node": "Refresh BCCR via Backend", "type": "main", "index": 0 }]]
+    },
+    "Refresh BCCR via Backend": {
+      "main": [[{ "node": "Validate Rates & Format Snapshot", "type": "main", "index": 0 }]]
+    },
+    "Validate Rates & Format Snapshot": {
+      "main": [[{ "node": "Valid Rate?", "type": "main", "index": 0 }]]
+    },
+    "Valid Rate?": {
+      "main": [[{ "node": "Send Daily BCCR Digest", "type": "main", "index": 0 }], []]
+    },
+    "Send Daily BCCR Digest": {
+      "main": [[{ "node": "Log BCCR Sync in StockPilot", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "wf02-stockpilot-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
