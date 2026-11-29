@@ -1,0 +1,181 @@
+const { sequelize, Sequelize } = require('../config/database');
+
+const Business = require('./Business')(sequelize);
+const User = require('./User')(sequelize);
+const Role = require('./Role')(sequelize);
+const Permission = require('./Permission')(sequelize);
+const RolePermission = require('./RolePermission')(sequelize);
+const BusinessUserRole = require('./BusinessUserRole')(sequelize);
+const UserSession = require('./UserSession')(sequelize);
+const PasswordResetToken = require('./PasswordResetToken')(sequelize);
+const Category = require('./Category')(sequelize);
+const Supplier = require('./Supplier')(sequelize);
+const Location = require('./Location')(sequelize);
+const Product = require('./Product')(sequelize);
+const InventoryBalance = require('./InventoryBalance')(sequelize);
+const InventoryMovement = require('./InventoryMovement')(sequelize);
+const ReplenishmentOrder = require('./ReplenishmentOrder')(sequelize);
+const ReplenishmentOrderItem = require('./ReplenishmentOrderItem')(sequelize);
+const Alert = require('./Alert')(sequelize);
+const IotDevice = require('./IotDevice')(sequelize);
+const SensorCalibration = require('./SensorCalibration')(sequelize);
+const DeviceEvent = require('./DeviceEvent')(sequelize);
+const AiAgentRun = require('./AiAgentRun')(sequelize);
+const ExternalApiLog = require('./ExternalApiLog')(sequelize);
+const AuditLog = require('./AuditLog')(sequelize);
+const LegalDocumentVersion = require('./LegalDocumentVersion')(sequelize);
+const ConsentRecord = require('./ConsentRecord')(sequelize);
+const AccountDeletionRequest = require('./AccountDeletionRequest')(sequelize);
+
+// Auth, Roles & Multi-tenant associations
+Business.hasMany(BusinessUserRole, { foreignKey: 'business_id', as: 'memberships' });
+BusinessUserRole.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+User.hasMany(BusinessUserRole, { foreignKey: 'user_id', as: 'memberships' });
+BusinessUserRole.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+
+Role.hasMany(BusinessUserRole, { foreignKey: 'role_id', as: 'memberships' });
+BusinessUserRole.belongsTo(Role, { foreignKey: 'role_id', as: 'role' });
+
+Role.belongsToMany(Permission, { through: RolePermission, foreignKey: 'role_id', otherKey: 'permission_id', as: 'permissions' });
+Permission.belongsToMany(Role, { through: RolePermission, foreignKey: 'permission_id', otherKey: 'role_id', as: 'roles' });
+
+User.hasMany(UserSession, { foreignKey: 'user_id', as: 'sessions' });
+UserSession.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+Business.hasMany(UserSession, { foreignKey: 'business_id', as: 'sessions' });
+UserSession.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+User.hasMany(PasswordResetToken, { foreignKey: 'user_id', as: 'resetTokens' });
+PasswordResetToken.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+
+// Catalog & Inventory
+Business.hasMany(Category, { foreignKey: 'business_id', as: 'categories' });
+Category.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+Category.hasMany(Category, { foreignKey: 'parent_id', as: 'children' });
+Category.belongsTo(Category, { foreignKey: 'parent_id', as: 'parent' });
+
+Business.hasMany(Supplier, { foreignKey: 'business_id', as: 'suppliers' });
+Supplier.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+Business.hasMany(Location, { foreignKey: 'business_id', as: 'locations' });
+Location.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+Location.hasMany(Location, { foreignKey: 'parent_id', as: 'children' });
+Location.belongsTo(Location, { foreignKey: 'parent_id', as: 'parent' });
+
+Business.hasMany(Product, { foreignKey: 'business_id', as: 'products' });
+Product.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+Category.hasMany(Product, { foreignKey: 'category_id', as: 'products' });
+Product.belongsTo(Category, { foreignKey: 'category_id', as: 'category' });
+Supplier.hasMany(Product, { foreignKey: 'supplier_id', as: 'products' });
+Product.belongsTo(Supplier, { foreignKey: 'supplier_id', as: 'supplier' });
+
+Business.hasMany(InventoryBalance, { foreignKey: 'business_id', as: 'balances' });
+InventoryBalance.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+Product.hasMany(InventoryBalance, { foreignKey: 'product_id', as: 'balances' });
+InventoryBalance.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+Location.hasMany(InventoryBalance, { foreignKey: 'location_id', as: 'balances' });
+InventoryBalance.belongsTo(Location, { foreignKey: 'location_id', as: 'location' });
+
+Business.hasMany(InventoryMovement, { foreignKey: 'business_id', as: 'movements' });
+InventoryMovement.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+Product.hasMany(InventoryMovement, { foreignKey: 'product_id', as: 'movements' });
+InventoryMovement.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+Location.hasMany(InventoryMovement, { foreignKey: 'location_id', as: 'movements' });
+InventoryMovement.belongsTo(Location, { foreignKey: 'location_id', as: 'location' });
+User.hasMany(InventoryMovement, { foreignKey: 'user_id', as: 'movements' });
+InventoryMovement.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+
+// Replenishment & Alerts
+Business.hasMany(ReplenishmentOrder, { foreignKey: 'business_id', as: 'replenishmentOrders' });
+ReplenishmentOrder.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+Supplier.hasMany(ReplenishmentOrder, { foreignKey: 'supplier_id', as: 'replenishmentOrders' });
+ReplenishmentOrder.belongsTo(Supplier, { foreignKey: 'supplier_id', as: 'supplier' });
+User.hasMany(ReplenishmentOrder, { foreignKey: 'requested_by', as: 'requestedOrders' });
+ReplenishmentOrder.belongsTo(User, { foreignKey: 'requested_by', as: 'requester' });
+ReplenishmentOrder.belongsTo(User, { foreignKey: 'approved_by', as: 'approver' });
+ReplenishmentOrder.hasMany(ReplenishmentOrderItem, { foreignKey: 'order_id', as: 'items' });
+ReplenishmentOrderItem.belongsTo(ReplenishmentOrder, { foreignKey: 'order_id', as: 'order' });
+Product.hasMany(ReplenishmentOrderItem, { foreignKey: 'product_id', as: 'replenishmentItems' });
+ReplenishmentOrderItem.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+
+Business.hasMany(Alert, { foreignKey: 'business_id', as: 'alerts' });
+Alert.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+Product.hasMany(Alert, { foreignKey: 'product_id', as: 'alerts' });
+Alert.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+Alert.belongsTo(User, { foreignKey: 'resolved_by', as: 'resolver' });
+
+// IoT Smart Warehouse
+Business.hasMany(IotDevice, { foreignKey: 'business_id', as: 'iotDevices' });
+IotDevice.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+Location.hasMany(IotDevice, { foreignKey: 'location_id', as: 'iotDevices' });
+IotDevice.belongsTo(Location, { foreignKey: 'location_id', as: 'location' });
+Product.hasMany(IotDevice, { foreignKey: 'product_id', as: 'iotDevices' });
+IotDevice.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+
+IotDevice.hasMany(SensorCalibration, { foreignKey: 'device_id', as: 'calibrations' });
+SensorCalibration.belongsTo(IotDevice, { foreignKey: 'device_id', as: 'device' });
+SensorCalibration.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+SensorCalibration.belongsTo(User, { foreignKey: 'calibrated_by', as: 'calibrator' });
+
+IotDevice.hasMany(DeviceEvent, { foreignKey: 'device_id', as: 'events' });
+DeviceEvent.belongsTo(IotDevice, { foreignKey: 'device_id', as: 'device' });
+DeviceEvent.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+DeviceEvent.belongsTo(User, { foreignKey: 'reviewed_by', as: 'reviewer' });
+DeviceEvent.belongsTo(InventoryMovement, { foreignKey: 'movement_id', as: 'movement' });
+
+// AI, External APIs & Governance
+Business.hasMany(AiAgentRun, { foreignKey: 'business_id', as: 'aiRuns' });
+AiAgentRun.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+User.hasMany(AiAgentRun, { foreignKey: 'user_id', as: 'aiRuns' });
+AiAgentRun.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+
+Business.hasMany(ExternalApiLog, { foreignKey: 'business_id', as: 'externalApiLogs' });
+ExternalApiLog.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+Business.hasMany(AuditLog, { foreignKey: 'business_id', as: 'auditLogs' });
+AuditLog.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+User.hasMany(AuditLog, { foreignKey: 'user_id', as: 'auditLogs' });
+AuditLog.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+
+LegalDocumentVersion.hasMany(ConsentRecord, { foreignKey: 'document_version_id', as: 'consents' });
+ConsentRecord.belongsTo(LegalDocumentVersion, { foreignKey: 'document_version_id', as: 'documentVersion' });
+User.hasMany(ConsentRecord, { foreignKey: 'user_id', as: 'consents' });
+ConsentRecord.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+Business.hasMany(ConsentRecord, { foreignKey: 'business_id', as: 'consents' });
+ConsentRecord.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+User.hasMany(AccountDeletionRequest, { foreignKey: 'user_id', as: 'deletionRequests' });
+AccountDeletionRequest.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+Business.hasMany(AccountDeletionRequest, { foreignKey: 'business_id', as: 'deletionRequests' });
+AccountDeletionRequest.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+module.exports = {
+  sequelize,
+  Sequelize,
+  Business,
+  User,
+  Role,
+  Permission,
+  RolePermission,
+  BusinessUserRole,
+  UserSession,
+  PasswordResetToken,
+  Category,
+  Supplier,
+  Location,
+  Product,
+  InventoryBalance,
+  InventoryMovement,
+  ReplenishmentOrder,
+  ReplenishmentOrderItem,
+  Alert,
+  IotDevice,
+  SensorCalibration,
+  DeviceEvent,
+  AiAgentRun,
+  ExternalApiLog,
+  AuditLog,
+  LegalDocumentVersion,
+  ConsentRecord,
+  AccountDeletionRequest
+};
