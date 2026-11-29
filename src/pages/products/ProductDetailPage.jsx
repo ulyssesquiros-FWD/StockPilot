@@ -114,7 +114,7 @@ export default function ProductDetailPage() {
           <Button
             variant="outline"
             icon={<ArrowLeftRight size={16} />}
-            onClick={() => navigate('/movimientos')}
+            onClick={() => navigate('/movimientos', { state: { preselectedProductId: product.id, openCreateModal: true } })}
           >
             Registrar Movimiento
           </Button>
