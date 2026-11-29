@@ -8,3 +8,4 @@
 | PR-01 | `feature/project-audit` | `develop` | `docs(audit): repository audit, 44-mockup matrix, traceability matrix & GitHub templates` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
 | PR-02 | `feature/backend-architecture` | `develop` | `feat(backend): initialize Express layered architecture, security middlewares & CI` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
 | PR-03 | `feature/database-mysql` | `develop` | `feat(database): add 26-table 3FN Sequelize schema, migrations, seeds and ER docs` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
+| PR-04 | `feature/authentication-jwt` | `develop` | `feat(auth): implement bcrypt/JWT authentication, sessions, password reset & tests` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
