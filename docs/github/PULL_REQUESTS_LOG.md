@@ -22,3 +22,5 @@
 | PR-13 | `feature/stockpilot-ui-mockups` | `develop` | `feat(frontend): rebuild SaaS UI across 44 mockups connected to Express API` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
 
 | PR-14 | `feature/testing` | `develop` | `test(qa): complete T-01..T-12 suites, security docs and traceability matrices` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
+
+| PR-15 | `release/v1.0.0` | `main` | `chore(release): prepare StockPilot SaaS v1.0.0 release documentation` | Preparada localmente desde `develop` (`main` intacta en `a7d7970`) | Pendiente de push / PR final |
