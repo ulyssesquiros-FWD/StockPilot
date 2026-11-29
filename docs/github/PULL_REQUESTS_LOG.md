@@ -16,3 +16,5 @@
 | PR-09 | `feature/ai-agents` | `develop` | `feat(ai): implement DeepSeek adapter & 8 auditable backend AI agents (AG-01..AG-08)` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
 | PR-10 | `feature/smart-warehouse-iot` | `develop` | `feat(iot): implement Smart Warehouse devices, calibrations, human review & ESP32 sketch` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
 | PR-11 | `feature/governance` | `develop` | `feat(governance): implement Ley 8968 privacy, terms, consents, verified deletion & audit` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
+
+| PR-12 | `feature/n8n-workflows` | `develop` | `feat(n8n): add WF-01, WF-02 and WF-03 academic automation workflows` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |

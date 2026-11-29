@@ -1,0 +1,128 @@
+{
+  "name": "WF-03 - Orquestación de Eliminación de Cuenta (Ley 8968)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "stockpilot-account-deletion",
+        "options": {}
+      },
+      "id": "wf03-webhook",
+      "name": "Webhook Deletion Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst requestId = body.requestId;\nconst verified = Boolean(body.identityVerifiedAt);\nconst businessId = body.businessId || null;\nreturn [{\n  json: {\n    requestId,\n    businessId,\n    verified,\n    retentionReason: body.retentionReason || 'Pendiente de revisión',\n    readyToProcess: Boolean(requestId && verified)\n  }\n}];"
+      },
+      "id": "wf03-verify-payload",
+      "name": "Verify Identity & Retention Metadata",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.readyToProcess }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "wf03-if-verified",
+      "name": "Identity Verified?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.STOCKPILOT_API_URL + '/api/v1/governance/deletion-requests/' + $json.requestId + '/process' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.STOCKPILOT_API_TOKEN }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wf03-process-anonymization",
+      "name": "Invoke PII Anonymization in Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [980, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.STOCKPILOT_API_URL + '/api/v1/integrations/n8n-log' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-n8n-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflowCode: 'WF-03', statusCode: 200, outcome: 'success', summary: 'Solicitud de eliminación #' + $node['Verify Identity & Retention Metadata'].json.requestId + ' procesada (anonimización PII)', businessId: $node['Verify Identity & Retention Metadata'].json.businessId }) }}",
+        "options": {}
+      },
+      "id": "wf03-log-closure",
+      "name": "Record Auditable Closure Log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1240, 220]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.ALERT_SENDER_EMAIL || 'privacidad@stockpilot.local' }}",
+        "toEmail": "={{ $env.ALERT_RECIPIENT_EMAIL || 'auditoria@stockpilot.local' }}",
+        "subject": "={{ '[StockPilot Gobernanza] Cierre de solicitud de eliminación #' + $node['Verify Identity & Retention Metadata'].json.requestId }}",
+        "text": "={{ 'Se completó el flujo Ley N.° 8968 para la solicitud #' + $node['Verify Identity & Retention Metadata'].json.requestId + '. Detalle de retención: ' + $node['Verify Identity & Retention Metadata'].json.retentionReason }}",
+        "options": {}
+      },
+      "id": "wf03-notify-closure",
+      "name": "Notify Compliance Closure",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1480, 220]
+    }
+  ],
+  "connections": {
+    "Webhook Deletion Request": {
+      "main": [[{ "node": "Verify Identity & Retention Metadata", "type": "main", "index": 0 }]]
+    },
+    "Verify Identity & Retention Metadata": {
+      "main": [[{ "node": "Identity Verified?", "type": "main", "index": 0 }]]
+    },
+    "Identity Verified?": {
+      "main": [[{ "node": "Invoke PII Anonymization in Backend", "type": "main", "index": 0 }], []]
+    },
+    "Invoke PII Anonymization in Backend": {
+      "main": [[{ "node": "Record Auditable Closure Log", "type": "main", "index": 0 }]]
+    },
+    "Record Auditable Closure Log": {
+      "main": [[{ "node": "Notify Compliance Closure", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "wf03-stockpilot-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
