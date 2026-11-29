@@ -1,5 +1,6 @@
 const express = require('express');
 const { testDatabaseConnection } = require('../config/database');
+const authRoutes = require('./authRoutes');
 
 const router = express.Router();
 
@@ -21,5 +22,7 @@ router.get('/health', async (req, res) => {
     requestId: req.requestId
   });
 });
+
+router.use('/auth', authRoutes);
 
 module.exports = router;

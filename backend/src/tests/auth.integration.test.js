@@ -1,0 +1,113 @@
+process.env.NODE_ENV = 'test';
+process.env.DB_DIALECT = 'sqlite';
+process.env.DB_STORAGE = ':memory:';
+
+const request = require('supertest');
+const createApp = require('../app');
+const models = require('../models');
+const { resetAndSeedTestDatabase } = require('./helpers/testDb');
+
+describe('T-01 Authentication, JWT, bcrypt & Password Recovery', () => {
+  const app = createApp();
+
+  beforeAll(async () => {
+    await resetAndSeedTestDatabase();
+  });
+
+  afterAll(async () => {
+    await models.sequelize.close();
+  });
+
+  test('POST /api/v1/auth/register creates company, admin user, consent records and returns JWT', async () => {
+    const res = await request(app)
+      .post('/api/v1/auth/register')
+      .send({
+        fullName: 'Laura Méndez',
+        email: 'laura@nuevapyme.cr',
+        password: 'Password123!',
+        businessName: 'Distribuidora Nueva PYME',
+        acceptTerms: true
+      });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.token).toBeTruthy();
+    expect(res.body.data.user.role).toBe('admin');
+    expect(res.body.data.user.businessName).toBe('Distribuidora Nueva PYME');
+
+    const dbUser = await models.User.findOne({ where: { email: 'laura@nuevapyme.cr' } });
+    expect(dbUser.password_hash).not.toBe('Password123!');
+    expect(dbUser.password_hash.startsWith('$2')).toBe(true);
+
+    const consents = await models.ConsentRecord.findAll({ where: { user_id: dbUser.id } });
+    expect(consents.length).toBe(2);
+  });
+
+  test('POST /api/v1/auth/login validates bcrypt credentials and rejects invalid passwords', async () => {
+    const badRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'admin@stockpilot.com', password: 'WrongPassword!' });
+
+    expect(badRes.statusCode).toBe(401);
+    expect(badRes.body.success).toBe(false);
+
+    const okRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'admin@stockpilot.com', password: 'Admin123!' });
+
+    expect(okRes.statusCode).toBe(200);
+    expect(okRes.body.data.token).toBeTruthy();
+    expect(okRes.body.data.user.role).toBe('admin');
+  });
+
+  test('POST /api/v1/auth/logout revokes session token immediately', async () => {
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'manager@stockpilot.com', password: 'Manager123!' });
+    const token = loginRes.body.data.token;
+
+    const meBefore = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${token}`);
+    expect(meBefore.statusCode).toBe(200);
+
+    const logoutRes = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Authorization', `Bearer ${token}`);
+    expect(logoutRes.statusCode).toBe(200);
+
+    const meAfter = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${token}`);
+    expect(meAfter.statusCode).toBe(401);
+  });
+
+  test('POST /api/v1/auth/forgot-password & reset-password updates password hash and invalidates old sessions', async () => {
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'operator@stockpilot.com', password: 'Operator123!' });
+    const oldToken = loginRes.body.data.token;
+
+    const forgotRes = await request(app)
+      .post('/api/v1/auth/forgot-password')
+      .send({ email: 'operator@stockpilot.com' });
+    expect(forgotRes.statusCode).toBe(200);
+    const resetToken = forgotRes.body.data.demoResetToken;
+    expect(resetToken).toBeTruthy();
+
+    const resetRes = await request(app)
+      .post('/api/v1/auth/reset-password')
+      .send({ token: resetToken, newPassword: 'NewOperatorPassword1!' });
+    expect(resetRes.statusCode).toBe(200);
+
+    const oldMe = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${oldToken}`);
+    expect(oldMe.statusCode).toBe(401);
+
+    const newLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'operator@stockpilot.com', password: 'NewOperatorPassword1!' });
+    expect(newLogin.statusCode).toBe(200);
+  });
+});
