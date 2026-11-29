@@ -1,0 +1,96 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [develop, main, 'feature/**', 'fix/**', 'release/**']
+  pull_request:
+    branches: [develop, main]
+
+jobs:
+  frontend:
+    name: Frontend Lint, Test & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run linter (oxlint)
+        run: npm run lint
+
+      - name: Run frontend unit & component tests
+        run: npm test -- --watchAll=false
+
+      - name: Build production bundle
+        run: npm run build
+        env:
+          VITE_API_URL: /api/v1
+
+  backend:
+    name: Backend MySQL Migrate, Seed & Integration Tests
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: stockpilot_ci_password
+          MYSQL_DATABASE: stockpilot_test_db
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping -h 127.0.0.1 -pstockpilot_ci_password" --health-interval=10s --health-timeout=5s --health-retries=5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm --prefix backend install
+
+      - name: Run MySQL migrations
+        run: npm --prefix backend run db:migrate
+        env:
+          NODE_ENV: test
+          DB_DIALECT: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_NAME: stockpilot_test_db
+          DB_USER: root
+          DB_PASSWORD: stockpilot_ci_password
+
+      - name: Run MySQL seeders
+        run: npm --prefix backend run db:seed
+        env:
+          NODE_ENV: test
+          DB_DIALECT: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_NAME: stockpilot_test_db
+          DB_USER: root
+          DB_PASSWORD: stockpilot_ci_password
+
+      - name: Run backend test suite against MySQL
+        run: npm --prefix backend test
+        env:
+          NODE_ENV: test
+          DB_DIALECT: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_NAME: stockpilot_test_db
+          DB_USER: root
+          DB_PASSWORD: stockpilot_ci_password
+          JWT_SECRET: ci_test_jwt_secret_minimum_32_characters_long
+          IOT_SHARED_PEPPER: ci_test_iot_pepper
