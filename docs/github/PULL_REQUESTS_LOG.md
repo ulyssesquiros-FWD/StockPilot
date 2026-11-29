@@ -11,3 +11,4 @@
 | PR-04 | `feature/authentication-jwt` | `develop` | `feat(auth): implement bcrypt/JWT authentication, sessions, password reset & tests` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
 | PR-05 | `feature/multi-tenant-rbac` | `develop` | `feat(rbac): implement 5-role permissions, strict tenant isolation & user/settings API` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
 | PR-06 | `feature/inventory-management` | `develop` | `feat(inventory): implement catalog, locations, balances, transactional Kardex & scanner` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
+| PR-07 | `feature/suppliers-alerts-reports` | `develop` | `feat(operations): implement suppliers, replenishment approvals, alerts, dashboard & reports` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |

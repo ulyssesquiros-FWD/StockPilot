@@ -93,7 +93,7 @@ async function listMovements(businessId, query = {}) {
     referenceCode: m.reference_code || '',
     notes: m.notes || '',
     idempotencyKey: m.idempotency_key,
-    createdAt: m.created_at
+    createdAt: m.createdAt || m.created_at
   }));
 
   if (query.search) {
@@ -142,7 +142,7 @@ async function createMovement(businessId, actorUser, payload, externalTx = null)
           stockAfter: Number(existingMovement.stock_after),
           source: existingMovement.source,
           idempotencyKey: existingMovement.idempotency_key,
-          createdAt: existingMovement.created_at
+          createdAt: existingMovement.createdAt || existingMovement.created_at
         }
       };
     }
@@ -274,7 +274,7 @@ async function createMovement(businessId, actorUser, payload, externalTx = null)
         source: movement.source,
         reason: movement.reason,
         idempotencyKey: movement.idempotency_key,
-        createdAt: movement.created_at
+        createdAt: movement.createdAt || movement.created_at
       }
     };
   };
