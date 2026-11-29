@@ -13,3 +13,4 @@
 | PR-06 | `feature/inventory-management` | `develop` | `feat(inventory): implement catalog, locations, balances, transactional Kardex & scanner` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
 | PR-07 | `feature/suppliers-alerts-reports` | `develop` | `feat(operations): implement suppliers, replenishment approvals, alerts, dashboard & reports` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
 | PR-08 | `feature/external-integrations` | `develop` | `feat(integrations): implement BCCR & Open Food Facts backend services with cache & logs` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
+| PR-09 | `feature/ai-agents` | `develop` | `feat(ai): implement DeepSeek adapter & 8 auditable backend AI agents (AG-01..AG-08)` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
