@@ -4,6 +4,7 @@ import productService from '../services/productService';
 import movementService from '../services/movementService';
 import alertService from '../services/alertService';
 import categoryService from '../services/categoryService';
+import supplierService from '../services/supplierService';
 import {
   getActiveSession,
   saveSession,
@@ -72,12 +73,13 @@ export default function useAI() {
     setError(null);
 
     try {
-      // Gather live context to feed the AI (products, movements, alerts, categories)
-      const [products, movements, alerts, categories] = await Promise.all([
+      // Gather live context to feed the AI (products, movements, alerts, categories, suppliers)
+      const [products, movements, alerts, categories, suppliers] = await Promise.all([
         productService.getAll().catch(() => []),
         movementService.getAll().catch(() => []),
         alertService.getAll().catch(() => []),
-        categoryService.getAll().catch(() => [])
+        categoryService.getAll().catch(() => []),
+        supplierService.getAll().catch(() => [])
       ]);
 
       const result = await aiService.askAssistant(
@@ -86,7 +88,8 @@ export default function useAI() {
           products,
           movements,
           alerts,
-          categories
+          categories,
+          suppliers
         },
         currentSession.sessionId
       );

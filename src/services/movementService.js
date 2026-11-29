@@ -83,6 +83,40 @@ export const movementService = {
     return { movement: createdMovement, product: updatedProduct };
   },
 
+  /**
+   * Register multiple inventory movements in batch
+   */
+  async createBatch(movementsArray, user = null) {
+    if (!Array.isArray(movementsArray) || movementsArray.length === 0) {
+      throw new Error('La lista de movimientos no puede estar vacía.');
+    }
+
+    const results = [];
+    const errors = [];
+
+    for (let i = 0; i < movementsArray.length; i++) {
+      const item = movementsArray[i];
+      try {
+        const res = await this.create(item, user);
+        results.push(res);
+      } catch (err) {
+        errors.push({
+          index: i,
+          item,
+          error: err.message || 'Error al procesar movimiento'
+        });
+      }
+    }
+
+    return {
+      total: movementsArray.length,
+      successCount: results.length,
+      failedCount: errors.length,
+      results,
+      errors
+    };
+  },
+
   async delete(id) {
     return await apiClient.delete(`/movements/${id}`);
   }
