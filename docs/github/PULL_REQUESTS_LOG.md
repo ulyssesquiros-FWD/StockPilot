@@ -1,0 +1,8 @@
+# Bitácora de Pull Requests — StockPilot
+
+> **Estado de conexión remota:** Durante la ejecución en el entorno local, `gh auth status` reportó sesión no autenticada y el sandbox no cuenta con acceso de red. Por ello, cada rama `feature/*` y `release/v1.0.0` se preparó e integró localmente hacia `develop` con merge commits `--no-ff` limpios (conservando intacta `main`), y aquí se documentan los Pull Requests listos para abrir o revisar en GitHub una vez que el usuario autentique `gh` y haga `git push`.
+
+| # | Rama origen | Rama destino | Título del PR | Estado local | Estado remoto GitHub |
+|---|---|---|---|---|---|
+| PR-00 | `feature/preserve-local-enhancements` | `develop` | `feat(movements): preserve local batch movements, import modal and AI workflow updates` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
+| PR-01 | `feature/project-audit` | `develop` | `docs(audit): repository audit, 44-mockup matrix, traceability matrix & GitHub templates` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
