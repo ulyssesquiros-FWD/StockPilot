@@ -4,6 +4,12 @@ const authRoutes = require('./authRoutes');
 const userRoutes = require('./userRoutes');
 const roleRoutes = require('./roleRoutes');
 const settingsRoutes = require('./settingsRoutes');
+const categoryRoutes = require('./categoryRoutes');
+const locationRoutes = require('./locationRoutes');
+const productRoutes = require('./productRoutes');
+const balanceRoutes = require('./balanceRoutes');
+const movementRoutes = require('./movementRoutes');
+const scanRoutes = require('./scanRoutes');
 
 const router = express.Router();
 
@@ -30,5 +36,11 @@ router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
 router.use('/roles', roleRoutes);
 router.use('/settings', settingsRoutes);
+router.use('/categories', categoryRoutes);
+router.use('/locations', locationRoutes);
+router.use('/products', productRoutes);
+router.use('/balances', balanceRoutes);
+router.use('/movements', movementRoutes);
+router.use('/scan', scanRoutes);
 
 module.exports = router;
