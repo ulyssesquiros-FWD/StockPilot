@@ -1,0 +1,469 @@
+const crypto = require('crypto');
+const models = require('../../models');
+const AppError = require('../../utils/AppError');
+const { hashDeviceKey } = require('../../seeders/seedDemoData');
+const { recordAudit } = require('../auditService');
+const movementService = require('../inventory/movementService');
+
+function computeStabilizedWeight(weightValueKg, readings = []) {
+  if (!Array.isArray(readings) || readings.length === 0) {
+    return { stabilizedKg: Number(weightValueKg), stable: true, spreadKg: 0 };
+  }
+  const nums = readings.map(Number).filter(n => Number.isFinite(n));
+  if (nums.length === 0) {
+    return { stabilizedKg: Number(weightValueKg), stable: true, spreadKg: 0 };
+  }
+  const min = Math.min(...nums);
+  const max = Math.max(...nums);
+  const avg = nums.reduce((a, b) => a + b, 0) / nums.length;
+  const spreadKg = Number((max - min).toFixed(4));
+  return {
+    stabilizedKg: Number(avg.toFixed(3)),
+    stable: spreadKg <= 0.03,
+    spreadKg
+  };
+}
+
+async function getOverview(businessId) {
+  const [devices, events, locations] = await Promise.all([
+    listDevices(businessId),
+    listEvents(businessId),
+    models.Location.findAll({ where: { business_id: businessId }, order: [['id', 'ASC']] })
+  ]);
+
+  const pendingEvents = events.filter(e => e.status === 'pending_review');
+  return {
+    devices,
+    events: events.slice(0, 20),
+    pendingCount: pendingEvents.length,
+    locations: locations.map(l => ({
+      id: l.id,
+      code: l.code,
+      name: l.name,
+      locationType: l.location_type,
+      status: l.status
+    }))
+  };
+}
+
+async function listDevices(businessId) {
+  const devices = await models.IotDevice.findAll({
+    where: { business_id: businessId },
+    include: [
+      { model: models.Location, as: 'location', attributes: ['id', 'code', 'name'] },
+      { model: models.Product, as: 'product', attributes: ['id', 'sku', 'name', 'qr_code', 'barcode'] },
+      { model: models.SensorCalibration, as: 'calibrations', where: { active: true }, required: false }
+    ],
+    order: [['id', 'ASC']]
+  });
+
+  return devices.map(d => {
+    const activeCal = d.calibrations?.[0] || null;
+    return {
+      id: d.id,
+      deviceCode: d.device_code,
+      deviceType: d.device_type,
+      cameraCode: d.camera_code || null,
+      sensorCapacityKg: Number(d.sensor_capacity_kg),
+      status: d.status,
+      lastSeenAt: d.last_seen_at,
+      locationId: d.location_id,
+      locationCode: d.location?.code || '',
+      locationName: d.location?.name || '',
+      productId: d.product_id,
+      productName: d.product?.name || 'Sin producto asociado',
+      productSku: d.product?.sku || '',
+      calibrated: Boolean(activeCal),
+      activeCalibration: activeCal
+        ? {
+            id: activeCal.id,
+            unitWeightKg: Number(activeCal.unit_weight_kg),
+            minChangeThresholdKg: Number(activeCal.min_change_threshold_kg),
+            referenceWeight: Number(activeCal.reference_weight),
+            calibratedAt: activeCal.calibrated_at
+          }
+        : null
+    };
+  });
+}
+
+async function registerDevice(businessId, actorUser, payload) {
+  const location = await models.Location.findOne({
+    where: { id: payload.locationId, business_id: businessId }
+  });
+  if (!location) throw AppError.notFound('Ubicación no encontrada en esta empresa.');
+
+  if (payload.productId) {
+    const prod = await models.Product.findOne({
+      where: { id: payload.productId, business_id: businessId, active: true }
+    });
+    if (!prod) throw AppError.notFound('Producto asociado no encontrado.');
+  }
+
+  const rawApiKey = `sp_iot_${crypto.randomBytes(16).toString('hex')}`;
+  const device = await models.IotDevice.create({
+    business_id: businessId,
+    location_id: location.id,
+    product_id: payload.productId || null,
+    device_code: payload.deviceCode.toUpperCase(),
+    device_type: payload.deviceType || 'esp32_hx711',
+    camera_code: payload.cameraCode || null,
+    sensor_capacity_kg: payload.sensorCapacityKg ?? 5.0,
+    api_key_hash: hashDeviceKey(rawApiKey),
+    status: 'online',
+    last_seen_at: new Date()
+  });
+
+  await recordAudit({
+    businessId,
+    userId: actorUser.id,
+    action: 'REGISTER_IOT_DEVICE',
+    entityType: 'iot_device',
+    entityId: device.id,
+    afterData: { deviceCode: device.device_code, locationId: location.id }
+  });
+
+  return {
+    device: (await listDevices(businessId)).find(d => d.id === device.id),
+    deviceApiKey: rawApiKey
+  };
+}
+
+async function listCalibrations(businessId, deviceId) {
+  const device = await models.IotDevice.findOne({
+    where: { id: deviceId, business_id: businessId }
+  });
+  if (!device) throw AppError.notFound('Dispositivo IoT no encontrado.');
+
+  const rows = await models.SensorCalibration.findAll({
+    where: { business_id: businessId, device_id: device.id },
+    include: [{ model: models.User, as: 'calibrator', attributes: ['id', 'full_name'] }],
+    order: [['calibrated_at', 'DESC']]
+  });
+
+  return rows.map(c => ({
+    id: c.id,
+    deviceId: c.device_id,
+    productId: c.product_id,
+    referenceWeight: Number(c.reference_weight),
+    unitWeightKg: Number(c.unit_weight_kg),
+    minChangeThresholdKg: Number(c.min_change_threshold_kg),
+    rawValue: Number(c.raw_value),
+    factor: Number(c.factor),
+    active: c.active,
+    calibratedBy: c.calibrator?.full_name || 'Sistema',
+    calibratedAt: c.calibrated_at
+  }));
+}
+
+async function saveCalibration(businessId, deviceId, actorUser, payload) {
+  const device = await models.IotDevice.findOne({
+    where: { id: deviceId, business_id: businessId }
+  });
+  if (!device) throw AppError.notFound('Dispositivo IoT no encontrado.');
+
+  const rawValue = payload.rawValue ?? Math.round(payload.referenceWeight * 100000);
+  const factor = rawValue !== 0 ? Number((payload.referenceWeight / rawValue).toFixed(6)) : 1;
+
+  return await models.sequelize.transaction(async (transaction) => {
+    await models.SensorCalibration.update(
+      { active: false },
+      { where: { business_id: businessId, device_id: device.id, active: true }, transaction }
+    );
+
+    const cal = await models.SensorCalibration.create(
+      {
+        business_id: businessId,
+        device_id: device.id,
+        product_id: payload.productId ?? device.product_id,
+        reference_weight: payload.referenceWeight,
+        unit_weight_kg: payload.unitWeightKg,
+        min_change_threshold_kg: payload.minChangeThresholdKg ?? 0.08,
+        raw_value: rawValue,
+        factor,
+        active: true,
+        calibrated_by: actorUser.id,
+        calibrated_at: new Date()
+      },
+      { transaction }
+    );
+
+    if (payload.productId) {
+      await device.update({ product_id: payload.productId }, { transaction });
+    }
+
+    await recordAudit({
+      businessId,
+      userId: actorUser.id,
+      action: 'CALIBRATE_IOT_SENSOR',
+      entityType: 'sensor_calibration',
+      entityId: cal.id,
+      afterData: { deviceCode: device.device_code, unitWeightKg: payload.unitWeightKg },
+      transaction
+    });
+
+    return cal;
+  });
+}
+
+async function listEvents(businessId, query = {}) {
+  const where = { business_id: businessId };
+  if (query.status) where.status = query.status;
+
+  const events = await models.DeviceEvent.findAll({
+    where,
+    include: [
+      {
+        model: models.IotDevice,
+        as: 'device',
+        attributes: ['id', 'device_code', 'camera_code'],
+        include: [{ model: models.Location, as: 'location', attributes: ['id', 'code', 'name'] }]
+      },
+      { model: models.Product, as: 'product', attributes: ['id', 'sku', 'name', 'qr_code', 'barcode'] },
+      { model: models.User, as: 'reviewer', attributes: ['id', 'full_name'] }
+    ],
+    order: [['captured_at', 'DESC'], ['id', 'DESC']]
+  });
+
+  return events.map(e => ({
+    id: e.id,
+    eventCode: e.event_code,
+    eventKey: e.event_key,
+    deviceId: e.device_id,
+    deviceCode: e.device?.device_code || '',
+    locationId: e.device?.location?.id || null,
+    locationName: e.device?.location?.name || '',
+    productId: e.product_id,
+    productName: e.product?.name || 'Producto no identificado',
+    productSku: e.product?.sku || '',
+    weightBeforeKg: e.weight_before_kg !== null ? Number(e.weight_before_kg) : null,
+    weightValueKg: Number(e.weight_value_kg),
+    weightDeltaKg: e.weight_delta_kg !== null ? Number(e.weight_delta_kg) : null,
+    estimatedUnits: e.estimated_units,
+    barcode: e.barcode || '',
+    qrDetected: e.qr_detected || '',
+    cameraEvidenceNote: e.camera_evidence_note || '',
+    confidence: Number(e.confidence),
+    status: e.status,
+    capturedAt: e.captured_at,
+    reviewedBy: e.reviewer?.full_name || null,
+    reviewedAt: e.reviewed_at,
+    movementId: e.movement_id
+  }));
+}
+
+async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload }) {
+  let device = null;
+  if (deviceKey) {
+    const keyHash = hashDeviceKey(deviceKey);
+    device = await models.IotDevice.findOne({
+      where: {
+        api_key_hash: keyHash,
+        ...(payload.deviceCode ? { device_code: payload.deviceCode.toUpperCase() } : {})
+      }
+    });
+    if (!device) {
+      throw AppError.unauthorized('Credencial X-Device-Key inválida para dispositivo IoT.');
+    }
+  } else {
+    device = await models.IotDevice.findOne({
+      where: {
+        business_id: tenantId,
+        ...(payload.deviceId ? { id: payload.deviceId } : { device_code: String(payload.deviceCode || '').toUpperCase() })
+      }
+    });
+    if (!device) {
+      throw AppError.notFound('Dispositivo IoT no encontrado en la empresa.');
+    }
+  }
+
+  const businessId = device.business_id;
+  const eventKey = payload.eventKey || `iot-${device.id}-${crypto.randomUUID()}`;
+
+  // Idempotency guard
+  const existing = await models.DeviceEvent.findOne({ where: { event_key: eventKey } });
+  if (existing) {
+    return {
+      idempotentReplay: true,
+      stockModified: false,
+      event: (await listEvents(businessId)).find(e => e.id === existing.id)
+    };
+  }
+
+  const { stabilizedKg, stable } = computeStabilizedWeight(payload.weightValueKg, payload.readings);
+  await device.update({ status: 'online', last_seen_at: new Date() });
+
+  const activeCalibration = await models.SensorCalibration.findOne({
+    where: { business_id: businessId, device_id: device.id, active: true },
+    order: [['calibrated_at', 'DESC']]
+  });
+
+  const previousEvent = await models.DeviceEvent.findOne({
+    where: { business_id: businessId, device_id: device.id },
+    order: [['captured_at', 'DESC'], ['id', 'DESC']]
+  });
+
+  const weightBefore = payload.weightBeforeKg ?? (previousEvent ? Number(previousEvent.weight_value_kg) : stabilizedKg);
+  const weightDelta = Number((stabilizedKg - weightBefore).toFixed(3));
+
+  let matchedProduct = null;
+  if (payload.qrDetected || payload.barcode) {
+    matchedProduct = await models.Product.findOne({
+      where: {
+        business_id: businessId,
+        active: true,
+        ...(payload.qrDetected ? { qr_code: payload.qrDetected } : { barcode: payload.barcode })
+      }
+    });
+  }
+  if (!matchedProduct && (activeCalibration?.product_id || device.product_id)) {
+    matchedProduct = await models.Product.findByPk(activeCalibration?.product_id || device.product_id);
+  }
+
+  let estimatedUnits = null;
+  let confidence = 0.25;
+
+  if (activeCalibration && Number(activeCalibration.unit_weight_kg) > 0) {
+    const absDelta = Math.abs(weightDelta);
+    const threshold = Number(activeCalibration.min_change_threshold_kg || 0.08);
+    if (absDelta >= threshold) {
+      estimatedUnits = Math.max(1, Math.round(absDelta / Number(activeCalibration.unit_weight_kg)));
+      confidence = stable ? 0.72 : 0.45;
+      if (matchedProduct && (payload.qrDetected || payload.barcode)) {
+        const codeMatches =
+          (payload.qrDetected && matchedProduct.qr_code === payload.qrDetected) ||
+          (payload.barcode && matchedProduct.barcode === payload.barcode);
+        confidence = codeMatches && stable ? 0.94 : 0.6;
+      }
+    } else {
+      estimatedUnits = 0;
+      confidence = 0.5;
+    }
+  }
+
+  const count = await models.DeviceEvent.count({ where: { business_id: businessId } });
+  const eventCode = `EVT-${1043 + count}`;
+
+  // Never alter inventory directly on raw IoT events: keep pending_review for human validation
+  const createdEvent = await models.DeviceEvent.create({
+    business_id: businessId,
+    device_id: device.id,
+    product_id: matchedProduct?.id || null,
+    event_code: eventCode,
+    event_key: eventKey,
+    weight_before_kg: weightBefore,
+    weight_value_kg: stabilizedKg,
+    weight_delta_kg: weightDelta,
+    estimated_units: estimatedUnits,
+    barcode: payload.barcode || null,
+    qr_detected: payload.qrDetected || null,
+    camera_evidence_note:
+      payload.cameraEvidenceNote ||
+      (activeCalibration
+        ? 'Lectura capturada; sujeta a revisión humana.'
+        : 'Dispositivo sin calibración vigente; requiere calibración y revisión humana.'),
+    confidence: payload.visualConfidence ?? confidence,
+    status: 'pending_review',
+    captured_at: new Date()
+  });
+
+  await models.Alert.create({
+    business_id: businessId,
+    product_id: matchedProduct?.id || null,
+    alert_type: 'iot_review',
+    severity: activeCalibration ? 'medium' : 'warning',
+    status: 'active',
+    rule_description: activeCalibration ? 'Verificación cámara y peso' : 'Sensor sin calibración',
+    message: `Evento IoT ${eventCode} (${device.device_code}) pendiente de revisión (${weightDelta} kg).`
+  });
+
+  return {
+    idempotentReplay: false,
+    stockModified: false,
+    calibrated: Boolean(activeCalibration),
+    event: (await listEvents(businessId)).find(e => e.id === createdEvent.id)
+  };
+}
+
+async function reviewEvent(businessId, eventId, actorUser, payload) {
+  const event = await models.DeviceEvent.findOne({
+    where: { id: eventId, business_id: businessId },
+    include: [{ model: models.IotDevice, as: 'device' }]
+  });
+  if (!event) throw AppError.notFound('Evento IoT no encontrado.');
+  if (event.status !== 'pending_review') {
+    throw AppError.conflict(`El evento ${event.event_code} ya fue revisado (${event.status}).`);
+  }
+
+  if (payload.action === 'reject') {
+    await event.update({
+      status: 'rejected',
+      reviewed_by: actorUser.id,
+      reviewed_at: new Date()
+    });
+
+    await recordAudit({
+      businessId,
+      userId: actorUser.id,
+      action: 'REJECT_IOT_EVENT',
+      entityType: 'device_event',
+      entityId: event.id,
+      afterData: { eventCode: event.event_code, notes: payload.notes || '' }
+    });
+
+    return {
+      stockModified: false,
+      event: (await listEvents(businessId)).find(e => e.id === event.id)
+    };
+  }
+
+  // Approve -> transactional inventory movement
+  if (!event.product_id) {
+    throw AppError.badRequest('No se puede aprobar un evento sin producto asociado.');
+  }
+
+  const inferredType = Number(event.weight_delta_kg || 0) >= 0 ? 'ENTRY' : 'EXIT';
+  const movementType = payload.movementType || inferredType;
+  const quantity = payload.quantity || Math.max(1, Math.abs(Number(event.estimated_units || 1)));
+
+  const movResult = await movementService.createMovement(businessId, actorUser, {
+    productId: event.product_id,
+    locationId: event.device?.location_id,
+    type: movementType,
+    quantity,
+    source: 'iot',
+    reason: `Evento IoT ${event.event_code} aprobado por ${actorUser.fullName}`,
+    referenceCode: event.event_code,
+    notes: payload.notes || event.camera_evidence_note || '',
+    idempotencyKey: `iot-approve-${event.id}`
+  });
+
+  await event.update({
+    status: 'approved',
+    reviewed_by: actorUser.id,
+    reviewed_at: new Date(),
+    movement_id: movResult.movement.id
+  });
+
+  await models.Alert.update(
+    { status: 'resolved', resolved_by: actorUser.id, resolved_at: new Date() },
+    { where: { business_id: businessId, alert_type: 'iot_review', status: 'active' } }
+  );
+
+  return {
+    stockModified: true,
+    movement: movResult.movement,
+    event: (await listEvents(businessId)).find(e => e.id === event.id)
+  };
+}
+
+module.exports = {
+  getOverview,
+  listDevices,
+  registerDevice,
+  listCalibrations,
+  saveCalibration,
+  listEvents,
+  ingestDeviceEvent,
+  reviewEvent
+};
