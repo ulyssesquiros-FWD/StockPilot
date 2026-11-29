@@ -1,0 +1,27 @@
+name: Automated Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [develop, main]
+
+jobs:
+  test-suite:
+    name: Full Stack Test Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm --prefix backend install
+      - run: npm test -- --watchAll=false
+      - run: npm --prefix backend test
+        env:
+          NODE_ENV: test
+          DB_DIALECT: sqlite
+          DB_STORAGE: ":memory:"
+          JWT_SECRET: ci_test_jwt_secret_minimum_32_characters_long
+          IOT_SHARED_PEPPER: ci_test_iot_pepper

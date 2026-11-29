@@ -1,0 +1,47 @@
+const rateLimit = require('express-rate-limit');
+const env = require('../config/env');
+
+const apiRateLimiter = rateLimit({
+  windowMs: env.rateLimit.windowMs,
+  max: env.rateLimit.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  message: {
+    success: false,
+    code: 'RATE_LIMIT_EXCEEDED',
+    message: 'Demasiadas solicitudes. Por favor intente nuevamente en unos minutos.'
+  }
+});
+
+const authRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  message: {
+    success: false,
+    code: 'AUTH_RATE_LIMIT',
+    message: 'Demasiados intentos de autenticación. Espere unos minutos antes de reintentar.'
+  }
+});
+
+const iotRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  message: {
+    success: false,
+    code: 'IOT_RATE_LIMIT',
+    message: 'Límite de eventos IoT excedido temporalmente.'
+  }
+});
+
+module.exports = {
+  apiRateLimiter,
+  authRateLimiter,
+  iotRateLimiter
+};
