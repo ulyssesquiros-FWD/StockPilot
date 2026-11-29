@@ -6,3 +6,4 @@
 |---|---|---|---|---|---|
 | PR-00 | `feature/preserve-local-enhancements` | `develop` | `feat(movements): preserve local batch movements, import modal and AI workflow updates` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
 | PR-01 | `feature/project-audit` | `develop` | `docs(audit): repository audit, 44-mockup matrix, traceability matrix & GitHub templates` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
+| PR-02 | `feature/backend-architecture` | `develop` | `feat(backend): initialize Express layered architecture, security middlewares & CI` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |

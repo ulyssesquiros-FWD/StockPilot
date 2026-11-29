@@ -1,0 +1,49 @@
+const env = require('./env');
+
+const commonMysqlOptions = {
+  dialect: 'mysql',
+  host: env.db.host,
+  port: env.db.port,
+  username: env.db.user,
+  password: env.db.password,
+  database: env.db.name,
+  dialectOptions: {
+    decimalNumbers: true
+  },
+  pool: {
+    max: 10,
+    min: 0,
+    acquire: 30000,
+    idle: 10000
+  },
+  logging: false,
+  define: {
+    underscored: true,
+    timestamps: true
+  }
+};
+
+const testConfig =
+  env.db.dialect === 'sqlite'
+    ? {
+        dialect: 'sqlite',
+        storage: env.db.storage,
+        logging: false,
+        define: {
+          underscored: true,
+          timestamps: true
+        }
+      }
+    : {
+        ...commonMysqlOptions,
+        database: process.env.DB_NAME || 'stockpilot_test_db'
+      };
+
+module.exports = {
+  development: commonMysqlOptions,
+  test: testConfig,
+  production: {
+    ...commonMysqlOptions,
+    logging: false
+  }
+};
