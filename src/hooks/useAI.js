@@ -1,10 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import aiService from '../services/aiService';
 import productService from '../services/productService';
-import movementService from '../services/movementService';
 import alertService from '../services/alertService';
-import categoryService from '../services/categoryService';
-import supplierService from '../services/supplierService';
 import {
   getActiveSession,
   saveSession,
@@ -20,7 +17,6 @@ export default function useAI() {
     getRemainingMinutes(session.lastActivity)
   );
 
-  // Sync state with storage updates (e.g. across widget <-> page navigation or tabs)
   useEffect(() => {
     const handleUpdate = (e) => {
       if (e.detail) {
@@ -35,7 +31,6 @@ export default function useAI() {
 
     window.addEventListener('stockpilot:ai-history-update', handleUpdate);
 
-    // Refresh remaining minutes every 60 seconds
     const interval = setInterval(() => {
       const active = getActiveSession();
       setRemainingMinutes(getRemainingMinutes(active.lastActivity));
@@ -48,11 +43,9 @@ export default function useAI() {
   }, []);
 
   const sendMessage = useCallback(async (userPrompt) => {
-    if (!userPrompt || !userPrompt.trim()) return;
+    if (!userPrompt || !userPrompt.trim()) return null;
 
-    // Verify session hasn't expired before sending
     const currentSession = getActiveSession();
-
     const userMsg = {
       id: `user-${Date.now()}`,
       sender: 'user',
@@ -73,34 +66,25 @@ export default function useAI() {
     setError(null);
 
     try {
-      // Gather live context to feed the AI (products, movements, alerts, categories, suppliers)
-      const [products, movements, alerts, categories, suppliers] = await Promise.all([
-        productService.getAll().catch(() => []),
-        movementService.getAll().catch(() => []),
-        alertService.getAll().catch(() => []),
-        categoryService.getAll().catch(() => []),
-        supplierService.getAll().catch(() => [])
-      ]);
+      const result = await aiService.askAssistant(userPrompt, {});
+      let finalText = result.response;
 
-      const result = await aiService.askAssistant(
-        userPrompt,
-        {
-          products,
-          movements,
-          alerts,
-          categories,
-          suppliers
-        },
-        currentSession.sessionId
-      );
+      if (result.source === 'local_engine') {
+        const [products, alerts] = await Promise.all([
+          productService.getAll().catch(() => []),
+          alertService.getAll().catch(() => [])
+        ]);
+        finalText = aiService.generateLocalIntelligence(userPrompt, { products, alerts });
+      }
 
       const aiMsg = {
         id: `ai-${Date.now()}`,
         sender: 'assistant',
-        text: result.response,
+        text: finalText,
         source: result.source,
         fallbackNote: result.fallbackNote,
-        timestamp: result.timestamp
+        runId: result.runId,
+        timestamp: result.timestamp || new Date().toISOString()
       };
 
       const finalMessages = [...messagesWithUser, aiMsg];
@@ -118,7 +102,7 @@ export default function useAI() {
       const errorMsg = {
         id: `err-${Date.now()}`,
         sender: 'assistant',
-        text: 'Lo siento, ocurrió un problema al procesar tu solicitud. Por favor intenta de nuevo.',
+        text: 'Lo siento, ocurrió un problema al procesar tu consulta. Intenta nuevamente.',
         timestamp: new Date().toISOString()
       };
       const messagesWithError = [...messagesWithUser, errorMsg];
@@ -128,6 +112,7 @@ export default function useAI() {
         messages: messagesWithError,
         lastActivity: Date.now()
       });
+      return null;
     } finally {
       setLoading(false);
     }

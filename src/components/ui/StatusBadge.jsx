@@ -10,6 +10,7 @@ export default function StatusBadge({
   if (type === 'stock') {
     switch (status) {
       case 'available':
+      case 'in_stock':
         return (
           <Badge variant="success" icon={<Check size={14} />} className={className}>
             Disponible

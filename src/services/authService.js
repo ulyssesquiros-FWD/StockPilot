@@ -2,116 +2,66 @@ import apiClient from './api';
 
 const SESSION_KEY = 'stockpilot_session';
 
+function buildSessionPayload(authResponse) {
+  const user = authResponse?.user || {};
+  const sessionData = {
+    ...user,
+    id: user.id,
+    name: user.fullName || user.name || 'Usuario',
+    fullName: user.fullName || user.name || 'Usuario',
+    email: user.email,
+    role: user.role,
+    roleName: user.roleName || user.role,
+    businessId: user.businessId,
+    businessName: user.businessName || 'StockPilot Empresa',
+    currency: user.currency || 'USD',
+    timezone: user.timezone || 'America/Costa_Rica',
+    plan: user.plan || 'Plan profesional',
+    businesses: Array.isArray(user.businesses) ? user.businesses : [],
+    permissions: Array.isArray(user.permissions) ? user.permissions : [],
+    avatar: user.avatar || '',
+    phone: user.phone || '',
+    language: user.language || 'es',
+    status: user.status || 'active',
+    token: authResponse?.token,
+    expiresAt: authResponse?.expiresAt || null
+  };
+
+  localStorage.setItem(SESSION_KEY, JSON.stringify(sessionData));
+  return sessionData;
+}
+
 export const authService = {
-  /**
-   * Authenticate user with email and password
-   */
-  async login(email, password) {
+  async login(email, password, businessId = undefined) {
     const cleanEmail = email?.trim().toLowerCase();
-    const users = await apiClient.get('/users', { email: cleanEmail });
-
-    if (!users || users.length === 0) {
-      throw new Error('Credenciales inválidas. Correo electrónico no encontrado.');
-    }
-
-    const user = users[0];
-
-    if (user.password !== password) {
-      throw new Error('Contraseña incorrecta. Por favor verifique.');
-    }
-
-    if (user.status !== 'active') {
-      throw new Error('Su cuenta se encuentra inactiva. Comuníquese con el administrador.');
-    }
-
-    const sessionData = {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      businessName: user.businessName || 'StockPilot Corp',
-      avatar: user.avatar || '',
-      phone: user.phone || '',
-      language: user.language || 'es',
-      token: `demo-token-${user.id}-${Date.now()}`
-    };
-
-    localStorage.setItem(SESSION_KEY, JSON.stringify(sessionData));
-
-    // Update last login timestamp in background
-    try {
-      await apiClient.patch(`/users/${user.id}`, {
-        lastLogin: new Date().toISOString()
-      });
-      // Register activity
-      await apiClient.post('/activities', {
-        type: 'LOGIN',
-        description: `Inicio de sesión exitoso de ${user.name} (${user.role})`,
-        userId: user.id,
-        userName: user.name,
-        timestamp: new Date().toISOString()
-      });
-    } catch {
-      // Ignore background activity logging errors
-    }
-
-    return sessionData;
-  },
-
-  /**
-   * Register a new user in the system
-   */
-  async register({ name, email, password, businessName = 'Mi Negocio', businessType = 'General' }) {
-    const cleanEmail = email?.trim().toLowerCase();
-
-    // Check if email already exists
-    const existing = await apiClient.get('/users', { email: cleanEmail });
-    if (existing && existing.length > 0) {
-      throw new Error('El correo electrónico ya se encuentra registrado.');
-    }
-
-    const newUser = {
-      name: name.trim(),
+    const res = await apiClient.post('/auth/login', {
       email: cleanEmail,
       password,
-      role: 'employee', // default new registrations as employee
-      status: 'active',
-      businessName,
-      businessType,
-      avatar: `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80`,
-      createdAt: new Date().toISOString(),
-      lastLogin: new Date().toISOString()
-    };
+      ...(businessId ? { businessId } : {})
+    });
+    return buildSessionPayload(res);
+  },
 
-    const created = await apiClient.post('/users', newUser);
-
-    const sessionData = {
-      id: created.id,
-      name: created.name,
-      email: created.email,
-      role: created.role,
-      businessName: created.businessName,
-      avatar: created.avatar || '',
-      phone: created.phone || '',
-      language: created.language || 'es',
-      token: `demo-token-${created.id}-${Date.now()}`
-    };
-
-    localStorage.setItem(SESSION_KEY, JSON.stringify(sessionData));
-
-    try {
-      await apiClient.post('/activities', {
-        type: 'CREATE_USER',
-        description: `Nuevo usuario registrado: ${created.name} (${created.email})`,
-        userId: created.id,
-        userName: created.name,
-        timestamp: new Date().toISOString()
-      });
-    } catch {
-      // Ignore
-    }
-
-    return sessionData;
+  async register({
+    fullName,
+    name,
+    email,
+    password,
+    businessName = 'Mi Empresa',
+    industry = 'General',
+    currency = 'USD',
+    acceptTerms = false
+  }) {
+    const res = await apiClient.post('/auth/register', {
+      fullName: (fullName || name || '').trim(),
+      email: email?.trim().toLowerCase(),
+      password,
+      businessName: businessName.trim(),
+      industry,
+      currency,
+      acceptTerms: Boolean(acceptTerms)
+    });
+    return buildSessionPayload(res);
   },
 
   getCurrentSession() {
@@ -123,38 +73,72 @@ export const authService = {
     }
   },
 
+  async refreshMe() {
+    const user = await apiClient.get('/auth/me');
+    const current = this.getCurrentSession();
+    if (!current) return null;
+    return buildSessionPayload({
+      token: current.token,
+      expiresAt: current.expiresAt,
+      user: { ...current, ...user }
+    });
+  },
+
+  async switchBusiness(businessId) {
+    const res = await apiClient.post('/auth/switch-business', { businessId: Number(businessId) });
+    return buildSessionPayload(res);
+  },
+
   async logout() {
     const session = this.getCurrentSession();
-    if (session) {
+    if (session?.token) {
       try {
-        await apiClient.post('/activities', {
-          type: 'LOGOUT',
-          description: `Cierre de sesión de ${session.name}`,
-          userId: session.id,
-          userName: session.name,
-          timestamp: new Date().toISOString()
-        });
+        await apiClient.post('/auth/logout', {});
       } catch {
-        // Ignore
+        // Ignore network errors while clearing local session
       }
     }
     localStorage.removeItem(SESSION_KEY);
   },
 
-  /**
-   * Update current user profile
-   */
-  async updateProfile(userId, updates) {
-    const updatedUser = await apiClient.patch(`/users/${userId}`, updates);
-    
-    // Update local session
-    const currentSession = this.getCurrentSession();
-    if (currentSession && String(currentSession.id) === String(userId)) {
-      const newSession = { ...currentSession, ...updatedUser };
-      localStorage.setItem(SESSION_KEY, JSON.stringify(newSession));
-      return newSession;
+  async updateProfile(userIdOrUpdates, maybeUpdates = null) {
+    const updates = maybeUpdates !== null ? maybeUpdates : userIdOrUpdates;
+    const payload = {
+      ...(updates.fullName !== undefined || updates.name !== undefined
+        ? { fullName: updates.fullName || updates.name }
+        : {}),
+      ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
+      ...(updates.language !== undefined ? { language: updates.language } : {}),
+      ...(updates.avatarUrl !== undefined || updates.avatar !== undefined
+        ? { avatarUrl: updates.avatarUrl || updates.avatar }
+        : {})
+    };
+    const updatedUser = await apiClient.patch('/auth/profile', payload);
+    const current = this.getCurrentSession();
+    if (current) {
+      return buildSessionPayload({
+        token: current.token,
+        expiresAt: current.expiresAt,
+        user: { ...current, ...updatedUser }
+      });
     }
     return updatedUser;
+  },
+
+  async changePassword({ currentPassword, newPassword }) {
+    return await apiClient.post('/auth/change-password', { currentPassword, newPassword });
+  },
+
+  async forgotPassword(email) {
+    return await apiClient.post('/auth/forgot-password', { email: email?.trim().toLowerCase() });
+  },
+
+  async resetPassword({ token, newPassword }) {
+    return await apiClient.post('/auth/reset-password', { token: token?.trim(), newPassword });
+  },
+
+  async getSessions() {
+    return await apiClient.get('/auth/sessions');
   }
 };
 

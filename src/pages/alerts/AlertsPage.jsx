@@ -1,180 +1,113 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, ShieldAlert, Cpu, CheckCircle2, Eye } from 'lucide-react';
 import useAlerts from '../../hooks/useAlerts';
-import useProducts from '../../hooks/useProducts';
-import { formatDate } from '../../utils/formatters';
-import DataTable from '../../components/ui/DataTable';
+import { useAuth } from '../../context/AuthContext';
+import { canEdit } from '../../utils/permissions';
+import KpiCard from '../../components/ui/KpiCard';
 import Button from '../../components/ui/Button';
-import StatusBadge from '../../components/ui/StatusBadge';
-import Tabs from '../../components/ui/Tabs';
 import LoadingState from '../../components/ui/LoadingState';
 import ErrorState from '../../components/ui/ErrorState';
-import { CheckCircle2, ShieldAlert, AlertTriangle, ArrowLeftRight, Bell } from 'lucide-react';
 
 export default function AlertsPage() {
-  const { alerts, loading, error, reload, resolveAlert } = useAlerts();
-  const { products } = useProducts();
+  const { user } = useAuth();
+  const { alerts, summary, loading, error, reload, resolveAlert } = useAlerts();
   const navigate = useNavigate();
+  const [tab, setTab] = useState('active');
 
-  const [activeTab, setActiveTab] = useState('active');
+  if (loading) return <LoadingState message="Cargando centro de alertas..." />;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
 
-  const productMap = useMemo(() => {
-    return Object.fromEntries(products.map(p => [p.id, p]));
-  }, [products]);
-
-  // Tab counts
-  const criticalCount = alerts.filter(a => a.status === 'critical').length;
-  const warningCount = alerts.filter(a => a.status === 'warning').length;
-  const resolvedCount = alerts.filter(a => a.status === 'resolved').length;
-  const activeCount = criticalCount + warningCount;
-
-  const tabs = [
-    { id: 'active', label: 'Alertas Activas', count: activeCount, icon: <ShieldAlert size={16} /> },
-    { id: 'critical', label: 'Críticas (Agotados)', count: criticalCount, icon: <ShieldAlert size={16} /> },
-    { id: 'warning', label: 'Advertencias (Stock Bajo)', count: warningCount, icon: <AlertTriangle size={16} /> },
-    { id: 'resolved', label: 'Historial Resueltas', count: resolvedCount, icon: <CheckCircle2 size={16} /> }
-  ];
-
-  const filteredAlerts = useMemo(() => {
-    return alerts.filter(a => {
-      if (activeTab === 'active') return a.status === 'critical' || a.status === 'warning';
-      if (activeTab === 'critical') return a.status === 'critical';
-      if (activeTab === 'warning') return a.status === 'warning';
-      if (activeTab === 'resolved') return a.status === 'resolved';
-      return true;
-    });
-  }, [alerts, activeTab]);
-
-  const columns = [
-    {
-      header: 'Prioridad / Estado',
-      key: 'status',
-      render: (val) => <StatusBadge status={val} type="alert" />
-    },
-    {
-      header: 'Producto Afectado',
-      key: 'productId',
-      render: (val) => {
-        const prod = productMap[val];
-        return (
-          <div>
-            <div style={{ fontWeight: 600 }}>{prod?.name || `Producto #${val}`}</div>
-            <div className="text-secondary" style={{ fontSize: '11px', fontFamily: 'monospace' }}>
-              Stock: {prod?.stock ?? '?'} / Mínimo: {prod?.minimumStock ?? '?'}
-            </div>
-          </div>
-        );
-      }
-    },
-    {
-      header: 'Fecha Detectada',
-      key: 'date',
-      render: (val) => formatDate(val)
-    },
-    {
-      header: 'Acción Logística Recomendada',
-      key: 'recommendedAction',
-      render: (val) => (
-        <span style={{ fontSize: '13px', color: 'var(--text-main)', maxWidth: '380px', display: 'block' }}>
-          {val}
-        </span>
-      )
-    },
-    {
-      header: 'Gestión',
-      key: 'actions',
-      headerClassName: 'text-right',
-      className: 'text-right',
-      render: (_, a) => (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-          <Button
-            variant="outline"
-            size="sm"
-            icon={<ArrowLeftRight size={14} />}
-            onClick={() => navigate('/movimientos')}
-            title="Registrar reposición inmediata"
-          >
-            Reabastecer
-          </Button>
-          {a.status !== 'resolved' && (
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<CheckCircle2 size={14} />}
-              onClick={() => resolveAlert(a.id)}
-              title="Marcar como resuelta"
-            >
-              Resolver
-            </Button>
-          )}
-        </div>
-      )
-    }
-  ];
-
-  const renderMobileCard = (a) => {
-    const prod = productMap[a.productId];
-    return (
-      <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <StatusBadge status={a.status} type="alert" />
-          <span className="text-secondary" style={{ fontSize: '11px' }}>{formatDate(a.date)}</span>
-        </div>
-        <div style={{ fontWeight: 600, fontSize: '15px', marginTop: '6px' }}>
-          {prod?.name || `Producto #${a.productId}`}
-        </div>
-        <div className="text-secondary" style={{ fontSize: '12px' }}>
-          Stock actual: {prod?.stock} (Mínimo: {prod?.minimumStock})
-        </div>
-        <div style={{ marginTop: '8px', fontSize: '13px', padding: '8px', backgroundColor: 'var(--bg-surface-alt)', borderRadius: 'var(--radius-sm)' }}>
-          💡 {a.recommendedAction}
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' }}>
-          <Button variant="outline" size="sm" onClick={() => navigate('/movimientos')}>
-            Reabastecer
-          </Button>
-          {a.status !== 'resolved' && (
-            <Button variant="secondary" size="sm" onClick={() => resolveAlert(a.id)}>
-              Resolver
-            </Button>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  if (loading && alerts.length === 0) return <LoadingState message="Cargando alertas del sistema..." />;
-  if (error && alerts.length === 0) return <ErrorState message={error} onRetry={reload} />;
+  const activeAlerts = alerts.filter((a) => a.status === 'active');
+  const resolvedAlerts = alerts.filter((a) => a.status === 'resolved');
+  const displayed = tab === 'active' ? activeAlerts : resolvedAlerts;
 
   return (
-    <div className="alerts-page">
+    <div>
       <div className="page-header">
         <div className="page-header-info">
-          <h1>Alertas de Suministro</h1>
+          <h1>Centro de Alertas Operativas</h1>
           <p className="text-secondary">
-            Monitoreo en tiempo real de quiebres de existencias y productos en umbral crítico
+            Evaluación automática no duplicada de quiebres, stock bajo y eventos IoT pendientes de revisión.
           </p>
-        </div>
-        <div className="page-header-actions">
-          <Button
-            variant="primary"
-            icon={<ArrowLeftRight size={16} />}
-            onClick={() => navigate('/movimientos')}
-          >
-            Registrar Entrada de Stock
-          </Button>
         </div>
       </div>
 
-      <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
+      {/* 3 Summary Cards — Mockup 06 */}
+      <div className="kpi-grid-3">
+        <KpiCard title="Alertas críticas" value={summary.criticalCount ?? 0} icon={<ShieldAlert size={20} />} variant="red" />
+        <KpiCard title="Stock bajo" value={summary.lowStockCount ?? 0} icon={<AlertTriangle size={20} />} variant="yellow" />
+        <KpiCard title="Pendientes revisión IoT" value={summary.iotPendingCount ?? 0} icon={<Cpu size={20} />} variant="blue" />
+      </div>
 
-      <DataTable
-        columns={columns}
-        data={filteredAlerts}
-        keyField="id"
-        emptyMessage="No hay alertas registradas en esta vista."
-        renderMobileCard={renderMobileCard}
-      />
+      <div className="sp-pill-group" style={{ marginBottom: '16px' }}>
+        <button type="button" className={`sp-pill ${tab === 'active' ? 'active' : ''}`} onClick={() => setTab('active')}>
+          Activas ({activeAlerts.length})
+        </button>
+        <button type="button" className={`sp-pill ${tab === 'resolved' ? 'active' : ''}`} onClick={() => setTab('resolved')}>
+          Historial resueltas ({resolvedAlerts.length})
+        </button>
+      </div>
+
+      <div className="table-container">
+        <table className="sp-table">
+          <thead>
+            <tr>
+              <th>Severidad</th>
+              <th>Producto / Módulo</th>
+              <th>Detalle</th>
+              <th>Stock</th>
+              <th>Fecha</th>
+              <th style={{ textAlign: 'right' }}>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {displayed.length === 0 ? (
+              <tr>
+                <td colSpan={6} style={{ textAlign: 'center', padding: '28px', color: 'var(--text-muted)' }}>
+                  No hay alertas en esta pestaña.
+                </td>
+              </tr>
+            ) : (
+              displayed.map((a) => (
+                <tr key={a.id}>
+                  <td>
+                    <span className={`badge ${a.severity === 'critical' ? 'badge-danger' : a.status === 'resolved' ? 'badge-success' : 'badge-warning'}`}>
+                      {a.severity === 'critical' ? 'Crítica' : a.type === 'iot_review' ? 'IoT' : 'Stock bajo'}
+                    </span>
+                  </td>
+                  <td>
+                    <strong>{a.productName}</strong>
+                    {a.sku && <div className="text-secondary">{a.sku}</div>}
+                  </td>
+                  <td>{a.message}</td>
+                  <td>{a.currentStock !== null ? `${a.currentStock} / mín. ${a.minimumStock}` : '-'}</td>
+                  <td className="text-secondary">{new Date(a.createdAt).toLocaleString('es-CR')}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <div style={{ display: 'inline-flex', gap: '6px' }}>
+                      {a.productId && (
+                        <Button variant="secondary" size="sm" icon={<Eye size={13} />} onClick={() => navigate(`/productos/${a.productId}`)}>
+                          Producto
+                        </Button>
+                      )}
+                      {a.type === 'iot_review' && (
+                        <Button variant="secondary" size="sm" onClick={() => navigate('/bodega-inteligente/eventos')}>
+                          Revisar IoT
+                        </Button>
+                      )}
+                      {a.status === 'active' && canEdit(user, 'alerts') && (
+                        <Button variant="primary" size="sm" icon={<CheckCircle2 size={13} />} onClick={() => resolveAlert(a.id)}>
+                          Resolver
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

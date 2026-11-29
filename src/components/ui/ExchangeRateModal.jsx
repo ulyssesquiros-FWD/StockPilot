@@ -62,7 +62,7 @@ export default function ExchangeRateModal({ isOpen, onClose }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Globe size={13} />
-            <span>Fuente: Open Exchange Rates REST API</span>
+            <span>Fuente: {ratesData?.source || 'BCCR Indicadores Económicos (backend /api/v1/integrations/bccr)'}</span>
           </div>
           <Button variant="secondary" size="sm" onClick={onClose}>
             Cerrar

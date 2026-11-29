@@ -4,6 +4,12 @@ import { useNotification } from '../context/NotificationContext';
 
 export default function useAlerts() {
   const [alerts, setAlerts] = useState([]);
+  const [summary, setSummary] = useState({
+    activeTotal: 0,
+    criticalCount: 0,
+    lowStockCount: 0,
+    iotPendingCount: 0
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const { notifySuccess, notifyError } = useNotification();
@@ -12,8 +18,9 @@ export default function useAlerts() {
     setLoading(true);
     setError(null);
     try {
-      const data = await alertService.getAll();
-      setAlerts(data || []);
+      const overview = await alertService.getOverview();
+      setAlerts(overview.items || []);
+      setSummary(overview.summary || {});
     } catch (err) {
       setError(err.message || 'Error al obtener alertas');
     } finally {
@@ -28,7 +35,7 @@ export default function useAlerts() {
   const resolveAlert = async (id) => {
     try {
       await alertService.resolveAlert(id);
-      setAlerts(prev => prev.map(a => (a.id === id ? { ...a, status: 'resolved' } : a)));
+      await fetchAlerts();
       notifySuccess('Alerta marcada como resuelta.');
     } catch (err) {
       notifyError(err.message || 'Error al resolver alerta.');
@@ -37,6 +44,7 @@ export default function useAlerts() {
 
   return {
     alerts,
+    summary,
     loading,
     error,
     reload: fetchAlerts,

@@ -1,493 +1,516 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import useInventory from '../../hooks/useInventory';
-import KpiCard from '../../components/ui/KpiCard';
-import ChartCard from '../../components/ui/ChartCard';
-import Card from '../../components/ui/Card';
-import Button from '../../components/ui/Button';
-import StatusBadge from '../../components/ui/StatusBadge';
-import LoadingState from '../../components/ui/LoadingState';
-import ErrorState from '../../components/ui/ErrorState';
-import ExchangeRateModal from '../../components/ui/ExchangeRateModal';
-import currencyService from '../../services/currencyService';
-import { formatCurrency, formatDate } from '../../utils/formatters';
 import {
   Package,
-  AlertTriangle,
-  XCircle,
+  Boxes,
   DollarSign,
-  Plus,
+  AlertTriangle,
+  QrCode,
   ArrowLeftRight,
-  Sparkles,
-  TrendingUp,
-  Clock,
-  Globe
+  Cpu,
+  Plus,
+  ShieldCheck,
+  ClipboardList,
+  Truck,
+  FileSpreadsheet,
+  Bot,
+  Activity
 } from 'lucide-react';
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  PieChart,
-  Pie,
-  Cell,
-  Legend
-} from 'recharts';
+import { useAuth } from '../../context/AuthContext';
+import { normalizeRole, ROLE_LABELS, canCreate } from '../../utils/permissions';
+import inventoryService from '../../services/inventoryService';
+import reportService from '../../services/reportService';
+import KpiCard from '../../components/ui/KpiCard';
+import Button from '../../components/ui/Button';
+import LoadingState from '../../components/ui/LoadingState';
+import ErrorState from '../../components/ui/ErrorState';
+
+const ROLE_OPTIONS = [
+  { code: 'admin', label: 'Administrador' },
+  { code: 'manager', label: 'Encargado' },
+  { code: 'operator', label: 'Operador' },
+  { code: 'purchasing', label: 'Compras' },
+  { code: 'auditor', label: 'Auditor' }
+];
 
 export default function DashboardPage() {
-  const { stats, loading, error, reload } = useInventory();
+  const { user } = useAuth();
   const navigate = useNavigate();
-  const [exchangeModalOpen, setExchangeModalOpen] = useState(false);
-  const [exchangeRates, setExchangeRates] = useState(null);
+  const userRole = normalizeRole(user?.role) || 'operator';
+
+  const [rolePreview, setRolePreview] = useState(userRole);
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    async function loadRates() {
-      try {
-        const data = await currencyService.getRates();
-        setExchangeRates(data);
-      } catch {
-        // Fallback
-      }
+    setRolePreview(userRole);
+  }, [userRole]);
+
+  const loadSummary = useCallback(async (preview) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await inventoryService.getDashboardSummary(userRole === 'admin' ? preview : null);
+      setSummary(data);
+    } catch (err) {
+      setError(err.message || 'Error al cargar el panel principal.');
+    } finally {
+      setLoading(false);
     }
-    loadRates();
-  }, []);
+  }, [userRole]);
 
-  if (loading) {
-    return <LoadingState message="Cargando métricas y análisis de inventario..." />;
+  useEffect(() => {
+    loadSummary(rolePreview);
+  }, [loadSummary, rolePreview]);
+
+  if (loading && !summary) {
+    return <LoadingState message="Cargando resumen operativo de StockPilot..." />;
   }
 
-  if (error || !stats) {
-    return (
-      <ErrorState
-        title="Error al cargar el Dashboard"
-        message={error || 'No se pudieron recuperar las métricas operativas.'}
-        onRetry={reload}
-      />
-    );
+  if (error && !summary) {
+    return <ErrorState message={error} onRetry={() => loadSummary(rolePreview)} />;
   }
 
-  const { kpis, lowStockItems, topProducts, categoryDistribution, stockHealth, movementsByType, recentActivities, criticalAlerts } = stats;
+  const effectiveRole = summary?.effectiveRole || rolePreview;
+  const kpis = summary?.kpis || {};
+  const series = summary?.movementSeries || [];
+  const distribution = summary?.stockDistribution || [];
+  const alerts = summary?.priorityAlerts || [];
+  const movements = summary?.recentMovements || [];
+  const auditLogs = summary?.recentAuditLogs || [];
+  const openOrders = summary?.openOrders || [];
+
+  const totalDistUnits = distribution.reduce((acc, d) => acc + Number(d.value || 0), 0) || 1;
+  const maxSeriesVal = Math.max(
+    1,
+    ...series.map((s) => Math.max(Number(s.entries || 0), Number(s.exits || 0)))
+  );
+
+  const exportAuditCsv = () => {
+    reportService.exportToCSV('stockpilot-auditoria', auditLogs, {
+      id: 'ID',
+      action: 'Accion',
+      entity_type: 'Entidad',
+      entity_id: 'Registro',
+      createdAt: 'Fecha'
+    });
+  };
 
   return (
-    <div className="dashboard-page">
-      {/* Header Info & Primary CTAs */}
+    <div>
+      {/* Header + Admin Role Preview Bar (Mockups 01, 16, 17, 18, 19) */}
       <div className="page-header">
         <div className="page-header-info">
-          <h1>Panel de Control</h1>
+          <h1>
+            {effectiveRole === 'admin' && 'Panel Ejecutivo de Inventario'}
+            {effectiveRole === 'manager' && 'Operación de Inventario'}
+            {effectiveRole === 'operator' && 'Tareas Operativas Asignadas'}
+            {effectiveRole === 'purchasing' && 'Seguimiento de Reposición y Proveedores'}
+            {effectiveRole === 'auditor' && 'Consulta de Trazabilidad y Gobernanza'}
+          </h1>
           <p className="text-secondary">
-            Visión global del estado de existencias, rotación y alertas de suministro
+            {user?.businessName} · Vista de rol: <strong>{ROLE_LABELS[effectiveRole] || effectiveRole}</strong>
           </p>
         </div>
+
         <div className="page-header-actions">
-          <Button
-            variant="outline"
-            icon={<ArrowLeftRight size={16} />}
-            onClick={() => navigate('/movimientos')}
-          >
-            Registrar Movimiento
-          </Button>
-          <Button
-            variant="primary"
-            icon={<Plus size={16} />}
-            onClick={() => navigate('/productos/nuevo')}
-          >
-            Nuevo Producto
-          </Button>
+          {userRole === 'admin' && (
+            <div className="sp-pill-group" role="group" aria-label="Vista previa por rol">
+              {ROLE_OPTIONS.map((r) => (
+                <button
+                  key={r.code}
+                  type="button"
+                  onClick={() => setRolePreview(r.code)}
+                  className={`sp-pill ${effectiveRole === r.code ? 'active' : ''}`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {effectiveRole === 'admin' && canCreate(user, 'products') && (
+            <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => navigate('/productos/nuevo')}>
+              Nuevo producto
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* 4 Core KPIs Grid */}
-      <div
-        className="kpi-grid"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(4, 1fr)',
-          gap: 'var(--space-md)',
-          marginBottom: 'var(--space-lg)'
-        }}
-      >
-        <KpiCard
-          title="Total Productos"
-          value={kpis.totalProducts}
-          icon={<Package size={24} />}
-          variant="blue"
-          subtitle="Referencias activas en catálogo"
-        />
-        <KpiCard
-          title="Stock Bajo"
-          value={kpis.lowStockCount}
-          icon={<AlertTriangle size={24} />}
-          variant="yellow"
-          trend="Atención requerida"
-          trendType="warning"
-          subtitle="Por debajo del umbral mínimo"
-        />
-        <KpiCard
-          title="Productos Agotados"
-          value={kpis.outOfStockCount}
-          icon={<XCircle size={24} />}
-          variant="red"
-          trend={kpis.outOfStockCount > 0 ? 'Crítico' : 'Óptimo'}
-          trendType={kpis.outOfStockCount > 0 ? 'danger' : 'positive'}
-          subtitle="Existencias en cero unidades"
-        />
-        <KpiCard
-          title="Valor Inventario"
-          value={formatCurrency(kpis.totalInventoryValue)}
-          icon={<DollarSign size={24} />}
-          variant="green"
-          trend={
-            exchangeRates?.rates?.CRC
-              ? `≈ ₡${Math.round(currencyService.convert(kpis.totalInventoryValue, 'USD', 'CRC', exchangeRates.rates)).toLocaleString('es-CR')}`
-              : '+ Inversión total'
-          }
-          trendType="positive"
-          subtitle="Costo adquisición valorizado (USD)"
-        />
-      </div>
+      {/* Role-Specific KPI Grid */}
+      {effectiveRole === 'admin' && (
+        <div className="kpi-grid">
+          <KpiCard
+            title="Productos registrados"
+            value={kpis.totalProducts ?? 0}
+            subtitle="Catálogo activo"
+            icon={<Package size={22} />}
+            variant="blue"
+          />
+          <KpiCard
+            title="Existencias totales"
+            value={`${Number(kpis.totalUnits ?? 0).toLocaleString('es-CR')} uds`}
+            subtitle={`${kpis.locationsCount ?? 0} ubicaciones`}
+            icon={<Boxes size={22} />}
+            variant="green"
+          />
+          <KpiCard
+            title="Valor del inventario"
+            value={`$${Number(kpis.totalValue ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+            subtitle="Costo contable"
+            icon={<DollarSign size={22} />}
+            variant="blue"
+          />
+          <KpiCard
+            title="Productos con alerta"
+            value={kpis.activeAlertsCount ?? 0}
+            subtitle={`${kpis.criticalAlertsCount ?? 0} críticas`}
+            icon={<AlertTriangle size={22} />}
+            variant={Number(kpis.activeAlertsCount) > 0 ? 'red' : 'green'}
+          />
+        </div>
+      )}
 
-      {/* Live Dollar Exchange Rate Interactive Ticker Banner */}
-      <div
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-color)',
-          borderRadius: 'var(--radius-md)',
-          padding: '12px 18px',
-          marginBottom: 'var(--space-lg)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px',
-          boxShadow: 'var(--shadow-sm)'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '50%',
-              backgroundColor: 'rgba(16, 185, 129, 0.15)',
-              color: 'var(--color-primary-green)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            <DollarSign size={20} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <strong style={{ fontSize: '13px', color: 'var(--text-main)' }}>Tipo de Cambio Oficial (USD)</strong>
-              <span className="badge badge-success" style={{ fontSize: '10px', padding: '1px 6px' }}>
-                API En Vivo
-              </span>
+      {effectiveRole === 'manager' && (
+        <div className="kpi-grid">
+          <KpiCard title="Stock bajo" value={kpis.lowStockCount ?? 0} subtitle="Requieren atención" icon={<AlertTriangle size={20} />} variant="yellow" />
+          <KpiCard title="Agotados" value={kpis.outOfStockCount ?? 0} subtitle="Sin existencias" icon={<AlertTriangle size={20} />} variant="red" />
+          <KpiCard title="Movimientos hoy" value={kpis.movementsToday ?? 0} subtitle="Registrados en Kardex" icon={<ArrowLeftRight size={20} />} variant="blue" />
+          <KpiCard title="Eventos IoT pendientes" value={kpis.pendingIotEvents ?? 0} subtitle="Revisión humana" icon={<Cpu size={20} />} variant="yellow" />
+        </div>
+      )}
+
+      {effectiveRole === 'operator' && (
+        <div className="kpi-grid">
+          <KpiCard title="Escaneos / Kardex hoy" value={kpis.movementsToday ?? 0} subtitle="Turnos activos" icon={<QrCode size={20} />} variant="blue" />
+          <KpiCard title="Productos activos" value={kpis.totalProducts ?? 0} subtitle="Disponibles para consulta" icon={<Package size={20} />} variant="green" />
+          <KpiCard title="Alertas operativas" value={kpis.activeAlertsCount ?? 0} subtitle="Para verificación física" icon={<AlertTriangle size={20} />} variant="yellow" />
+          <KpiCard title="Revisiones IoT" value={kpis.pendingIotEvents ?? 0} subtitle="Bodega Inteligente" icon={<Cpu size={20} />} variant="blue" />
+        </div>
+      )}
+
+      {effectiveRole === 'purchasing' && (
+        <div className="kpi-grid">
+          <KpiCard title="Órdenes abiertas" value={kpis.openOrdersCount ?? 0} subtitle="Pendientes o aprobadas" icon={<ClipboardList size={20} />} variant="blue" />
+          <KpiCard title="Productos stock bajo" value={(kpis.lowStockCount ?? 0) + (kpis.outOfStockCount ?? 0)} subtitle="Candidatos a reposición" icon={<AlertTriangle size={20} />} variant="yellow" />
+          <KpiCard title="Valor inventario" value={`$${Number(kpis.totalValue ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`} subtitle="Capital actual" icon={<DollarSign size={20} />} variant="green" />
+          <KpiCard title="Catálogo activo" value={kpis.totalProducts ?? 0} subtitle="Artículos bajo control" icon={<Truck size={20} />} variant="blue" />
+        </div>
+      )}
+
+      {effectiveRole === 'auditor' && (
+        <div className="kpi-grid">
+          <KpiCard title="Eventos de auditoría" value={kpis.auditEventsCount ?? 0} subtitle="Bitácora inmutable" icon={<ShieldCheck size={20} />} variant="blue" />
+          <KpiCard title="Ejecuciones IA" value={kpis.aiRunsCount ?? 0} subtitle="AG-01..AG-08 trazables" icon={<Bot size={20} />} variant="green" />
+          <KpiCard title="Alertas activas" value={kpis.activeAlertsCount ?? 0} subtitle="Seguimiento operativo" icon={<AlertTriangle size={20} />} variant="yellow" />
+          <KpiCard title="Acceso del rol" value="Solo lectura" subtitle="Sin escritura operativa" icon={<Activity size={20} />} variant="blue" />
+        </div>
+      )}
+
+      {/* Main Middle Analytics / Role Cards */}
+      {(effectiveRole === 'admin' || effectiveRole === 'manager') && (
+        <div className="sp-grid-2 charts-grid" style={{ marginBottom: '20px' }}>
+          {/* Movement Trend Chart */}
+          <div className="sp-card">
+            <div className="sp-card-header">
+              <div>
+                <h3 style={{ fontSize: '16px' }}>Movimientos de inventario</h3>
+                <span className="text-secondary">Entradas vs Salidas recientes (Kardex)</span>
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => navigate('/movimientos')}>
+                Ver Kardex
+              </Button>
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px', display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
-              <span>🇨🇷 <strong>₡{exchangeRates?.rates?.CRC ? exchangeRates.rates.CRC.toFixed(2) : '452.34'}</strong> CRC</span>
-              <span>🇪🇺 <strong>€{exchangeRates?.rates?.EUR ? exchangeRates.rates.EUR.toFixed(4) : '0.8800'}</strong> EUR</span>
-              <span>🇲🇽 <strong>${exchangeRates?.rates?.MXN ? exchangeRates.rates.MXN.toFixed(2) : '17.47'}</strong> MXN</span>
-              <span>🇨🇴 <strong>${exchangeRates?.rates?.COP ? Math.round(exchangeRates.rates.COP).toLocaleString('es-CR') : '4,150'}</strong> COP</span>
+
+            {series.length === 0 ? (
+              <div className="text-secondary" style={{ padding: '24px 0', textAlign: 'center' }}>
+                No hay movimientos registrados todavía.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {series.slice(-6).map((day) => (
+                  <div key={day.date} style={{ display: 'grid', gridTemplateColumns: '90px 1fr 86px', alignItems: 'center', gap: '10px' }}>
+                    <span className="text-secondary" style={{ fontWeight: 600 }}>{day.date.slice(5)}</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <div style={{ height: '8px', borderRadius: '4px', backgroundColor: 'var(--bg-surface-alt)', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            width: `${Math.round((Number(day.entries || 0) / maxSeriesVal) * 100)}%`,
+                            height: '100%',
+                            backgroundColor: '#10B981'
+                          }}
+                        />
+                      </div>
+                      <div style={{ height: '8px', borderRadius: '4px', backgroundColor: 'var(--bg-surface-alt)', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            width: `${Math.round((Number(day.exits || 0) / maxSeriesVal) * 100)}%`,
+                            height: '100%',
+                            backgroundColor: '#2563EB'
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <span style={{ fontSize: '11.5px', fontWeight: 600, textAlign: 'right' }}>
+                      +{day.entries} / -{day.exits}
+                    </span>
+                  </div>
+                ))}
+                <div style={{ display: 'flex', gap: '16px', fontSize: '11.5px', color: 'var(--text-muted)', paddingTop: '6px' }}>
+                  <span><strong style={{ color: '#10B981' }}>■</strong> Entradas</span>
+                  <span><strong style={{ color: '#2563EB' }}>■</strong> Salidas</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Stock Distribution + Quick Actions */}
+          <div className="sp-card">
+            <div className="sp-card-header">
+              <div>
+                <h3 style={{ fontSize: '16px' }}>Estado del inventario</h3>
+                <span className="text-secondary">Distribución por salud de existencias</span>
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => navigate('/productos')}>
+                Catálogo
+              </Button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '18px' }}>
+              {distribution.map((item) => {
+                const pct = Math.round((Number(item.value || 0) / totalDistUnits) * 100);
+                return (
+                  <div key={item.name}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
+                      <span style={{ fontWeight: 600 }}>{item.name}</span>
+                      <span className="text-secondary">{item.value} productos ({pct}%)</span>
+                    </div>
+                    <div style={{ height: '10px', borderRadius: '999px', backgroundColor: 'var(--bg-surface-alt)', overflow: 'hidden' }}>
+                      <div style={{ width: `${pct}%`, height: '100%', backgroundColor: item.color }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--border-color-subtle)', paddingTop: '14px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '10px', textTransform: 'uppercase' }}>
+                Accesos rápidos
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                <Button variant="primary" size="sm" icon={<QrCode size={14} />} onClick={() => navigate('/escanear')}>
+                  Escanear QR
+                </Button>
+                <Button variant="secondary" size="sm" icon={<ArrowLeftRight size={14} />} onClick={() => navigate('/movimientos')}>
+                  Registrar movimiento
+                </Button>
+                <Button variant="secondary" size="sm" icon={<Cpu size={14} />} onClick={() => navigate('/bodega-inteligente')}>
+                  Bodega inteligente
+                </Button>
+              </div>
             </div>
           </div>
         </div>
+      )}
 
-        <Button
-          variant="outline"
-          size="sm"
-          icon={<Globe size={14} />}
-          onClick={() => setExchangeModalOpen(true)}
-        >
-          Consultar / Conversor de Monedas
-        </Button>
-      </div>
-
-      {/* StockPilot IA Assistant Highlight Card */}
-      <div
-        className="sp-card"
-        style={{
-          background: 'linear-gradient(135deg, rgba(11, 77, 155, 0.08) 0%, rgba(16, 185, 129, 0.12) 100%)',
-          borderColor: 'rgba(16, 185, 129, 0.3)',
-          marginBottom: 'var(--space-lg)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '16px'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div
-            style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: 'var(--radius-md)',
-              backgroundColor: '#10B981',
-              color: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}
-          >
-            <Sparkles size={24} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h3 style={{ fontSize: '17px', fontWeight: 700 }}>StockPilot IA · Asistente Logístico</h3>
-              <span className="badge badge-success">Activo</span>
+      {/* Operator / Purchasing / Auditor Role Specific Middle Grid */}
+      {effectiveRole === 'operator' && (
+        <div className="sp-grid-2" style={{ marginBottom: '20px' }}>
+          <div className="sp-card">
+            <div className="sp-card-header">
+              <h3 style={{ fontSize: '16px' }}>Operaciones rápidas de almacén</h3>
             </div>
-            <p className="text-secondary" style={{ marginTop: '2px', maxWidth: '640px' }}>
-              Analiza riesgos de quiebre de stock, genera sugerencias de pedidos a distribuidores y diagnostica productos de baja rotación en lenguaje natural.
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+              <Button variant="primary" icon={<QrCode size={16} />} onClick={() => navigate('/escanear')}>
+                Escanear código QR / Barra
+              </Button>
+              <Button variant="secondary" icon={<ArrowLeftRight size={16} />} onClick={() => navigate('/movimientos')}>
+                Registrar movimiento
+              </Button>
+              <Button variant="secondary" icon={<Package size={16} />} onClick={() => navigate('/productos')}>
+                Consultar catálogo
+              </Button>
+            </div>
+            <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: 'var(--color-primary-blue-light)', fontSize: '12.5px', color: '#1E40AF' }}>
+              <strong>Regla operativa:</strong> Todo escaneo requiere confirmación humana antes de descontar inventario. El backend bloquea saldos negativos.
+            </div>
+          </div>
+
+          <div className="sp-card">
+            <div className="sp-card-header">
+              <h3 style={{ fontSize: '16px' }}>Eventos IoT por revisar</h3>
+              <Button variant="secondary" size="sm" onClick={() => navigate('/bodega-inteligente/eventos')}>
+                Ir a revisión
+              </Button>
+            </div>
+            <p className="text-secondary">
+              Hay <strong>{kpis.pendingIotEvents ?? 0}</strong> lectura(s) de celda HX711 pendientes de confirmación en Bodega Inteligente.
             </p>
           </div>
         </div>
-        <Button
-          variant="success"
-          icon={<Sparkles size={16} />}
-          onClick={() => navigate('/asistente-ia')}
-        >
-          Consultar al Asistente
-        </Button>
-      </div>
+      )}
 
-      {/* Analytics Charts Grid */}
-      <div
-        className="charts-grid"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(2, 1fr)',
-          gap: 'var(--space-md)',
-          marginBottom: 'var(--space-lg)'
-        }}
-      >
-        {/* Movements Breakdown Chart */}
-        <ChartCard title="Movimientos de Inventario" subtitle="Distribución por tipo de operación">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={movementsByType} margin={{ top: 20, right: 20, left: -10, bottom: 5 }}>
-              <XAxis dataKey="type" stroke="var(--text-muted)" fontSize={12} />
-              <YAxis stroke="var(--text-muted)" fontSize={12} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-color)',
-                  borderRadius: 'var(--radius-sm)',
-                  color: 'var(--text-main)'
-                }}
-              />
-              <Bar dataKey="cantidad" radius={[4, 4, 0, 0]}>
-                {movementsByType.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.color} />
+      {effectiveRole === 'purchasing' && (
+        <div className="sp-grid-2" style={{ marginBottom: '20px' }}>
+          <div className="sp-card">
+            <div className="sp-card-header">
+              <h3 style={{ fontSize: '16px' }}>Órdenes de reposición recientes</h3>
+              <Button variant="primary" size="sm" onClick={() => navigate('/ordenes-reposicion')}>
+                Gestionar órdenes
+              </Button>
+            </div>
+            {openOrders.length === 0 ? (
+              <p className="text-secondary">Sin órdenes de reposición registradas.</p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {openOrders.map((o) => (
+                  <div key={o.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)' }}>
+                    <div>
+                      <strong>{o.orderCode}</strong> · {o.supplierName}
+                      <div className="text-secondary">Total est.: ${Number(o.estimatedTotal || 0).toFixed(2)}</div>
+                    </div>
+                    <span className="badge badge-info">{o.status}</span>
+                  </div>
                 ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartCard>
+              </div>
+            )}
+          </div>
 
-        {/* Stock Health Donut Chart */}
-        <ChartCard title="Salud del Inventario" subtitle="Proporción de disponibilidad y alertas">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={stockHealth}
-                cx="50%"
-                cy="50%"
-                innerRadius={60}
-                outerRadius={90}
-                paddingAngle={4}
-                dataKey="value"
-              >
-                {stockHealth.map((entry, index) => (
-                  <Cell key={`donut-${index}`} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-color)',
-                  borderRadius: 'var(--radius-sm)'
-                }}
-              />
-              <Legend verticalAlign="bottom" height={36} />
-            </PieChart>
-          </ResponsiveContainer>
-        </ChartCard>
-      </div>
+          <div className="sp-card">
+            <div className="sp-card-header">
+              <h3 style={{ fontSize: '16px' }}>Asistencia IA de compras (AG-03)</h3>
+              <Button variant="secondary" size="sm" icon={<Bot size={14} />} onClick={() => navigate('/agentes-ia/AG-03')}>
+                Consultar AG-03
+              </Button>
+            </div>
+            <p className="text-secondary" style={{ marginBottom: '12px' }}>
+              El agente AG-03 genera recomendaciones de compra con base en existencias y tiempos de entrega, sin emitir compras automáticas.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => navigate('/proveedores')}>
+              Ver directorio de proveedores
+            </Button>
+          </div>
+        </div>
+      )}
 
-      {/* Category Stock Distribution Bar Chart */}
-      <div style={{ marginBottom: 'var(--space-lg)' }}>
-        <ChartCard title="Existencias por Categoría" subtitle="Volumen de unidades físicas en cada rubro">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={categoryDistribution} margin={{ top: 10, right: 20, left: -10, bottom: 25 }}>
-              <XAxis dataKey="name" stroke="var(--text-muted)" fontSize={11} angle={-15} textAnchor="end" />
-              <YAxis stroke="var(--text-muted)" fontSize={12} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-color)',
-                  borderRadius: 'var(--radius-sm)'
-                }}
-              />
-              <Bar dataKey="stock" fill="#0B4D9B" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartCard>
-      </div>
+      {effectiveRole === 'auditor' && (
+        <div className="sp-card" style={{ marginBottom: '20px' }}>
+          <div className="sp-card-header">
+            <div>
+              <h3 style={{ fontSize: '16px' }}>Actividad auditable reciente (Solo lectura)</h3>
+              <span className="text-secondary">Eventos registrados en tabla `audit_logs`</span>
+            </div>
+            <Button variant="secondary" size="sm" icon={<FileSpreadsheet size={14} />} onClick={exportAuditCsv}>
+              Exportar bitácora CSV
+            </Button>
+          </div>
+          {auditLogs.length === 0 ? (
+            <p className="text-secondary">No hay eventos recientes.</p>
+          ) : (
+            <div className="table-container">
+              <table className="sp-table">
+                <thead>
+                  <tr>
+                    <th>Acción</th>
+                    <th>Entidad</th>
+                    <th>Registro</th>
+                    <th>Fecha</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditLogs.slice(0, 6).map((log) => (
+                    <tr key={log.id}>
+                      <td><strong>{log.action}</strong></td>
+                      <td>{log.entity_type}</td>
+                      <td>#{log.entity_id || '-'}</td>
+                      <td className="text-secondary">{new Date(log.createdAt || log.created_at).toLocaleString('es-CR')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
-      {/* Operational Widgets: Low Stock Alerts + Top Moving + Recent Activity */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-          gap: 'var(--space-md)'
-        }}
-      >
-        {/* Low Stock Watchlist */}
-        <Card
-          title="Atención de Stock Inmediata"
-          subtitle="Productos agotados o bajo umbral mínimo"
-          actions={
-            <Button variant="ghost" size="sm" onClick={() => navigate('/alertas')}>
+      {/* Bottom Priority Alerts + Recent Movements */}
+      <div className="sp-grid-2">
+        <div className="sp-card">
+          <div className="sp-card-header">
+            <h3 style={{ fontSize: '16px' }}>Alertas prioritarias</h3>
+            <Button variant="secondary" size="sm" onClick={() => navigate('/alertas')}>
               Ver alertas
             </Button>
-          }
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {lowStockItems.length === 0 && kpis.outOfStockCount === 0 ? (
-              <p className="text-secondary" style={{ textAlign: 'center', padding: '16px 0' }}>
-                ✓ Todas las existencias se encuentran en niveles seguros.
-              </p>
-            ) : (
-              [...stats.outOfStockItems, ...lowStockItems].slice(0, 5).map(prod => (
-                <div
-                  key={prod.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '8px 10px',
-                    borderRadius: 'var(--radius-sm)',
-                    backgroundColor: 'var(--bg-surface-alt)',
-                    fontSize: '13px'
-                  }}
-                >
-                  <div style={{ overflow: 'hidden', paddingRight: '8px' }}>
-                    <div style={{ fontWeight: 600, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
-                      {prod.name}
-                    </div>
-                    <div className="text-secondary">
-                      Stock: {prod.stock} / Mín: {prod.minimumStock}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <StatusBadge
-                      status={prod.stock <= 0 ? 'out_of_stock' : 'low_stock'}
-                      type="stock"
-                    />
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => navigate('/movimientos')}
-                      title="Registrar entrada para este producto"
-                    >
-                      Reponer
-                    </Button>
-                  </div>
-                </div>
-              ))
-            )}
           </div>
-        </Card>
-
-        {/* Top Moving Products */}
-        <Card title="Productos de Mayor Movimiento" subtitle="Artículos con mayor flujo registrado">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {topProducts.length === 0 ? (
-              <p className="text-secondary" style={{ textAlign: 'center', padding: '16px 0' }}>
-                No hay movimientos registrados recientemente.
-              </p>
-            ) : (
-              topProducts.map((item, idx) => (
+          {alerts.length === 0 ? (
+            <p className="text-secondary">No hay alertas activas pendientes.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {alerts.map((a) => (
                 <div
-                  key={idx}
+                  key={a.id}
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '8px 10px',
-                    borderRadius: 'var(--radius-sm)',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
                     backgroundColor: 'var(--bg-surface-alt)',
-                    fontSize: '13px'
+                    borderLeft: `4px solid ${a.severity === 'critical' ? '#D94848' : '#D99122'}`
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span
-                      style={{
-                        width: '24px',
-                        height: '24px',
-                        borderRadius: '50%',
-                        backgroundColor: 'var(--color-primary-blue-light)',
-                        color: 'var(--color-primary-blue)',
-                        fontWeight: 700,
-                        fontSize: '12px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
-                    >
-                      {idx + 1}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                    <strong style={{ fontSize: '13.5px' }}>{a.productName}</strong>
+                    <span className={`badge ${a.severity === 'critical' ? 'badge-danger' : 'badge-warning'}`}>
+                      {a.severity === 'critical' ? 'Crítica' : 'Atención'}
                     </span>
-                    <span style={{ fontWeight: 600 }}>{item.product?.name || `Producto #${item.productId}`}</span>
                   </div>
-                  <span className="badge badge-info">{item.totalQuantity} unidades</span>
+                  <div className="text-secondary" style={{ marginTop: '3px' }}>{a.message}</div>
                 </div>
-              ))
-            )}
-          </div>
-        </Card>
+              ))}
+            </div>
+          )}
+        </div>
 
-        {/* Recent Audit Activities */}
-        <Card title="Actividad Reciente" subtitle="Auditoría de operaciones del sistema">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {recentActivities.length === 0 ? (
-              <p className="text-secondary" style={{ textAlign: 'center', padding: '16px 0' }}>
-                No hay registros de actividad recientes.
-              </p>
-            ) : (
-              recentActivities.slice(0, 5).map(act => (
+        <div className="sp-card">
+          <div className="sp-card-header">
+            <h3 style={{ fontSize: '16px' }}>Actividad reciente en Kardex</h3>
+            <Button variant="secondary" size="sm" onClick={() => navigate('/movimientos')}>
+              Historial completo
+            </Button>
+          </div>
+          {movements.length === 0 ? (
+            <p className="text-secondary">Aún no se han registrado movimientos.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {movements.slice(0, 5).map((m) => (
                 <div
-                  key={act.id}
+                  key={m.id}
                   style={{
                     display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '10px',
-                    fontSize: '12px',
-                    borderBottom: '1px solid var(--border-color-subtle)',
-                    paddingBottom: '8px'
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    backgroundColor: 'var(--bg-surface-alt)'
                   }}
                 >
-                  <Clock size={16} color="var(--text-muted)" style={{ marginTop: '2px', flexShrink: 0 }} />
-                  <div style={{ flex: 1 }}>
-                    <div style={{ color: 'var(--text-main)', fontWeight: 500 }}>{act.description}</div>
-                    <div style={{ color: 'var(--text-muted)', fontSize: '11px', marginTop: '2px' }}>
-                      {act.userName || 'Sistema'} · {formatDate(act.timestamp)}
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '13px' }}>{m.productName}</div>
+                    <div className="text-secondary">
+                      {m.type} · {m.locationCode || 'BOD'} · {m.userName}
                     </div>
                   </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <strong style={{ color: m.type === 'EXIT' ? '#D94848' : '#10B981' }}>
+                      {m.type === 'EXIT' ? `-${m.quantity}` : `+${m.quantity}`}
+                    </strong>
+                    <div className="text-secondary">Saldo: {m.stockAfter}</div>
+                  </div>
                 </div>
-              ))
-            )}
-          </div>
-        </Card>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-
-      {/* Exchange Rate Modal */}
-      <ExchangeRateModal
-        isOpen={exchangeModalOpen}
-        onClose={() => setExchangeModalOpen(false)}
-      />
     </div>
   );
 }

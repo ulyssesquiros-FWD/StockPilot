@@ -1,389 +1,274 @@
-import React, { useState, useEffect } from 'react';
-import supplierService from '../../services/supplierService';
-import productService from '../../services/productService';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Truck, Plus, Edit2, Trash2, ClipboardList, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import { canCreate, canEdit, canDelete } from '../../utils/permissions';
-import DataTable from '../../components/ui/DataTable';
+import supplierService from '../../services/supplierService';
+import KpiCard from '../../components/ui/KpiCard';
 import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
+import Input from '../../components/ui/Input';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
-import StatusBadge from '../../components/ui/StatusBadge';
 import LoadingState from '../../components/ui/LoadingState';
-import ErrorState from '../../components/ui/ErrorState';
-import { Plus, Edit2, Trash2, Truck, Mail, Phone } from 'lucide-react';
 
 export default function SuppliersPage() {
   const { user } = useAuth();
   const { notifySuccess, notifyError } = useNotification();
+  const navigate = useNavigate();
 
   const [suppliers, setSuppliers] = useState([]);
-  const [productCounts, setProductCounts] = useState({});
+  const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
-  // Modal State
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingSupplier, setEditingSupplier] = useState(null);
-  const [formData, setFormData] = useState({
+  const [editing, setEditing] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
     name: '',
     company: '',
     email: '',
     phone: '',
     address: '',
+    leadTimeDays: '3',
+    onTimeRate: '95',
     status: 'active'
   });
-  const [modalSaving, setModalSaving] = useState(false);
 
-  // Delete State
-  const [deleteDialog, setDeleteDialog] = useState({ isOpen: false, supplier: null, loading: false });
-
-  const loadSuppliers = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
-      const [sups, prods] = await Promise.all([
-        supplierService.getAll(),
-        productService.getAll()
-      ]);
-      setSuppliers(sups || []);
-
-      const counts = {};
-      (prods || []).forEach(p => {
-        if (p.supplierId) {
-          counts[p.supplierId] = (counts[p.supplierId] || 0) + 1;
-        }
-      });
-      setProductCounts(counts);
+      const items = await supplierService.getAll();
+      setSuppliers(items);
+      if (items.length > 0 && !selected) setSelected(items[0]);
     } catch (err) {
-      setError(err.message || 'Error al cargar proveedores.');
+      notifyError(err.message || 'Error al cargar proveedores.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [notifyError, selected]);
 
   useEffect(() => {
-    loadSuppliers();
-  }, []);
+    loadData();
+  }, [loadData]);
 
-  const handleOpenCreate = () => {
-    setEditingSupplier(null);
-    setFormData({
-      name: '',
-      company: '',
-      email: '',
-      phone: '',
-      address: '',
-      status: 'active'
-    });
-    setModalOpen(true);
-  };
-
-  const handleOpenEdit = (sup) => {
-    setEditingSupplier(sup);
-    setFormData({
-      name: sup.name || '',
-      company: sup.company || '',
-      email: sup.email || '',
-      phone: sup.phone || '',
-      address: sup.address || '',
-      status: sup.status || 'active'
+  const openModal = (sup = null) => {
+    setEditing(sup);
+    setForm({
+      name: sup?.name || '',
+      company: sup?.company || '',
+      email: sup?.email || '',
+      phone: sup?.phone || '',
+      address: sup?.address || '',
+      leadTimeDays: String(sup?.leadTimeDays ?? 3),
+      onTimeRate: String(sup?.onTimeRate ?? 95),
+      status: sup?.status || 'active'
     });
     setModalOpen(true);
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!formData.name.trim() || !formData.company.trim()) {
-      notifyError('El nombre del contacto y la razón social son obligatorios.');
+    if (!form.name.trim()) {
+      notifyError('El nombre del proveedor es obligatorio.');
       return;
     }
-
-    setModalSaving(true);
+    setSaving(true);
     try {
-      if (editingSupplier) {
-        const updated = await supplierService.update(editingSupplier.id, formData, user);
-        setSuppliers(prev => prev.map(s => (s.id === updated.id ? updated : s)));
-        notifySuccess('Proveedor actualizado correctamente.');
+      if (editing) {
+        await supplierService.update(editing.id, form);
+        notifySuccess('Proveedor actualizado.');
       } else {
-        const created = await supplierService.create(formData, user);
-        setSuppliers(prev => [created, ...prev]);
-        notifySuccess('Nuevo proveedor registrado.');
+        await supplierService.create(form);
+        notifySuccess('Proveedor registrado.');
       }
       setModalOpen(false);
+      await loadData();
     } catch (err) {
-      notifyError(err.message || 'Error al guardar proveedor.');
+      notifyError(err.message || 'No se pudo guardar el proveedor.');
     } finally {
-      setModalSaving(false);
+      setSaving(false);
     }
   };
 
-  const handleDeleteConfirm = async () => {
-    if (!deleteDialog.supplier) return;
-    setDeleteDialog(prev => ({ ...prev, loading: true }));
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await supplierService.delete(deleteDialog.supplier.id, user);
-      setSuppliers(prev => prev.filter(s => s.id !== deleteDialog.supplier.id));
-      notifySuccess('Proveedor eliminado correctamente.');
-      setDeleteDialog({ isOpen: false, supplier: null, loading: false });
+      await supplierService.delete(deleteTarget.id);
+      notifySuccess('Proveedor eliminado.');
+      setDeleteTarget(null);
+      await loadData();
     } catch (err) {
-      notifyError(err.message || 'Error al eliminar proveedor.');
-      setDeleteDialog(prev => ({ ...prev, loading: false }));
+      notifyError(err.message || 'No se pudo eliminar el proveedor.');
+      setDeleteTarget(null);
     }
   };
 
-  const columns = [
-    {
-      header: 'Proveedor / Empresa',
-      key: 'company',
-      render: (_, s) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div
-            style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: 'var(--radius-sm)',
-              backgroundColor: 'var(--color-primary-green-light)',
-              color: 'var(--color-primary-green)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}
-          >
-            <Truck size={18} />
-          </div>
-          <div>
-            <div style={{ fontWeight: 600 }}>{s.company || s.name}</div>
-            <div className="text-secondary">Contacto: {s.name}</div>
-          </div>
-        </div>
-      )
-    },
-    {
-      header: 'Contacto',
-      key: 'email',
-      render: (_, s) => (
-        <div style={{ fontSize: '13px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Mail size={14} color="var(--text-muted)" />
-            <span>{s.email || '-'}</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', marginTop: '2px' }}>
-            <Phone size={14} />
-            <span>{s.phone || '-'}</span>
-          </div>
-        </div>
-      )
-    },
-    {
-      header: 'Dirección',
-      key: 'address',
-      render: (val) => (
-        <div style={{ fontSize: '13px', maxWidth: '240px', color: 'var(--text-muted)' }}>
-          {val || 'Sin dirección registrada'}
-        </div>
-      )
-    },
-    {
-      header: 'Catálogo',
-      key: 'productsCount',
-      render: (_, s) => (
-        <span className="badge badge-info">{productCounts[s.id] || 0} producto(s)</span>
-      )
-    },
-    {
-      header: 'Estado',
-      key: 'status',
-      render: (val) => <StatusBadge status={val} type="user" />
-    },
-    {
-      header: 'Acciones',
-      key: 'actions',
-      headerClassName: 'text-right',
-      className: 'text-right',
-      render: (_, s) => (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
-          {canEdit(user, 'suppliers') && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => handleOpenEdit(s)}
-              ariaLabel={`Editar proveedor ${s.name}`}
-              title="Editar"
-            >
-              <Edit2 size={16} />
-            </Button>
-          )}
+  if (loading) return <LoadingState message="Cargando directorio de proveedores..." />;
 
-          {canDelete(user, 'suppliers') && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setDeleteDialog({ isOpen: true, supplier: s, loading: false })}
-              ariaLabel={`Eliminar proveedor ${s.name}`}
-              title="Eliminar"
-              style={{ color: 'var(--color-danger-red)' }}
-            >
-              <Trash2 size={16} />
-            </Button>
-          )}
-        </div>
-      )
-    }
-  ];
-
-  const renderMobileCard = (s) => (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div>
-          <div style={{ fontWeight: 600, fontSize: '15px' }}>{s.company || s.name}</div>
-          <div className="text-secondary">Contacto: {s.name}</div>
-        </div>
-        <StatusBadge status={s.status} type="user" />
-      </div>
-      <div style={{ marginTop: '8px', fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <div>📧 {s.email}</div>
-        <div>📞 {s.phone}</div>
-        <div>📍 {s.address}</div>
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
-        <span className="badge badge-info">{productCounts[s.id] || 0} productos</span>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          {canEdit(user, 'suppliers') && (
-            <Button variant="secondary" size="sm" onClick={() => handleOpenEdit(s)}>
-              Editar
-            </Button>
-          )}
-          {canDelete(user, 'suppliers') && (
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => setDeleteDialog({ isOpen: true, supplier: s, loading: false })}
-            >
-              Eliminar
-            </Button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-
-  if (loading) return <LoadingState message="Cargando proveedores..." />;
-  if (error) return <ErrorState message={error} onRetry={loadSuppliers} />;
+  const avgOnTime = suppliers.length
+    ? (suppliers.reduce((a, s) => a + Number(s.onTimeRate || 0), 0) / suppliers.length).toFixed(1)
+    : '0';
 
   return (
-    <div className="suppliers-page">
+    <div>
       <div className="page-header">
         <div className="page-header-info">
-          <h1>Proveedores</h1>
-          <p className="text-secondary">
-            Gestión de aliados estratégicos, canales de suministro y datos de contacto
-          </p>
+          <h1>Directorio de Proveedores</h1>
+          <p className="text-secondary">Gestión comercial, tiempos de entrega y catálogo asociado.</p>
         </div>
         <div className="page-header-actions">
+          <Button variant="secondary" icon={<ClipboardList size={16} />} onClick={() => navigate('/ordenes-reposicion')}>
+            Órdenes de reposición
+          </Button>
           {canCreate(user, 'suppliers') && (
-            <Button variant="primary" icon={<Plus size={18} />} onClick={handleOpenCreate}>
-              Nuevo Proveedor
+            <Button variant="primary" icon={<Plus size={16} />} onClick={() => openModal(null)}>
+              Nuevo proveedor
             </Button>
           )}
         </div>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={suppliers}
-        keyField="id"
-        emptyMessage="No hay proveedores registrados en el sistema."
-        renderMobileCard={renderMobileCard}
-      />
+      <div className="kpi-grid-3">
+        <KpiCard title="Proveedores activos" value={suppliers.filter((s) => s.status === 'active').length} icon={<Truck size={20} />} variant="blue" />
+        <KpiCard title="Cumplimiento promedio" value={`${avgOnTime}%`} icon={<CheckCircle2 size={20} />} variant="green" />
+        <KpiCard title="Total registrados" value={suppliers.length} icon={<Truck size={20} />} variant="blue" />
+      </div>
 
-      {/* Create / Edit Modal */}
+      <div className="sp-split-grid">
+        <div className="table-container">
+          <table className="sp-table">
+            <thead>
+              <tr>
+                <th>Proveedor</th>
+                <th>Contacto</th>
+                <th>Entrega (días)</th>
+                <th>Cumplimiento</th>
+                <th>Productos</th>
+                <th>Estado</th>
+                <th style={{ textAlign: 'right' }}>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {suppliers.map((s) => (
+                <tr key={s.id} onClick={() => setSelected(s)} style={{ cursor: 'pointer' }}>
+                  <td>
+                    <strong>{s.name}</strong>
+                    <div className="text-secondary">{s.company}</div>
+                  </td>
+                  <td>
+                    <div>{s.email || '-'}</div>
+                    <div className="text-secondary">{s.phone}</div>
+                  </td>
+                  <td>{s.leadTimeDays} días</td>
+                  <td><strong>{s.onTimeRate}%</strong></td>
+                  <td>{s.productCount}</td>
+                  <td><span className={`badge ${s.status === 'active' ? 'badge-success' : 'badge-warning'}`}>{s.status}</span></td>
+                  <td style={{ textAlign: 'right' }}>
+                    <div style={{ display: 'inline-flex', gap: '4px' }}>
+                      {canEdit(user, 'suppliers') && (
+                        <button
+                          type="button"
+                          className="btn-icon btn-ghost"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openModal(s);
+                          }}
+                          aria-label={`Editar ${s.name}`}
+                        >
+                          <Edit2 size={15} />
+                        </button>
+                      )}
+                      {canDelete(user, 'suppliers') && (
+                        <button
+                          type="button"
+                          className="btn-icon btn-ghost"
+                          style={{ color: '#D94848' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTarget(s);
+                          }}
+                          aria-label={`Eliminar ${s.name}`}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Right Quick Summary Card — Mockup 22 */}
+        <div className="sp-card">
+          <div className="sp-card-header">
+            <h3 style={{ fontSize: '16px' }}>Ficha rápida</h3>
+          </div>
+          {selected ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div>
+                <div className="text-secondary">Proveedor</div>
+                <strong style={{ fontSize: '16px' }}>{selected.name}</strong>
+              </div>
+              <div>
+                <div className="text-secondary">Razón social</div>
+                <strong>{selected.company}</strong>
+              </div>
+              <div>
+                <div className="text-secondary">Dirección</div>
+                <p>{selected.address || 'Sin dirección especificada'}</p>
+              </div>
+              <div>
+                <div className="text-secondary">Desempeño</div>
+                <p>Lead time: {selected.leadTimeDays} días · Puntualidad: {selected.onTimeRate}%</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => navigate('/ordenes-reposicion')}>
+                Emitir orden de reposición
+              </Button>
+            </div>
+          ) : (
+            <p className="text-secondary">Selecciona un proveedor para ver detalles.</p>
+          )}
+        </div>
+      </div>
+
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingSupplier ? 'Editar Proveedor' : 'Nuevo Proveedor'}
+        title={editing ? 'Editar proveedor' : 'Nuevo proveedor'}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setModalOpen(false)} disabled={modalSaving}>
-              Cancelar
-            </Button>
-            <Button variant="primary" onClick={handleSave} loading={modalSaving}>
-              Guardar Proveedor
-            </Button>
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>Cancelar</Button>
+            <Button variant="primary" loading={saving} onClick={handleSave}>Guardar</Button>
           </>
         }
       >
-        <form onSubmit={handleSave} noValidate>
+        <form onSubmit={handleSave}>
           <div className="form-grid-2">
-            <Input
-              label="Razón Social / Empresa"
-              name="company"
-              value={formData.company}
-              onChange={(e) => setFormData(prev => ({ ...prev, company: e.target.value }))}
-              placeholder="Ej. Distribuidora del Norte S.A."
-              required
-            />
-            <Input
-              label="Nombre del Contacto"
-              name="name"
-              value={formData.name}
-              onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-              placeholder="Ej. Laura González"
-              required
-            />
+            <Input label="Nombre comercial" name="name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} required />
+            <Input label="Razón social" name="company" value={form.company} onChange={(e) => setForm((p) => ({ ...p, company: e.target.value }))} />
           </div>
-
           <div className="form-grid-2">
-            <Input
-              label="Correo Electrónico"
-              name="email"
-              type="email"
-              value={formData.email}
-              onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-              placeholder="ventas@proveedor.com"
-            />
-            <Input
-              label="Teléfono"
-              name="phone"
-              value={formData.phone}
-              onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-              placeholder="+506 2200-0000"
-            />
+            <Input label="Correo" name="email" type="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} />
+            <Input label="Teléfono" name="phone" value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} />
           </div>
-
-          <Input
-            label="Dirección Física / Almacén"
-            name="address"
-            value={formData.address}
-            onChange={(e) => setFormData(prev => ({ ...prev, address: e.target.value }))}
-            placeholder="Parque Industrial, Bodega 4"
-          />
-
-          <div className="form-group">
-            <label className="form-label">Estado de la Relación Comercial</label>
-            <select
-              value={formData.status}
-              onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value }))}
-              className="form-select"
-            >
-              <option value="active">Activo (Habilitado para compras)</option>
-              <option value="inactive">Inactivo (Suspendido temporalmente)</option>
-            </select>
+          <Input label="Dirección" name="address" value={form.address} onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))} />
+          <div className="form-grid-2">
+            <Input label="Tiempo de entrega (días)" name="leadTimeDays" type="number" min="0" value={form.leadTimeDays} onChange={(e) => setForm((p) => ({ ...p, leadTimeDays: e.target.value }))} />
+            <Input label="Cumplimiento (%)" name="onTimeRate" type="number" min="0" max="100" value={form.onTimeRate} onChange={(e) => setForm((p) => ({ ...p, onTimeRate: e.target.value }))} />
           </div>
         </form>
       </Modal>
 
-      {/* Delete Confirmation Dialog */}
       <ConfirmDialog
-        isOpen={deleteDialog.isOpen}
-        onClose={() => setDeleteDialog({ isOpen: false, supplier: null, loading: false })}
-        onConfirm={handleDeleteConfirm}
-        title="¿Deseas eliminar este proveedor?"
-        message={`Se removerá "${deleteDialog.supplier?.company || deleteDialog.supplier?.name}". Verifica que no tenga productos activos asociados.`}
-        confirmText="Eliminar Proveedor"
-        loading={deleteDialog.loading}
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+        title="Eliminar proveedor"
+        message={`¿Deseas eliminar "${deleteTarget?.name}"? Si suministra productos activos, el sistema bloqueará la eliminación para preservar integridad referencial.`}
       />
     </div>
   );

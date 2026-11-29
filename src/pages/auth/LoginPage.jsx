@@ -1,155 +1,92 @@
 import React, { useState } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
-import { isValidEmail } from '../../utils/validators';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
-import LogoFull from '../../assets/brand/LogoFull';
-import Modal from '../../components/ui/Modal';
-import { LogIn, KeyRound, Mail, Sparkles, ArrowLeft, Home } from 'lucide-react';
+import { LogIn, AlertCircle, Shield } from 'lucide-react';
+
+const DEMO_ACCOUNTS = [
+  { label: 'Admin', email: 'admin@stockpilot.com', pass: 'Admin123!' },
+  { label: 'Encargado', email: 'manager@stockpilot.com', pass: 'Manager123!' },
+  { label: 'Operador', email: 'operator@stockpilot.com', pass: 'Operator123!' },
+  { label: 'Compras', email: 'compras@stockpilot.com', pass: 'Compras123!' },
+  { label: 'Auditor', email: 'auditor@stockpilot.com', pass: 'Auditor123!' },
+  { label: 'El Roble (T2)', email: 'admin@elroble.cr', pass: 'Roble123!' }
+];
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const { notifySuccess, notifyError } = useNotification();
+  const { notifySuccess } = useNotification();
   const navigate = useNavigate();
   const location = useLocation();
-
   const from = location.state?.from?.pathname || '/dashboard';
 
-  const [formData, setFormData] = useState({
-    email: '',
-    password: '',
-    rememberMe: true
-  });
-  const [errors, setErrors] = useState({});
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [recoveryModal, setRecoveryModal] = useState(false);
-
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value
-    }));
-    if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: '' }));
-    }
-  };
-
-  const validate = () => {
-    const errs = {};
-    if (!formData.email.trim()) {
-      errs.email = 'El correo electrónico es obligatorio.';
-    } else if (!isValidEmail(formData.email)) {
-      errs.email = 'Introduzca una dirección de correo válida.';
-    }
-
-    if (!formData.password) {
-      errs.password = 'La contraseña es obligatoria.';
-    }
-
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validate()) return;
+    setError('');
+    if (!email.trim() || !password) {
+      setError('Ingrese su correo electrónico y contraseña.');
+      return;
+    }
 
     setLoading(true);
     try {
-      const user = await login(formData.email, formData.password);
-      notifySuccess(`¡Bienvenido de nuevo, ${user.name}!`);
+      const session = await login(email, password);
+      notifySuccess(`Bienvenido, ${session.fullName || session.name}`);
       navigate(from, { replace: true });
     } catch (err) {
-      notifyError(err.message || 'Error al iniciar sesión.');
-      setErrors({ form: err.message });
+      setError(err.message || 'Credenciales inválidas. Verifique e intente de nuevo.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleQuickLogin = (email, pass) => {
-    setFormData(prev => ({ ...prev, email, password: pass }));
-  };
-
   return (
     <div>
-      {/* Return to Home Action */}
-      <div style={{ marginBottom: '20px' }}>
-        <Link
-          to="/"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            color: 'var(--text-secondary)',
-            textDecoration: 'none',
-            fontSize: '13px',
-            fontWeight: 600,
-            padding: '7px 14px',
-            borderRadius: 'var(--radius-sm)',
-            backgroundColor: 'var(--bg-surface-alt)',
-            border: '1px solid var(--border-color)',
-            transition: 'all 0.2s ease'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.color = 'var(--color-primary-blue)';
-            e.currentTarget.style.borderColor = 'var(--color-primary-blue)';
-            e.currentTarget.style.backgroundColor = 'var(--color-primary-blue-light)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.color = 'var(--text-secondary)';
-            e.currentTarget.style.borderColor = 'var(--border-color)';
-            e.currentTarget.style.backgroundColor = 'var(--bg-surface-alt)';
-          }}
-          title="Regresar a la página de bienvenida e información del proyecto"
-        >
-          <ArrowLeft size={16} /> Volver al Inicio (Home)
-        </Link>
-      </div>
-
-      <div style={{ marginBottom: '28px', textAlign: 'center' }}>
-        <div style={{ display: 'inline-block', marginBottom: '16px' }}>
-          <LogoFull size={38} showTagline={true} />
-        </div>
-        <h2 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-main)' }}>
-          Iniciar Sesión
+      <div style={{ marginBottom: '22px' }}>
+        <h2 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--sp-ink)' }}>
+          Iniciar sesión
         </h2>
-        <p className="text-secondary" style={{ marginTop: '4px' }}>
-          Accede a tu plataforma de inventario inteligente
+        <p className="text-secondary" style={{ marginTop: '6px' }}>
+          Accede al entorno seguro multiempresa de StockPilot.
         </p>
       </div>
 
-      {errors.form && (
+      {error && (
         <div
-          style={{
-            backgroundColor: 'var(--color-danger-red-light)',
-            color: 'var(--color-danger-red)',
-            padding: '12px 16px',
-            borderRadius: 'var(--radius-md)',
-            marginBottom: '16px',
-            fontSize: '13px',
-            border: '1px solid rgba(239, 68, 68, 0.3)'
-          }}
           role="alert"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 12px',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--sp-red-light)',
+            color: '#991B1B',
+            fontSize: '13px',
+            marginBottom: '16px'
+          }}
         >
-          {errors.form}
+          <AlertCircle size={16} style={{ flexShrink: 0 }} />
+          <span>{error}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} noValidate>
+      <form onSubmit={handleSubmit}>
         <Input
-          label="Correo Electrónico"
+          label="Correo electrónico"
           name="email"
           type="email"
-          value={formData.email}
-          onChange={handleChange}
-          placeholder="ejemplo@stockpilot.com"
-          error={errors.email}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="usuario@empresa.com"
           required
-          icon={<Mail size={16} />}
           autoComplete="email"
         />
 
@@ -157,139 +94,86 @@ export default function LoginPage() {
           label="Contraseña"
           name="password"
           type="password"
-          value={formData.password}
-          onChange={handleChange}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
           placeholder="••••••••"
-          error={errors.password}
           required
-          icon={<KeyRound size={16} />}
           autoComplete="current-password"
         />
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '20px'
-          }}
-        >
-          <label
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '13px',
-              cursor: 'pointer',
-              color: 'var(--text-main)'
-            }}
-          >
-            <input
-              type="checkbox"
-              name="rememberMe"
-              checked={formData.rememberMe}
-              onChange={handleChange}
-              style={{ width: '16px', height: '16px', accentColor: 'var(--color-primary-blue)' }}
-            />
-            Recordar sesión
-          </label>
-
-          <button
-            type="button"
-            onClick={() => setRecoveryModal(true)}
-            className="btn-ghost"
-            style={{ fontSize: '13px', color: 'var(--color-primary-blue)', padding: '2px 4px' }}
-          >
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px', marginTop: '-6px' }}>
+          <Link to="/recuperar-contrasena" style={{ fontSize: '12.5px', fontWeight: 600 }}>
             ¿Olvidaste tu contraseña?
-          </button>
+          </Link>
         </div>
 
         <Button
           type="submit"
           variant="primary"
-          size="lg"
           loading={loading}
-          icon={<LogIn size={18} />}
-          style={{ width: '100%', marginBottom: '16px' }}
+          icon={<LogIn size={16} />}
+          style={{ width: '100%' }}
         >
-          Iniciar Sesión
+          Ingresar al sistema
         </Button>
-
-        <div style={{ textAlign: 'center', fontSize: '14px', color: 'var(--text-muted)' }}>
-          ¿Aún no tienes una cuenta?{' '}
-          <Link to="/register" style={{ fontWeight: 600, color: 'var(--color-primary-blue)' }}>
-            Registrarse
-          </Link>
-        </div>
       </form>
 
-      {/* Demo Credentials Section for Academic Evaluation */}
       <div
         style={{
-          marginTop: '32px',
-          padding: '16px',
-          borderRadius: 'var(--radius-md)',
-          backgroundColor: 'var(--bg-surface-alt)',
-          border: '1px dashed var(--border-color)'
+          marginTop: '18px',
+          paddingTop: '16px',
+          borderTop: '1px solid var(--border-color)',
+          textAlign: 'center',
+          fontSize: '13px',
+          color: 'var(--text-muted)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', fontSize: '12px', fontWeight: 600, color: 'var(--color-primary-blue)' }}>
-          <Sparkles size={14} /> ACCESO RÁPIDO PARA EVALUACIÓN ACADÉMICA
-        </div>
-        <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '10px' }}>
-          Haz clic en cualquier rol para autocompletar credenciales de prueba:
-        </p>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <button
-            type="button"
-            onClick={() => handleQuickLogin('admin@stockpilot.com', 'Admin123!')}
-            className="btn btn-secondary btn-sm"
-            style={{ justifyContent: 'space-between', fontSize: '11px' }}
-          >
-            <span>👑 <strong>Administrador:</strong> admin@stockpilot.com</span>
-            <span style={{ color: 'var(--color-primary-blue)' }}>Admin123!</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleQuickLogin('manager@stockpilot.com', 'Manager123!')}
-            className="btn btn-secondary btn-sm"
-            style={{ justifyContent: 'space-between', fontSize: '11px' }}
-          >
-            <span>📦 <strong>Encargado:</strong> manager@stockpilot.com</span>
-            <span style={{ color: 'var(--color-primary-blue)' }}>Manager123!</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleQuickLogin('employee@stockpilot.com', 'Employee123!')}
-            className="btn btn-secondary btn-sm"
-            style={{ justifyContent: 'space-between', fontSize: '11px' }}
-          >
-            <span>👤 <strong>Empleado:</strong> employee@stockpilot.com</span>
-            <span style={{ color: 'var(--color-primary-blue)' }}>Employee123!</span>
-          </button>
-        </div>
+        ¿Tu empresa aún no usa StockPilot?{' '}
+        <Link to="/register" style={{ fontWeight: 700 }}>
+          Crear cuenta empresarial
+        </Link>
       </div>
 
-      {/* Password Recovery Modal */}
-      <Modal
-        isOpen={recoveryModal}
-        onClose={() => setRecoveryModal(false)}
-        title="Recuperar Acceso a StockPilot"
-        footer={
-          <Button variant="primary" onClick={() => setRecoveryModal(false)}>
-            Entendido
-          </Button>
-        }
+      {/* Academic Demo Role Switcher Helper */}
+      <div
+        style={{
+          marginTop: '18px',
+          padding: '12px',
+          borderRadius: 'var(--radius-md)',
+          backgroundColor: 'var(--bg-surface-alt)',
+          border: '1px solid var(--border-color)'
+        }}
       >
-        <p style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text-main)' }}>
-          En este entorno de evaluación académica con JSON Server, los usuarios demo predeterminados son:
-        </p>
-        <ul style={{ marginTop: '12px', paddingLeft: '20px', fontSize: '13px', lineHeight: 1.8 }}>
-          <li><strong>Admin:</strong> admin@stockpilot.com (Clave: Admin123!)</li>
-          <li><strong>Encargado:</strong> manager@stockpilot.com (Clave: Manager123!)</li>
-          <li><strong>Empleado:</strong> employee@stockpilot.com (Clave: Employee123!)</li>
-        </ul>
-      </Modal>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 700, color: 'var(--sp-ink)', marginBottom: '8px' }}>
+          <Shield size={13} color="#2563EB" />
+          <span>Cuentas de prueba por rol (Base semilla)</span>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+          {DEMO_ACCOUNTS.map((acc) => (
+            <button
+              key={acc.email}
+              type="button"
+              onClick={() => {
+                setEmail(acc.email);
+                setPassword(acc.pass);
+                setError('');
+              }}
+              style={{
+                padding: '4px 9px',
+                borderRadius: '6px',
+                border: '1px solid var(--border-color)',
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-main)',
+                fontSize: '11px',
+                fontWeight: 600
+              }}
+              title={`${acc.email} / ${acc.pass}`}
+            >
+              {acc.label}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

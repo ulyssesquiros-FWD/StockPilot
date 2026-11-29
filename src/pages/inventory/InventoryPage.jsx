@@ -1,286 +1,222 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import productService from '../../services/productService';
-import categoryService from '../../services/categoryService';
-import reportService from '../../services/reportService';
-import { getStockStatus, getInventoryValue } from '../../utils/inventoryCalculations';
-import { formatCurrency } from '../../utils/formatters';
-import DataTable from '../../components/ui/DataTable';
+import { Boxes, MapPin, Plus, AlertTriangle, Package } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
+import { canCreate } from '../../utils/permissions';
+import inventoryService from '../../services/inventoryService';
+import KpiCard from '../../components/ui/KpiCard';
 import Button from '../../components/ui/Button';
-import SearchBar from '../../components/ui/SearchBar';
+import Modal from '../../components/ui/Modal';
+import Input from '../../components/ui/Input';
 import StatusBadge from '../../components/ui/StatusBadge';
-import Tabs from '../../components/ui/Tabs';
 import LoadingState from '../../components/ui/LoadingState';
-import ErrorState from '../../components/ui/ErrorState';
-import { Download, ArrowLeftRight, PackageCheck, AlertTriangle, XCircle, Boxes } from 'lucide-react';
 
 export default function InventoryPage() {
+  const { user } = useAuth();
+  const { notifySuccess, notifyError } = useNotification();
   const navigate = useNavigate();
 
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const [balances, setBalances] = useState([]);
+  const [locations, setLocations] = useState([]);
+  const [selectedLocId, setSelectedLocId] = useState('');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
-  const [activeTab, setActiveTab] = useState('all');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [locForm, setLocForm] = useState({ code: '', name: '', locationType: 'compartment' });
+  const [savingLoc, setSavingLoc] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
-      const [prods, cats] = await Promise.all([
-        productService.getAll(),
-        categoryService.getAll()
+      const [bals, locs] = await Promise.all([
+        inventoryService.getBalances(),
+        inventoryService.getLocations()
       ]);
-      setProducts(prods || []);
-      setCategories(cats || []);
+      setBalances(bals);
+      setLocations(locs);
     } catch (err) {
-      setError(err.message || 'Error al cargar el inventario.');
+      notifyError(err.message || 'Error al cargar existencias.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [notifyError]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
-  const categoryMap = useMemo(() => {
-    return Object.fromEntries(categories.map(c => [c.id, c.name]));
-  }, [categories]);
-
-  // Tab counts
-  const availableCount = products.filter(p => getStockStatus(p.stock, p.minimumStock) === 'available').length;
-  const lowStockCount = products.filter(p => getStockStatus(p.stock, p.minimumStock) === 'low_stock').length;
-  const outOfStockCount = products.filter(p => getStockStatus(p.stock, p.minimumStock) === 'out_of_stock').length;
-
-  const tabs = [
-    { id: 'all', label: 'Todos los Artículos', count: products.length, icon: <Boxes size={16} /> },
-    { id: 'available', label: 'Disponibles', count: availableCount, icon: <PackageCheck size={16} /> },
-    { id: 'low_stock', label: 'Stock Bajo', count: lowStockCount, icon: <AlertTriangle size={16} /> },
-    { id: 'out_of_stock', label: 'Agotados', count: outOfStockCount, icon: <XCircle size={16} /> }
-  ];
-
-  // Filtering
-  const filteredProducts = useMemo(() => {
-    return products.filter(p => {
-      const status = getStockStatus(p.stock, p.minimumStock);
-      if (activeTab !== 'all' && status !== activeTab) {
-        return false;
-      }
-
-      if (searchTerm.trim()) {
-        const t = searchTerm.toLowerCase();
-        return (
-          p.name?.toLowerCase().includes(t) ||
-          p.sku?.toLowerCase().includes(t) ||
-          p.location?.toLowerCase().includes(t)
-        );
-      }
-      return true;
-    });
-  }, [products, activeTab, searchTerm]);
-
-  const totalFilteredValue = useMemo(() => {
-    return getInventoryValue(filteredProducts);
-  }, [filteredProducts]);
-
-  const handleExportCSV = () => {
-    const rows = filteredProducts.map(p => ({
-      name: p.name,
-      sku: p.sku,
-      category: categoryMap[p.categoryId] || 'Sin categoría',
-      stock: p.stock,
-      minimumStock: p.minimumStock,
-      purchasePrice: p.purchasePrice,
-      salePrice: p.salePrice,
-      status: getStockStatus(p.stock, p.minimumStock),
-      location: p.location || '-'
-    }));
-
-    reportService.exportToCSV('inventario-stockpilot', rows, {
-      name: 'Nombre Producto',
-      sku: 'SKU',
-      category: 'Categoría',
-      stock: 'Stock Actual',
-      minimumStock: 'Stock Mínimo',
-      purchasePrice: 'Costo Compra',
-      salePrice: 'Precio Venta',
-      status: 'Estado',
-      location: 'Ubicación'
-    });
+  const handleCreateLocation = async (e) => {
+    e.preventDefault();
+    if (!locForm.code.trim() || !locForm.name.trim()) {
+      notifyError('Código y nombre de ubicación son obligatorios.');
+      return;
+    }
+    setSavingLoc(true);
+    try {
+      await inventoryService.createLocation(locForm);
+      notifySuccess('Ubicación creada correctamente.');
+      setModalOpen(false);
+      setLocForm({ code: '', name: '', locationType: 'compartment' });
+      await loadData();
+    } catch (err) {
+      notifyError(err.message || 'No se pudo crear la ubicación.');
+    } finally {
+      setSavingLoc(false);
+    }
   };
 
-  const columns = [
-    {
-      header: 'Referencia / Producto',
-      key: 'name',
-      render: (_, p) => (
-        <div>
-          <div style={{ fontWeight: 600 }}>{p.name}</div>
-          <div className="text-secondary" style={{ fontSize: '11px', fontFamily: 'monospace' }}>
-            SKU: {p.sku} {p.location && `· 📍 ${p.location}`}
-          </div>
-        </div>
-      )
-    },
-    {
-      header: 'Categoría',
-      key: 'categoryId',
-      render: val => categoryMap[val] || 'Sin categoría'
-    },
-    {
-      header: 'Stock Actual',
-      key: 'stock',
-      render: (_, p) => (
-        <div>
-          <span style={{ fontWeight: 700, fontSize: '16px' }}>{p.stock}</span>
-          <span className="text-secondary" style={{ marginLeft: '4px' }}>
-            (mín: {p.minimumStock})
-          </span>
-        </div>
-      )
-    },
-    {
-      header: 'Costo Unitario',
-      key: 'purchasePrice',
-      render: val => formatCurrency(val)
-    },
-    {
-      header: 'Valor Total Stock',
-      key: 'totalValue',
-      render: (_, p) => (
-        <span style={{ fontWeight: 600 }}>
-          {formatCurrency((p.stock || 0) * (p.purchasePrice || 0))}
-        </span>
-      )
-    },
-    {
-      header: 'Estado',
-      key: 'status',
-      render: (_, p) => (
-        <StatusBadge status={getStockStatus(p.stock, p.minimumStock)} type="stock" />
-      )
-    },
-    {
-      header: 'Acciones',
-      key: 'actions',
-      headerClassName: 'text-right',
-      className: 'text-right',
-      render: (_, p) => (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => navigate('/movimientos', { state: { preselectedProductId: p.id, openCreateModal: true } })}
-          icon={<ArrowLeftRight size={14} />}
-        >
-          Ajustar
-        </Button>
-      )
-    }
-  ];
+  if (loading) return <LoadingState message="Cargando existencias por ubicación..." />;
 
-  const renderMobileCard = (p) => (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div style={{ fontWeight: 600, fontSize: '15px' }}>{p.name}</div>
-        <StatusBadge status={getStockStatus(p.stock, p.minimumStock)} type="stock" />
-      </div>
-      <div className="text-secondary" style={{ fontSize: '12px', margin: '4px 0' }}>
-        SKU: {p.sku} · 📍 {p.location || 'Sin ubicación'}
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
-        <div>
-          <span className="text-secondary">Stock: </span>
-          <strong style={{ fontSize: '16px' }}>{p.stock}</strong> (mín {p.minimumStock})
-        </div>
-        <div>
-          <span className="text-secondary">Valoración: </span>
-          <strong>{formatCurrency((p.stock || 0) * (p.purchasePrice || 0))}</strong>
-        </div>
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => navigate('/movimientos', { state: { preselectedProductId: p.id, openCreateModal: true } })}
-          icon={<ArrowLeftRight size={14} />}
-        >
-          Ajustar Stock
-        </Button>
-      </div>
-    </div>
-  );
+  const filtered = selectedLocId
+    ? balances.filter((b) => String(b.locationId) === String(selectedLocId))
+    : balances;
 
-  if (loading) return <LoadingState message="Calculando existencias y valoraciones..." />;
-  if (error) return <ErrorState message={error} onRetry={loadData} />;
+  const totalUnits = balances.reduce((acc, b) => acc + Number(b.quantity || 0), 0);
+  const lowBalances = balances.filter((b) => b.quantity <= b.minimumStock && b.quantity > 0).length;
+  const zeroBalances = balances.filter((b) => b.quantity <= 0).length;
 
   return (
-    <div className="inventory-page">
+    <div>
       <div className="page-header">
         <div className="page-header-info">
-          <h1>Control de Existencias</h1>
+          <h1>Existencias e Inventario Multiubicación</h1>
           <p className="text-secondary">
-            Supervisión integral de inventario físico, umbrales y valor de existencias
+            Saldo exacto por producto y compartimento en bodega (`inventory_balances`).
           </p>
         </div>
         <div className="page-header-actions">
-          <Button
-            variant="secondary"
-            icon={<Download size={16} />}
-            onClick={handleExportCSV}
-          >
-            Exportar CSV
-          </Button>
-          <Button
-            variant="primary"
-            icon={<ArrowLeftRight size={16} />}
-            onClick={() => navigate('/movimientos')}
-          >
-            Registrar Movimiento
-          </Button>
+          {canCreate(user, 'locations') && (
+            <Button variant="primary" icon={<Plus size={16} />} onClick={() => setModalOpen(true)}>
+              Nueva ubicación
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Tabs Filter */}
-      <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
+      <div className="kpi-grid">
+        <KpiCard title="Unidades en bodega" value={`${totalUnits} uds`} icon={<Boxes size={20} />} variant="blue" />
+        <KpiCard title="Ubicaciones activas" value={locations.length} icon={<MapPin size={20} />} variant="green" />
+        <KpiCard title="Líneas en stock bajo" value={lowBalances} icon={<AlertTriangle size={20} />} variant="yellow" />
+        <KpiCard title="Ubicaciones sin stock" value={zeroBalances} icon={<Package size={20} />} variant={zeroBalances > 0 ? 'red' : 'green'} />
+      </div>
 
-      {/* Search and Summary */}
-      <div
-        className="sp-card"
-        style={{
-          marginBottom: 'var(--space-md)',
-          padding: '16px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}
+      <div className="sp-split-grid">
+        <div className="sp-card" style={{ padding: '18px' }}>
+          <div className="sp-card-header">
+            <h3 style={{ fontSize: '16px' }}>Detalle de existencias</h3>
+            <select
+              className="form-select"
+              style={{ width: 'auto', minWidth: '200px' }}
+              value={selectedLocId}
+              onChange={(e) => setSelectedLocId(e.target.value)}
+            >
+              <option value="">Todas las ubicaciones</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>{l.code} · {l.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="table-container">
+            <table className="sp-table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>Ubicación</th>
+                  <th>Stock en ubicación</th>
+                  <th>Mínimo</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((b) => {
+                  const status = b.quantity <= 0 ? 'out_of_stock' : b.quantity <= b.minimumStock ? 'low_stock' : 'in_stock';
+                  return (
+                    <tr key={b.id}>
+                      <td>
+                        <div style={{ fontWeight: 700, cursor: 'pointer' }} onClick={() => navigate(`/productos/${b.productId}`)}>
+                          {b.productName}
+                        </div>
+                        <div className="text-secondary">SKU: {b.sku}</div>
+                      </td>
+                      <td>
+                        <strong>{b.locationCode}</strong>
+                        <div className="text-secondary">{b.locationName}</div>
+                      </td>
+                      <td><strong>{b.quantity}</strong> {b.unit}</td>
+                      <td>{b.minimumStock}</td>
+                      <td><StatusBadge status={status} type="stock" /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Right Panel: Resumen por ubicación — Mockup 20 */}
+        <div className="sp-card">
+          <div className="sp-card-header">
+            <h3 style={{ fontSize: '16px' }}>Resumen por ubicación</h3>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {locations.map((loc) => (
+              <div
+                key={loc.id}
+                onClick={() => setSelectedLocId(String(loc.id) === String(selectedLocId) ? '' : String(loc.id))}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  backgroundColor: String(selectedLocId) === String(loc.id) ? 'var(--sp-sky)' : 'var(--bg-surface-alt)',
+                  border: '1px solid var(--border-color)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center'
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '13.5px' }}>{loc.code} · {loc.name}</div>
+                  <div className="text-secondary">Tipo: {loc.locationType}</div>
+                </div>
+                <strong>{loc.totalUnits} uds</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <Modal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Registrar nueva ubicación o compartimento"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>Cancelar</Button>
+            <Button variant="primary" loading={savingLoc} onClick={handleCreateLocation}>Crear ubicación</Button>
+          </>
+        }
       >
-        <div style={{ flex: 1, minWidth: '240px', maxWidth: '400px' }}>
-          <SearchBar
-            value={searchTerm}
-            onChange={setSearchTerm}
-            placeholder="Filtrar por nombre, SKU o ubicación..."
-          />
-        </div>
-        <div style={{ fontSize: '14px', color: 'var(--text-main)' }}>
-          Valor total en vista actual:{' '}
-          <strong style={{ fontSize: '16px', color: 'var(--color-primary-blue)' }}>
-            {formatCurrency(totalFilteredValue)}
-          </strong>
-        </div>
-      </div>
-
-      <DataTable
-        columns={columns}
-        data={filteredProducts}
-        keyField="id"
-        emptyMessage="No hay existencias coincidentes con la vista actual."
-        renderMobileCard={renderMobileCard}
-      />
+        <form onSubmit={handleCreateLocation}>
+          <Input label="Código (ej. D-401)" name="code" value={locForm.code} onChange={(e) => setLocForm((p) => ({ ...p, code: e.target.value }))} required />
+          <Input label="Nombre descriptivo" name="name" value={locForm.name} onChange={(e) => setLocForm((p) => ({ ...p, name: e.target.value }))} required />
+          <div className="form-group">
+            <label className="form-label" htmlFor="loc-type">Tipo de ubicación</label>
+            <select
+              id="loc-type"
+              className="form-select"
+              value={locForm.locationType}
+              onChange={(e) => setLocForm((p) => ({ ...p, locationType: e.target.value }))}
+            >
+              <option value="warehouse">Bodega</option>
+              <option value="zone">Zona</option>
+              <option value="shelf">Estante</option>
+              <option value="compartment">Compartimento</option>
+            </select>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

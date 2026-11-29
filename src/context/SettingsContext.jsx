@@ -1,25 +1,26 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import apiClient from '../services/api';
 
 export const SettingsContext = createContext(null);
 
 const DEFAULT_SETTINGS = {
   company: {
-    companyName: 'StockPilot Solutions',
-    commercialName: 'StockPilot Distribuciones',
-    taxId: '3-101-765432',
+    companyName: 'StockPilot Demo S.A.',
+    commercialName: 'StockPilot Demo S.A.',
+    taxId: '3-101-000000',
     businessType: 'Distribución Multirubro',
     currency: 'USD',
     currencySymbol: '$',
+    timezone: 'America/Costa_Rica',
     address: 'San José, Costa Rica',
     phone: '+506 2200-9000',
-    email: 'contacto@stockpilot.com'
+    email: 'admin@stockpilot.com'
   },
   inventory: {
     defaultMinimumStock: 5,
     allowNegativeStock: false,
     autoGenerateAlerts: true,
-    skuPrefix: 'STK-',
+    skuPrefix: 'SP-',
     barcodeFormat: 'EAN-13'
   },
   notifications: {
@@ -31,7 +32,7 @@ const DEFAULT_SETTINGS = {
   security: {
     requireStrongPassword: true,
     sessionTimeoutMinutes: 120,
-    mfaEnabled: false
+    jwtEnabled: true
   },
   appearance: {
     theme: 'light',
@@ -40,25 +41,48 @@ const DEFAULT_SETTINGS = {
   }
 };
 
+function mapBackendToSettings(remote) {
+  if (!remote) return DEFAULT_SETTINGS;
+  const extra = remote.settingsJson || {};
+  return {
+    ...DEFAULT_SETTINGS,
+    ...extra,
+    company: {
+      ...DEFAULT_SETTINGS.company,
+      ...(extra.company || {}),
+      companyName: remote.name || extra.company?.companyName || DEFAULT_SETTINGS.company.companyName,
+      commercialName: remote.legalName || remote.name || DEFAULT_SETTINGS.company.commercialName,
+      businessType: remote.industry || DEFAULT_SETTINGS.company.businessType,
+      currency: remote.currency || DEFAULT_SETTINGS.company.currency,
+      currencySymbol: remote.currency === 'CRC' ? '₡' : remote.currency === 'EUR' ? '€' : '$',
+      timezone: remote.timezone || DEFAULT_SETTINGS.company.timezone
+    }
+  };
+}
+
 export function SettingsProvider({ children }) {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+
+  const reloadSettings = useCallback(async () => {
+    const rawSession = localStorage.getItem('stockpilot_session');
+    if (!rawSession) return;
+    setLoading(true);
+    try {
+      const remote = await apiClient.get('/settings');
+      if (remote) {
+        setSettings(mapBackendToSettings(remote));
+      }
+    } catch {
+      // Keep default state on network/auth error
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    async function loadSettings() {
-      try {
-        const remote = await apiClient.get('/settings');
-        if (remote) {
-          setSettings(prev => ({ ...prev, ...remote }));
-        }
-      } catch {
-        // Fallback to default in memory if network issue
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadSettings();
-  }, []);
+    reloadSettings();
+  }, [reloadSettings]);
 
   const updateSection = async (section, data) => {
     const updated = {
@@ -70,16 +94,34 @@ export function SettingsProvider({ children }) {
     };
     setSettings(updated);
 
-    try {
-      await apiClient.put('/settings', updated);
-    } catch {
-      // Local state is updated
-    }
-    return updated;
+    const payload = {
+      name: updated.company.companyName,
+      legalName: updated.company.commercialName,
+      industry: updated.company.businessType,
+      currency: ['CRC', 'USD', 'EUR'].includes(updated.company.currency) ? updated.company.currency : 'USD',
+      timezone: updated.company.timezone || 'America/Costa_Rica',
+      settingsJson: {
+        inventory: updated.inventory,
+        notifications: updated.notifications,
+        security: updated.security,
+        appearance: updated.appearance,
+        company: {
+          taxId: updated.company.taxId,
+          address: updated.company.address,
+          phone: updated.company.phone,
+          email: updated.company.email
+        }
+      }
+    };
+
+    const remote = await apiClient.put('/settings', payload);
+    const synced = mapBackendToSettings(remote);
+    setSettings(synced);
+    return synced;
   };
 
   return (
-    <SettingsContext.Provider value={{ settings, updateSection, loading }}>
+    <SettingsContext.Provider value={{ settings, updateSection, reloadSettings, loading }}>
       {children}
     </SettingsContext.Provider>
   );

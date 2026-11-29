@@ -7,7 +7,6 @@ import {
   Bell,
   Sparkles,
   Type,
-  ChevronDown,
   DollarSign
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -31,13 +30,12 @@ export default function Header({ onMenuClick, onOpenAI }) {
   const [showAlertsDropdown, setShowAlertsDropdown] = useState(false);
   const [showFontSizeDropdown, setShowFontSizeDropdown] = useState(false);
   const [showExchangeModal, setShowExchangeModal] = useState(false);
-  const [liveCrcRate, setLiveCrcRate] = useState(452.34);
+  const [liveCrcRate, setLiveCrcRate] = useState(511.8);
 
   const searchRef = useRef(null);
   const alertsRef = useRef(null);
   const fontRef = useRef(null);
 
-  // Close dropdowns on outside click
   useEffect(() => {
     function handleClickOutside(event) {
       if (searchRef.current && !searchRef.current.contains(event.target)) {
@@ -54,21 +52,18 @@ export default function Header({ onMenuClick, onOpenAI }) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Fetch recent active alerts
   useEffect(() => {
     async function loadAlerts() {
       try {
-        const data = await alertService.getAll();
-        const active = (data || []).filter(a => a.status === 'critical' || a.status === 'warning');
-        setAlerts(active);
+        const data = await alertService.getAll({ status: 'active' });
+        setAlerts((data || []).filter((a) => a.status === 'active'));
       } catch {
-        // Ignore
+        // Ignore header refresh failure
       }
     }
     loadAlerts();
   }, []);
 
-  // Fetch live exchange rate for header badge
   useEffect(() => {
     async function loadExchangeRate() {
       try {
@@ -83,7 +78,6 @@ export default function Header({ onMenuClick, onOpenAI }) {
     loadExchangeRate();
   }, []);
 
-  // Live global search debounced query
   useEffect(() => {
     if (!searchTerm.trim()) {
       setSearchResults([]);
@@ -93,20 +87,13 @@ export default function Header({ onMenuClick, onOpenAI }) {
 
     const timer = setTimeout(async () => {
       try {
-        const allProducts = await productService.getAll();
-        const term = searchTerm.toLowerCase();
-        const matches = (allProducts || []).filter(
-          p =>
-            p.name.toLowerCase().includes(term) ||
-            p.sku.toLowerCase().includes(term) ||
-            (p.brand && p.brand.toLowerCase().includes(term))
-        );
-        setSearchResults(matches.slice(0, 5));
+        const matches = await productService.getAll({ search: searchTerm.trim(), limit: 5 });
+        setSearchResults((matches || []).slice(0, 5));
         setShowSearchPopup(true);
       } catch {
         setSearchResults([]);
       }
-    }, 200);
+    }, 220);
 
     return () => clearTimeout(timer);
   }, [searchTerm]);
@@ -130,11 +117,12 @@ export default function Header({ onMenuClick, onOpenAI }) {
         padding: '0 var(--space-lg)',
         position: 'sticky',
         top: 0,
-        zIndex: 900
+        zIndex: 900,
+        gap: '12px'
       }}
     >
       {/* Left: Mobile hamburger & Global Search */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, maxWidth: '520px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, maxWidth: '520px' }}>
         <button
           type="button"
           onClick={onMenuClick}
@@ -148,10 +136,9 @@ export default function Header({ onMenuClick, onOpenAI }) {
           <SearchBar
             value={searchTerm}
             onChange={setSearchTerm}
-            placeholder="Buscar productos, SKU o marca..."
+            placeholder="Buscar productos, SKU, código QR o marca..."
           />
 
-          {/* Quick Search Autocomplete Results */}
           {showSearchPopup && searchResults.length > 0 && (
             <div
               style={{
@@ -167,10 +154,10 @@ export default function Header({ onMenuClick, onOpenAI }) {
                 zIndex: 1000
               }}
             >
-              <div style={{ padding: '6px 14px', fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>
-                RESULTADOS RÁPIDOS
+              <div style={{ padding: '6px 14px', fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
+                COINCIDENCIAS EN CATÁLOGO
               </div>
-              {searchResults.map(p => (
+              {searchResults.map((p) => (
                 <div
                   key={p.id}
                   onClick={() => handleSelectProduct(p.id)}
@@ -179,28 +166,21 @@ export default function Header({ onMenuClick, onOpenAI }) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    cursor: 'pointer',
-                    transition: 'background 0.1s'
+                    cursor: 'pointer'
                   }}
-                  className="search-item-hover"
                 >
                   <div>
-                    <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-main)' }}>{p.name}</div>
+                    <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-main)' }}>{p.name}</div>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      SKU: {p.sku} | Stock: {p.stock}
+                      SKU: {p.sku} · Stock: {p.stock}
                     </div>
                   </div>
                   <span
-                    style={{
-                      fontSize: '11px',
-                      padding: '2px 8px',
-                      borderRadius: '10px',
-                      backgroundColor: p.stock <= 0 ? 'var(--color-danger-red-light)' : 'var(--color-primary-green-light)',
-                      color: p.stock <= 0 ? 'var(--color-danger-red)' : 'var(--color-primary-green)',
-                      fontWeight: 600
-                    }}
+                    className={`badge ${
+                      p.stock <= 0 ? 'badge-danger' : p.stock <= p.minimumStock ? 'badge-warning' : 'badge-success'
+                    }`}
                   >
-                    {p.stock <= 0 ? 'Agotado' : 'Disponible'}
+                    {p.stock <= 0 ? 'Agotado' : p.stock <= p.minimumStock ? 'Bajo' : 'En stock'}
                   </span>
                 </div>
               ))}
@@ -209,15 +189,14 @@ export default function Header({ onMenuClick, onOpenAI }) {
         </div>
       </div>
 
-      {/* Right: Quick actions, notifications, theme, font size, user profile */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        {/* Live Dollar Exchange Rate Badge */}
+      {/* Right controls */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
         <button
           type="button"
           onClick={() => setShowExchangeModal(true)}
-          className="btn-ghost"
-          title="Consultar Tipo de Cambio Oficial del Dólar (USD en Vivo)"
-          aria-label="Abrir cotizaciones de tipo de cambio del dólar en vivo"
+          className="btn-ghost header-desktop-meta"
+          title="Tipo de cambio oficial BCCR (USD/CRC)"
+          aria-label="Consultar tipo de cambio BCCR"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -227,39 +206,36 @@ export default function Header({ onMenuClick, onOpenAI }) {
             backgroundColor: 'var(--bg-surface-alt)',
             border: '1px solid var(--border-color)',
             fontSize: '12px',
-            fontWeight: 600,
-            cursor: 'pointer'
+            fontWeight: 600
           }}
         >
-          <DollarSign size={15} color="var(--color-primary-green)" />
-          <span style={{ color: 'var(--text-main)', fontSize: '12px', display: 'flex', gap: '4px' }}>
-            USD: <span style={{ color: 'var(--color-primary-green)', fontWeight: 700 }}>₡{liveCrcRate ? Number(liveCrcRate).toFixed(1) : '452.3'}</span>
+          <DollarSign size={14} color="var(--sp-green)" />
+          <span>
+            USD <strong style={{ color: 'var(--sp-green)' }}>₡{Number(liveCrcRate || 511.8).toFixed(1)}</strong>
           </span>
         </button>
 
-        {/* Quick link / dialog to StockPilot IA */}
         <button
           type="button"
           onClick={() => (onOpenAI ? onOpenAI() : navigate('/asistente-ia'))}
           className="btn-icon btn-ghost"
-          title="Abrir Asistente IA en esta página"
-          aria-label="Abrir Asistente StockPilot IA interactivo"
-          style={{ color: '#10B981' }}
+          title="Abrir Asistente IA (AG-01)"
+          aria-label="Abrir Asistente StockPilot IA"
+          style={{ color: 'var(--sp-green)' }}
         >
-          <Sparkles size={20} />
+          <Sparkles size={19} />
         </button>
 
-        {/* Font size accessibility control */}
-        <div ref={fontRef} style={{ position: 'relative' }}>
+        <div ref={fontRef} className="header-desktop-meta" style={{ position: 'relative' }}>
           <button
             type="button"
-            onClick={() => setShowFontSizeDropdown(prev => !prev)}
+            onClick={() => setShowFontSizeDropdown((prev) => !prev)}
             className="btn-icon btn-ghost"
-            title="Ajustar tamaño de texto"
-            aria-label="Cambiar tamaño de fuente accesible"
+            title="Tamaño de texto"
+            aria-label="Cambiar tamaño de fuente"
             style={{ display: 'flex', alignItems: 'center', gap: '2px' }}
           >
-            <Type size={18} />
+            <Type size={17} />
             <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase' }}>
               {fontSize === 'xlarge' ? 'XL' : fontSize === 'large' ? 'L' : 'M'}
             </span>
@@ -287,7 +263,7 @@ export default function Header({ onMenuClick, onOpenAI }) {
                 { id: 'normal', label: 'Normal (100%)' },
                 { id: 'large', label: 'Grande (115%)' },
                 { id: 'xlarge', label: 'Muy grande (130%)' }
-              ].map(item => (
+              ].map((item) => (
                 <button
                   key={item.id}
                   type="button"
@@ -313,7 +289,6 @@ export default function Header({ onMenuClick, onOpenAI }) {
           )}
         </div>
 
-        {/* Theme mode toggle */}
         <button
           type="button"
           onClick={toggleTheme}
@@ -321,20 +296,20 @@ export default function Header({ onMenuClick, onOpenAI }) {
           title={`Cambiar a modo ${theme === 'dark' ? 'claro' : 'oscuro'}`}
           aria-label={`Cambiar a modo ${theme === 'dark' ? 'claro' : 'oscuro'}`}
         >
-          {theme === 'dark' ? <Sun size={20} color="#F59E0B" /> : <Moon size={20} />}
+          {theme === 'dark' ? <Sun size={19} color="#D99122" /> : <Moon size={19} />}
         </button>
 
         {/* Alerts Notification Bell */}
         <div ref={alertsRef} style={{ position: 'relative' }}>
           <button
             type="button"
-            onClick={() => setShowAlertsDropdown(prev => !prev)}
+            onClick={() => setShowAlertsDropdown((prev) => !prev)}
             className="btn-icon btn-ghost"
             title="Alertas de inventario"
             aria-label="Ver alertas de stock"
             style={{ position: 'relative' }}
           >
-            <Bell size={20} />
+            <Bell size={19} />
             {alerts.length > 0 && (
               <span
                 style={{
@@ -344,7 +319,7 @@ export default function Header({ onMenuClick, onOpenAI }) {
                   width: '8px',
                   height: '8px',
                   borderRadius: '50%',
-                  backgroundColor: 'var(--color-danger-red)'
+                  backgroundColor: 'var(--sp-red)'
                 }}
               />
             )}
@@ -366,18 +341,18 @@ export default function Header({ onMenuClick, onOpenAI }) {
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontSize: '14px', fontWeight: 600 }}>Alertas de Inventario</span>
-                <span style={{ fontSize: '11px', color: 'var(--color-danger-red)', fontWeight: 600 }}>
+                <span style={{ fontSize: '14px', fontWeight: 700 }}>Alertas Prioritarias</span>
+                <span style={{ fontSize: '11px', color: 'var(--sp-red)', fontWeight: 700 }}>
                   {alerts.length} activa(s)
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '240px', overflowY: 'auto' }}>
                 {alerts.length === 0 ? (
-                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', padding: '16px 0' }}>
+                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', padding: '14px 0' }}>
                     No hay alertas activas pendientes.
                   </p>
                 ) : (
-                  alerts.slice(0, 4).map(a => (
+                  alerts.slice(0, 4).map((a) => (
                     <div
                       key={a.id}
                       onClick={() => {
@@ -385,18 +360,23 @@ export default function Header({ onMenuClick, onOpenAI }) {
                         navigate('/alertas');
                       }}
                       style={{
-                        padding: '8px',
+                        padding: '8px 10px',
                         borderRadius: 'var(--radius-sm)',
                         backgroundColor: 'var(--bg-surface-alt)',
                         cursor: 'pointer',
                         fontSize: '12px'
                       }}
                     >
-                      <div style={{ fontWeight: 600, color: a.priority === 'critical' ? 'var(--color-danger-red)' : 'var(--color-warning-yellow)' }}>
-                        {a.priority === 'critical' ? '🔴 Stock Agotado' : '🟡 Stock Bajo'}
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          color: a.severity === 'critical' ? 'var(--sp-red)' : 'var(--sp-amber)'
+                        }}
+                      >
+                        {a.productName || 'Alerta operativa'}
                       </div>
                       <div style={{ color: 'var(--text-main)', marginTop: '2px' }}>
-                        {a.recommendedAction}
+                        {a.message}
                       </div>
                     </div>
                   ))
@@ -417,31 +397,24 @@ export default function Header({ onMenuClick, onOpenAI }) {
           )}
         </div>
 
-        {/* User Info & Avatar */}
+        {/* User Profile Shortcut -> /perfil (Mockup 38) */}
         <div
-          onClick={() => navigate('/configuracion')}
+          onClick={() => navigate('/perfil')}
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '10px',
+            gap: '8px',
             paddingLeft: '10px',
             borderLeft: '1px solid var(--border-color)',
             cursor: 'pointer'
           }}
-          title="Ver perfil y configuración"
+          title="Mi perfil y gobernanza de datos"
         >
           <Avatar src={user?.avatar} name={user?.name || 'Usuario'} size={34} role={user?.role} />
-          <div className="mobile-only" style={{ display: 'none' }}>
-            <span style={{ fontSize: '13px', fontWeight: 600 }}>{user?.name}</span>
-          </div>
         </div>
       </div>
 
-      {/* Live Exchange Rate Modal */}
-      <ExchangeRateModal
-        isOpen={showExchangeModal}
-        onClose={() => setShowExchangeModal(false)}
-      />
+      <ExchangeRateModal isOpen={showExchangeModal} onClose={() => setShowExchangeModal(false)} />
     </header>
   );
 }
