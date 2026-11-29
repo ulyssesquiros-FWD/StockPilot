@@ -1,6 +1,9 @@
 const express = require('express');
 const { testDatabaseConnection } = require('../config/database');
 const authRoutes = require('./authRoutes');
+const userRoutes = require('./userRoutes');
+const roleRoutes = require('./roleRoutes');
+const settingsRoutes = require('./settingsRoutes');
 
 const router = express.Router();
 
@@ -24,5 +27,8 @@ router.get('/health', async (req, res) => {
 });
 
 router.use('/auth', authRoutes);
+router.use('/users', userRoutes);
+router.use('/roles', roleRoutes);
+router.use('/settings', settingsRoutes);
 
 module.exports = router;

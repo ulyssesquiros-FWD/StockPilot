@@ -9,3 +9,4 @@
 | PR-02 | `feature/backend-architecture` | `develop` | `feat(backend): initialize Express layered architecture, security middlewares & CI` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
 | PR-03 | `feature/database-mysql` | `develop` | `feat(database): add 26-table 3FN Sequelize schema, migrations, seeds and ER docs` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
 | PR-04 | `feature/authentication-jwt` | `develop` | `feat(auth): implement bcrypt/JWT authentication, sessions, password reset & tests` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
+| PR-05 | `feature/multi-tenant-rbac` | `develop` | `feat(rbac): implement 5-role permissions, strict tenant isolation & user/settings API` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
