@@ -15,6 +15,7 @@ const replenishmentRoutes = require('./replenishmentRoutes');
 const alertRoutes = require('./alertRoutes');
 const dashboardRoutes = require('./dashboardRoutes');
 const reportRoutes = require('./reportRoutes');
+const integrationRoutes = require('./integrationRoutes');
 
 const router = express.Router();
 
@@ -52,5 +53,6 @@ router.use('/replenishment-orders', replenishmentRoutes);
 router.use('/alerts', alertRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/reports', reportRoutes);
+router.use('/integrations', integrationRoutes);
 
 module.exports = router;
