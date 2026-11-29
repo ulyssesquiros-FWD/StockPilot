@@ -20,3 +20,5 @@
 | PR-12 | `feature/n8n-workflows` | `develop` | `feat(n8n): add WF-01, WF-02 and WF-03 academic automation workflows` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
 
 | PR-13 | `feature/stockpilot-ui-mockups` | `develop` | `feat(frontend): rebuild SaaS UI across 44 mockups connected to Express API` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
+
+| PR-14 | `feature/testing` | `develop` | `test(qa): complete T-01..T-12 suites, security docs and traceability matrices` | Integrada en `develop` (`--no-ff`) | Pendiente de push / PR |
