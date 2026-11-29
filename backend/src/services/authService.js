@@ -450,7 +450,7 @@ async function listActiveSessions(user) {
     current: s.token_jti === user.jti,
     userAgent: s.user_agent || 'Navegador web',
     ipAddress: s.ip_address || '127.0.0.1',
-    createdAt: s.created_at,
+    createdAt: s.createdAt || s.created_at,
     expiresAt: s.expires_at,
     revokedAt: s.revoked_at
   }));

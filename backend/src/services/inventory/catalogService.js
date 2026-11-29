@@ -191,7 +191,7 @@ async function listBalances(businessId, query = {}) {
       locationType: b.location?.location_type,
       quantity: qty,
       status: computeStockStatus(qty, minStock),
-      updatedAt: b.updated_at
+      updatedAt: b.updatedAt || b.updated_at
     };
   });
 }
@@ -231,14 +231,14 @@ function formatProduct(p) {
       locationCode: b.location?.code,
       locationName: b.location?.name,
       quantity: Number(b.quantity || 0),
-      updatedAt: b.updated_at
+      updatedAt: b.updatedAt || b.updated_at
     })),
     imageUrl: p.image_url || '',
     image: p.image_url || '',
     externalSource: p.external_source || null,
     active: p.active,
-    createdAt: p.created_at,
-    updatedAt: p.updated_at
+    createdAt: p.createdAt || p.created_at,
+    updatedAt: p.updatedAt || p.updated_at
   };
 }
 
@@ -322,7 +322,7 @@ async function getProductById(businessId, productId) {
       reason: m.reason || '',
       userName: m.user?.full_name || 'Sistema',
       locationName: m.location?.name || '',
-      createdAt: m.created_at
+      createdAt: m.createdAt || m.created_at
     }))
   };
 }
