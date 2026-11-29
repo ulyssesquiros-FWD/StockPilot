@@ -1,0 +1,454 @@
+const models = require('../../models');
+const AppError = require('../../utils/AppError');
+const catalogService = require('../inventory/catalogService');
+const movementService = require('../inventory/movementService');
+const operationsService = require('../operationsService');
+const { invokeModel, redactPII } = require('./aiProviderAdapter');
+
+const AGENT_DEFINITIONS = [
+  {
+    code: 'AG-01',
+    name: 'Asistente de inventario',
+    summary: 'Consultas operativas en lenguaje natural sobre existencias, ubicaciones y alertas.',
+    allowedRoles: ['admin', 'manager', 'operator'],
+    contextLabel: 'Productos, saldos, movimientos y alertas',
+    expectedOutput: 'Respuesta contextual con referencias a registros',
+    actionsPolicy: 'Solo lectura o propuesta; no altera existencias',
+    samplePrompt: 'Resume los hallazgos del inventario actual y productos con alerta.'
+  },
+  {
+    code: 'AG-02',
+    name: 'Analista de inventario',
+    summary: 'Interpreta rotación, cobertura, tendencias y cambios por periodo.',
+    allowedRoles: ['admin', 'manager', 'auditor'],
+    contextLabel: 'Agregados de stock, movimientos y periodos',
+    expectedOutput: 'Análisis explicable y reporte resumido',
+    actionsPolicy: 'Solo lectura o propuesta; no altera existencias',
+    samplePrompt: 'Interpreta la rotación, cobertura y productos con mayor movimiento.'
+  },
+  {
+    code: 'AG-03',
+    name: 'Reposición inteligente',
+    summary: 'Sugiere cantidades y prioridades de reabastecimiento según mínimos y lead time.',
+    allowedRoles: ['admin', 'manager', 'purchasing'],
+    contextLabel: 'Stock, mínimos, consumo, lead time y proveedor',
+    expectedOutput: 'Propuesta de reposición para aprobación humana',
+    actionsPolicy: 'Solo lectura o propuesta; nunca emite órdenes sin aprobación',
+    samplePrompt: 'Sugiere cantidades y prioridades de reabastecimiento para esta semana.'
+  },
+  {
+    code: 'AG-04',
+    name: 'Clasificador de productos',
+    summary: 'Sugiere categoría, unidad y atributos del catálogo sin sobrescribir datos.',
+    allowedRoles: ['admin', 'manager', 'operator'],
+    contextLabel: 'Código de barras, nombre, datos externos y catálogo',
+    expectedOutput: 'Ficha sugerida para revisión humana',
+    actionsPolicy: 'Solo propuesta; requiere confirmación antes de guardar',
+    samplePrompt: 'Clasifica el producto "Cable USB-C Blindado 2m" según las categorías de la empresa.'
+  },
+  {
+    code: 'AG-05',
+    name: 'Analista de proveedores',
+    summary: 'Compara desempeño de proveedores por plazo estimado, cumplimiento y catálogo.',
+    allowedRoles: ['admin', 'purchasing'],
+    contextLabel: 'Precios, plazos, cumplimiento y órdenes históricas',
+    expectedOutput: 'Comparativa basada en datos disponibles',
+    actionsPolicy: 'Solo lectura; no envía comunicaciones ni compras sin aprobación',
+    samplePrompt: 'Compara los proveedores activos por plazo de entrega y tasa a tiempo.'
+  },
+  {
+    code: 'AG-06',
+    name: 'Detector de anomalías',
+    summary: 'Señala movimientos inusuales, ajustes o riesgos para revisión humana.',
+    allowedRoles: ['admin', 'manager', 'auditor'],
+    contextLabel: 'Historial de movimientos, cantidades, ajustes y reglas',
+    expectedOutput: 'Alerta con evidencia verificable para investigar',
+    actionsPolicy: 'Solo lectura; no acusa personas ni corrige saldos automáticamente',
+    samplePrompt: 'Analiza el historial reciente y señala patrones inusuales o riesgos.'
+  },
+  {
+    code: 'AG-07',
+    name: 'Analista de Bodega Inteligente',
+    summary: 'Interpreta eventos combinados de peso HX711, QR y evidencia de cámara.',
+    allowedRoles: ['admin', 'manager'],
+    contextLabel: 'Eventos ESP32, peso, QR, calibración y evidencia',
+    expectedOutput: 'Clasificación probable o evento ambiguo para revisión',
+    actionsPolicy: 'No actualiza stock ante incertidumbre o falta de calibración',
+    samplePrompt: 'Interpreta los eventos recientes de Bodega Inteligente y nivel de confianza.'
+  },
+  {
+    code: 'AG-08',
+    name: 'Asistente de gobernanza',
+    summary: 'Explica políticas vigentes, consentimientos y guía solicitudes Ley N.° 8968.',
+    allowedRoles: ['admin', 'manager', 'operator', 'purchasing', 'auditor'],
+    contextLabel: 'Versiones de políticas, consentimientos y estado de solicitudes',
+    expectedOutput: 'Orientación basada en documentos vigentes (no asesoría legal)',
+    actionsPolicy: 'No sustituye asesoría legal ni ejecuta supresiones por cuenta propia',
+    samplePrompt: 'Explica la política vigente y el proceso de solicitud de eliminación de cuenta.'
+  }
+];
+
+function getAgentDefinition(code) {
+  return AGENT_DEFINITIONS.find(a => a.code === String(code || '').toUpperCase()) || null;
+}
+
+function listAgentsForUser(user) {
+  return AGENT_DEFINITIONS.map(agent => ({
+    ...agent,
+    authorized: agent.allowedRoles.includes(user.role)
+  }));
+}
+
+async function buildDeterministicContextAndFallback(agent, businessId, user, prompt) {
+  const periodLabel = `Últimos 30 días (corte ${new Date().toISOString().slice(0, 10)})`;
+
+  if (agent.code === 'AG-01') {
+    const [productsRes, alertsData, movements] = await Promise.all([
+      catalogService.listProducts(businessId, { limit: 100 }),
+      operationsService.listAlerts(businessId, { status: 'active' }),
+      movementService.listMovements(businessId, { limit: 15 })
+    ]);
+    const items = productsRes.items;
+    const out = items.filter(p => p.stockStatus === 'out_of_stock');
+    const low = items.filter(p => p.stockStatus === 'low_stock');
+
+    const contextData = {
+      period: periodLabel,
+      totalProducts: items.length,
+      outOfStock: out.map(p => ({ sku: p.sku, name: p.name, stock: p.stock, location: p.location })),
+      lowStock: low.map(p => ({ sku: p.sku, name: p.name, stock: p.stock, min: p.minimumStock, location: p.location })),
+      activeAlerts: alertsData.summary.activeTotal,
+      recentMovementsCount: movements.length
+    };
+
+    const fallbackText = items.length === 0
+      ? 'No hay productos registrados en el catálogo de tu empresa todavía.'
+      : [
+          `### Resumen operativo (${periodLabel})`,
+          `- **Referencias activas:** ${items.length}`,
+          `- **Agotados (${out.length}):** ${out.map(p => `${p.name} (${p.sku})`).join(', ') || 'Ninguno'}`,
+          `- **Stock bajo (${low.length}):** ${low.map(p => `${p.name} [${p.stock}/${p.minimumStock}]`).join(', ') || 'Ninguno'}`,
+          `- **Alertas activas:** ${alertsData.summary.activeTotal} · **Movimientos recientes revisados:** ${movements.length}`,
+          '',
+          `> Nota: Consulta de solo lectura sobre ${items.length} registros verificados. Los saldos oficiales provienen exclusivamente de MySQL.`
+        ].join('\n');
+
+    return { contextData, fallbackText, recordsUsed: items.length + movements.length, requiresApproval: false };
+  }
+
+  if (agent.code === 'AG-02') {
+    const report = await operationsService.getAnalyticsReport(businessId);
+    const contextData = {
+      period: periodLabel,
+      summary: report.summary,
+      topMovingProducts: report.topMovingProducts,
+      categoryDistribution: report.categoryDistribution
+    };
+    const topLines = report.topMovingProducts
+      .map((p, idx) => `${idx + 1}. **${p.name}** (${p.sku}): ${p.totalMoved} unidades movilizadas`)
+      .join('\n');
+
+    const fallbackText = [
+      `### Análisis de rotación y cobertura (${periodLabel})`,
+      `- **Entradas:** ${report.summary.totalEntries} u. | **Salidas:** ${report.summary.totalExits} u. | **Ajustes:** ${report.summary.totalAdjustments} u.`,
+      `- **Valoración actual:** ₡ ${Number(report.summary.totalValue || 0).toLocaleString('es-CR')}`,
+      '',
+      '**Productos con mayor movimiento:**',
+      topLines || 'Sin movimientos suficientes en el periodo.',
+      '',
+      '> Limitación: El análisis interpreta agregados calculados por el backend sin inventar proyecciones externas.'
+    ].join('\n');
+
+    return { contextData, fallbackText, recordsUsed: report.movements.length, requiresApproval: false };
+  }
+
+  if (agent.code === 'AG-03') {
+    const [productsRes, suppliers] = await Promise.all([
+      catalogService.listProducts(businessId, { limit: 150 }),
+      operationsService.listSuppliers(businessId)
+    ]);
+    const supMap = Object.fromEntries(suppliers.map(s => [s.id, s]));
+    const candidates = productsRes.items
+      .filter(p => p.stock <= p.minimumStock)
+      .map(p => {
+        const recommendedQty = Math.max(1, Math.ceil(p.minimumStock * 2 - p.stock));
+        const sup = supMap[p.supplierId];
+        return {
+          productId: p.id,
+          sku: p.sku,
+          name: p.name,
+          currentStock: p.stock,
+          minimumStock: p.minimumStock,
+          recommendedQty,
+          supplierId: sup?.id || null,
+          supplierName: sup?.name || 'Sin proveedor asignado',
+          leadTimeDays: sup?.leadTimeDays ?? null,
+          priority: p.stock <= 0 ? 'Crítica' : 'Alta'
+        };
+      });
+
+    const contextData = { period: periodLabel, candidates };
+    const lines = candidates
+      .map(
+        c =>
+          `- **${c.name}** (\`${c.sku}\`) · Prioridad **${c.priority}** · Stock ${c.currentStock}/${c.minimumStock} · Sugerencia: **+${c.recommendedQty} u.** con ${c.supplierName} (plazo: ${c.leadTimeDays ?? 'N/D'} días)`
+      )
+      .join('\n');
+
+    const fallbackText = [
+      `### Propuesta de reposición inteligente (${periodLabel})`,
+      candidates.length > 0
+        ? lines
+        : 'Todos los productos superan su stock mínimo configurado. No se requieren propuestas inmediatas.',
+      '',
+      '> **Regla de control:** Esta propuesta **no crea ni aprueba órdenes automáticamente**. Requiere revisión y aprobación humana en Reposición y Órdenes.'
+    ].join('\n');
+
+    return {
+      contextData,
+      fallbackText,
+      recordsUsed: productsRes.items.length,
+      requiresApproval: candidates.length > 0,
+      proposedItems: candidates
+    };
+  }
+
+  if (agent.code === 'AG-04') {
+    const categories = await catalogService.listCategories(businessId);
+    const q = (prompt || '').toLowerCase();
+    let matched = categories.find(c =>
+      q.includes(c.name.toLowerCase()) ||
+      (c.code && q.includes(c.code.toLowerCase()))
+    );
+    if (!matched) {
+      if (q.includes('cable') || q.includes('mouse') || q.includes('laptop') || q.includes('usb')) {
+        matched = categories.find(c => c.code === 'TEC') || categories[0];
+      } else if (q.includes('taladro') || q.includes('martillo') || q.includes('tornillo')) {
+        matched = categories.find(c => c.code === 'FER') || categories[0];
+      } else if (q.includes('cafe') || q.includes('agua') || q.includes('alimento')) {
+        matched = categories.find(c => c.code === 'ALI') || categories[0];
+      } else {
+        matched = categories[0];
+      }
+    }
+
+    const contextData = { categories: categories.map(c => ({ id: c.id, code: c.code, name: c.name, unit: c.defaultUnit })) };
+    const fallbackText = [
+      '### Ficha sugerida por Clasificador de Productos',
+      `- **Categoría sugerida:** ${matched?.name || 'General'} (${matched?.code || 'GEN'})`,
+      `- **Unidad predeterminada:** ${matched?.defaultUnit || 'Unidad'}`,
+      `- **Consulta analizada:** "${redactPII(prompt)}"`,
+      '',
+      '> **Confirmación requerida:** Los atributos sugeridos son asistivos y no modifican el catálogo hasta confirmación humana.'
+    ].join('\n');
+
+    return { contextData, fallbackText, recordsUsed: categories.length, requiresApproval: true };
+  }
+
+  if (agent.code === 'AG-05') {
+    const suppliers = await operationsService.listSuppliers(businessId);
+    const ranked = [...suppliers].sort((a, b) => b.onTimeRate - a.onTimeRate || a.leadTimeDays - b.leadTimeDays);
+    const contextData = { suppliers: ranked };
+    const rows = ranked
+      .map(s => `- **${s.name}**: Plazo estimado **${s.leadTimeDays} días** · Entregas a tiempo **${s.onTimeRate}%** · Productos: ${s.productCount}`)
+      .join('\n');
+
+    const fallbackText = [
+      `### Comparativa de proveedores (${periodLabel})`,
+      rows || 'No hay proveedores registrados en la empresa.',
+      '',
+      '> Solo se comparan campos registrados en el directorio de proveedores. Ninguna orden se emite sin aprobación.'
+    ].join('\n');
+
+    return { contextData, fallbackText, recordsUsed: suppliers.length, requiresApproval: false };
+  }
+
+  if (agent.code === 'AG-06') {
+    const movements = await movementService.listMovements(businessId, { limit: 100 });
+    const adjustments = movements.filter(m => m.type === 'ADJUSTMENT');
+    const largeExits = movements.filter(m => m.type === 'EXIT' && m.quantity >= 15);
+    const anomalies = [
+      ...adjustments.map(m => `Ajuste en **${m.productName}** (${m.sku}): ${m.quantity} u. (${m.reason})`),
+      ...largeExits.map(m => `Salida elevada en **${m.productName}** (${m.sku}): -${m.quantity} u.`)
+    ];
+
+    const contextData = {
+      period: periodLabel,
+      totalReviewed: movements.length,
+      adjustmentsCount: adjustments.length,
+      largeExitsCount: largeExits.length
+    };
+
+    const fallbackText = [
+      `### Detector de anomalías (${periodLabel})`,
+      `- **Movimientos analizados:** ${movements.length}`,
+      anomalies.length > 0
+        ? anomalies.map(a => `- ${a}`).join('\n')
+        : '- No se detectaron movimientos atípicos según las reglas de umbral actuales.',
+      '',
+      '> Regla: Señalamiento preventivo basado en hechos registrados. No atribuye responsabilidades ni altera existencias.'
+    ].join('\n');
+
+    return { contextData, fallbackText, recordsUsed: movements.length, requiresApproval: false };
+  }
+
+  if (agent.code === 'AG-07') {
+    const [devices, events] = await Promise.all([
+      models.IotDevice.findAll({ where: { business_id: businessId } }),
+      models.DeviceEvent.findAll({
+        where: { business_id: businessId },
+        include: [{ model: models.Product, as: 'product', attributes: ['sku', 'name'] }],
+        order: [['captured_at', 'DESC']],
+        limit: 10
+      })
+    ]);
+
+    const pending = events.filter(e => e.status === 'pending_review');
+    const contextData = {
+      devicesCount: devices.length,
+      pendingEvents: pending.map(e => ({
+        eventCode: e.event_code,
+        product: e.product?.name,
+        weightDeltaKg: Number(e.weight_delta_kg || 0),
+        estimatedUnits: e.estimated_units,
+        confidence: Number(e.confidence || 0)
+      }))
+    };
+
+    const lines = pending
+      .map(
+        e =>
+          `- **${e.event_code}** (${e.product?.name || 'Sin producto'}): variación **${e.weight_delta_kg} kg** · estimado **${e.estimated_units} u.** · confianza **${Math.round(Number(e.confidence) * 100)}%**`
+      )
+      .join('\n');
+
+    const fallbackText = [
+      `### Analista de Bodega Inteligente (${periodLabel})`,
+      `- **Dispositivos IoT registrados:** ${devices.length} · **Eventos pendientes:** ${pending.length}`,
+      lines || '- No hay eventos IoT pendientes de revisión.',
+      '',
+      '> Todo evento con incertidumbre o variación física requiere aprobación humana en Revisión de Eventos antes de modificar MySQL.'
+    ].join('\n');
+
+    return { contextData, fallbackText, recordsUsed: events.length, requiresApproval: pending.length > 0 };
+  }
+
+  // AG-08 Asistente de gobernanza
+  const [docs, userConsents, deletionReqs] = await Promise.all([
+    models.LegalDocumentVersion.findAll({ where: { active: true } }),
+    models.ConsentRecord.findAll({ where: { user_id: user.id, business_id: businessId } }),
+    models.AccountDeletionRequest.findAll({ where: { user_id: user.id, business_id: businessId } })
+  ]);
+
+  const contextData = {
+    activeDocs: docs.map(d => ({ type: d.document_type, version: d.version })),
+    userConsentsCount: userConsents.length,
+    deletionRequestsCount: deletionReqs.length
+  };
+
+  const fallbackText = [
+    '### Asistente de Gobernanza y Protección de Datos (Ley N.° 8968)',
+    `- **Documentos vigentes:** ${docs.map(d => `${d.document_type} v${d.version}`).join(', ') || 'v1.0'}`,
+    `- **Consentimientos registrados en tu cuenta:** ${userConsents.length}`,
+    `- **Solicitudes de eliminación:** ${deletionReqs.length}`,
+    '- **Proceso de derechos:** Puedes revisar tus consentimientos en Mi Perfil y solicitar eliminación con verificación de identidad y revisión de retención legal.',
+    '',
+    '> Aviso: Orientación informativa basada en las versiones vigentes del sistema; no sustituye asesoría legal profesional.'
+  ].join('\n');
+
+  return { contextData, fallbackText, recordsUsed: docs.length + userConsents.length, requiresApproval: false };
+}
+
+async function runAgent(businessId, user, agentCode, prompt) {
+  const agent = getAgentDefinition(agentCode);
+  if (!agent) {
+    throw AppError.notFound(`Agente '${agentCode}' no encontrado.`);
+  }
+  if (!agent.allowedRoles.includes(user.role)) {
+    throw AppError.forbidden(`El rol '${user.role}' no está autorizado para ejecutar el agente ${agent.code}.`);
+  }
+
+  const cleanPrompt = redactPII(String(prompt || agent.samplePrompt).trim().slice(0, 800));
+  const { contextData, fallbackText, recordsUsed, requiresApproval, proposedItems } =
+    await buildDeterministicContextAndFallback(agent, businessId, user, cleanPrompt);
+
+  const systemPrompt = [
+    `Eres ${agent.code} (${agent.name}) de StockPilot.`,
+    `Objetivo: ${agent.summary}`,
+    `Política estricta: ${agent.actionsPolicy}.`,
+    'No inventes saldos, precios ni fechas. Indica siempre el periodo, los registros consultados y las limitaciones.'
+  ].join(' ');
+
+  const llmResult = await invokeModel({
+    businessId,
+    systemPrompt,
+    userPrompt: `Consulta: ${cleanPrompt}\nContexto JSON minimizado: ${JSON.stringify(contextData)}`,
+    fallbackText
+  });
+
+  const runRecord = await models.AiAgentRun.create({
+    business_id: businessId,
+    user_id: user.id,
+    agent_code: agent.code,
+    provider: llmResult.provider,
+    model: llmResult.model,
+    input_summary: cleanPrompt.slice(0, 400),
+    output_summary: redactPII(llmResult.content).slice(0, 1200),
+    status: llmResult.status,
+    latency_ms: llmResult.latencyMs,
+    tokens_used: llmResult.tokensUsed
+  });
+
+  return {
+    runId: runRecord.id,
+    agentCode: agent.code,
+    agentName: agent.name,
+    provider: llmResult.provider,
+    model: llmResult.model,
+    status: llmResult.status,
+    latencyMs: llmResult.latencyMs,
+    tokensUsed: llmResult.tokensUsed,
+    recordsUsed,
+    requiresHumanApproval: requiresApproval,
+    proposedItems: proposedItems || [],
+    limitation: llmResult.limitation,
+    response: llmResult.content,
+    createdAt: runRecord.createdAt || runRecord.created_at
+  };
+}
+
+async function listAgentRuns(businessId, user, agentCode = null) {
+  const where = { business_id: businessId };
+  if (agentCode) where.agent_code = String(agentCode).toUpperCase();
+  if (!['admin', 'auditor', 'manager'].includes(user.role)) {
+    where.user_id = user.id;
+  }
+
+  const runs = await models.AiAgentRun.findAll({
+    where,
+    include: [{ model: models.User, as: 'user', attributes: ['id', 'full_name'] }],
+    order: [['created_at', 'DESC'], ['id', 'DESC']],
+    limit: 50
+  });
+
+  return runs.map(r => ({
+    id: r.id,
+    agentCode: r.agent_code,
+    userName: r.user?.full_name || 'Usuario',
+    provider: r.provider,
+    model: r.model,
+    inputSummary: r.input_summary,
+    outputSummary: r.output_summary,
+    status: r.status,
+    latencyMs: r.latency_ms,
+    tokensUsed: r.tokens_used,
+    createdAt: r.createdAt || r.created_at
+  }));
+}
+
+module.exports = {
+  AGENT_DEFINITIONS,
+  listAgentsForUser,
+  runAgent,
+  listAgentRuns
+};

@@ -16,6 +16,7 @@ const alertRoutes = require('./alertRoutes');
 const dashboardRoutes = require('./dashboardRoutes');
 const reportRoutes = require('./reportRoutes');
 const integrationRoutes = require('./integrationRoutes');
+const agentRoutes = require('./agentRoutes');
 
 const router = express.Router();
 
@@ -54,5 +55,6 @@ router.use('/alerts', alertRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/reports', reportRoutes);
 router.use('/integrations', integrationRoutes);
+router.use('/agents', agentRoutes);
 
 module.exports = router;
