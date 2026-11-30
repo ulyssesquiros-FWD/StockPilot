@@ -172,7 +172,7 @@ export default function InventoryPage() {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => navigate('/movimientos')}
+          onClick={() => navigate('/movimientos', { state: { preselectedProductId: p.id, openCreateModal: true } })}
           icon={<ArrowLeftRight size={14} />}
         >
           Ajustar
@@ -204,7 +204,7 @@ export default function InventoryPage() {
         <Button
           variant="secondary"
           size="sm"
-          onClick={() => navigate('/movimientos')}
+          onClick={() => navigate('/movimientos', { state: { preselectedProductId: p.id, openCreateModal: true } })}
           icon={<ArrowLeftRight size={14} />}
         >
           Ajustar Stock

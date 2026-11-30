@@ -1,0 +1,47 @@
+# Arquitectura del Sistema — StockPilot SaaS Full Stack
+
+## 1. Visión General
+
+StockPilot separa estrictamente la capa de presentación (React + Vite), la capa de API y reglas de negocio (Node.js + Express), la persistencia relacional (MySQL + Sequelize), los servicios externos (BCCR, Open Food Facts, DeepSeek), el piloto IoT (ESP32 + HX711 + cámara) y la automatización demostrativa (n8n).
+
+```mermaid
+flowchart LR
+  U["Usuarios (5 roles)"] -->|HTTPS| FE["Frontend React + Vite"]
+  FE -->|REST /api/v1 + JWT| BE["Backend Node.js + Express"]
+  BE -->|Sequelize ORM + Transacciones| DB["MySQL 8+ (3FN)"]
+  BE -->|Adapter Backend| AI["Proveedor IA (DeepSeek)"]
+  BE -->|REST/XML Caché| BCCR["BCCR Tipo de Cambio"]
+  BE -->|REST v2| OFF["Open Food Facts"]
+  IOT["ESP32 + HX711 + Cámara"] -->|HTTPS X-Device-Key| BE
+  BE -.->|Webhooks opcionales| N8N["n8n (3 Workflows)"]
+```
+
+## 2. Reglas Arquitectónicas Inviolables
+
+1. **El frontend nunca accede a MySQL ni almacena credenciales de APIs externas.**
+2. **Aislamiento multiempresa (Multi-tenant):** Toda operación protegida deduce `req.tenantId` a partir del JWT autenticado y verifica la membresía en `business_user_roles`.
+3. **RBAC en servidor:** El frontend adapta la navegación al rol, pero el backend autoriza cada ruta y acción mediante `authenticate` y `authorize`.
+4. **Transaccionalidad e idempotencia:** Las mutaciones de existencias actualizan `inventory_balances` y crean `inventory_movements` dentro de una transacción SQL atómica, bloqueando saldos negativos y duplicados por `idempotency_key`.
+5. **Confirmación humana:** Ni los agentes de IA ni los eventos ambiguos del piloto IoT alteran existencias o ejecutan compras sin validación y aprobación humana explícita.
+
+## 3. Estructura del Backend (`backend/`)
+
+```text
+backend/
+  src/
+    config/         # Variables de entorno y conexión Sequelize (MySQL / test SQLite)
+    models/         # Modelos relacionales 3FN y asociaciones
+    migrations/     # Migraciones ordenadas Sequelize CLI
+    seeders/        # Datos semilla multiempresa, roles y demo
+    middlewares/    # JWT auth, RBAC + tenant, Zod validate, rate limit, errores
+    validators/     # Esquemas Zod por dominio
+    services/
+      inventory/    # Movimientos transaccionales, saldos, ubicaciones, alertas
+      agents/       # 8 agentes IA + adaptador desacoplado DeepSeek
+      integrations/ # BCCR y Open Food Facts
+      iot/          # Dispositivos, calibración y revisión de eventos
+    controllers/    # Adaptadores HTTP REST
+    routes/         # Enrutamiento versionado /api/v1
+    utils/          # AppError, logger con redacción, helpers
+    tests/          # Pruebas unitarias y de integración (Jest + Supertest)
+```

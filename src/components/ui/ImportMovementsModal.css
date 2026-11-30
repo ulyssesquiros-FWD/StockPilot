@@ -1,0 +1,124 @@
+.import-modal-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Upload Dropzone */
+.import-dropzone {
+  border: 2px dashed var(--border-color, #cbd5e1);
+  border-radius: var(--radius-md, 10px);
+  padding: 28px 20px;
+  text-align: center;
+  background: var(--bg-surface-alt, #f8fafc);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.import-dropzone:hover,
+.import-dropzone.dragover {
+  border-color: var(--color-primary-blue, #0b4d9b);
+  background: var(--color-primary-blue-light, #ebf3fc);
+}
+
+.import-dropzone-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--color-primary-blue-light, #ebf3fc);
+  color: var(--color-primary-blue, #0b4d9b);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.import-template-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--bg-surface-alt, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: var(--radius-md, 10px);
+  font-size: 13px;
+}
+
+/* Preview Table */
+.import-preview-wrapper {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: var(--radius-md, 10px);
+  background: var(--bg-surface, #ffffff);
+}
+
+.import-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.import-preview-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-surface-alt, #f1f5f9);
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1.5px solid var(--border-color, #e2e8f0);
+  z-index: 2;
+}
+
+.import-preview-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-color-subtle, #f1f5f9);
+  vertical-align: middle;
+}
+
+.import-preview-table tr.invalid-row {
+  background: var(--color-danger-red-light, #fee2e2);
+}
+
+.import-status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+
+.import-status-tag.valid {
+  background: var(--color-primary-green-light, #ecfdf5);
+  color: var(--color-primary-green, #10b981);
+}
+
+.import-status-tag.invalid {
+  background: var(--color-danger-red-light, #fee2e2);
+  color: var(--color-danger-red, #ef4444);
+}
+
+/* Progress bar */
+.import-progress-bar {
+  width: 100%;
+  height: 8px;
+  background: var(--bg-surface-hover, #e2e8f0);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.import-progress-fill {
+  height: 100%;
+  background: var(--color-primary-green, #10b981);
+  transition: width 0.2s ease;
+}

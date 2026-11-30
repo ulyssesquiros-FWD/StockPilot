@@ -14,7 +14,7 @@ export const aiService = {
    * Send a query to the AI assistant with full inventory context
    */
   async askAssistant(prompt, context = {}, sessionId = null) {
-    const { products = [], movements = [], alerts = [], categories = [] } = context;
+    const { products = [], movements = [], alerts = [], categories = [], suppliers = [] } = context;
 
     // Try n8n webhook first
     try {
@@ -31,7 +31,8 @@ export const aiService = {
             products,
             movements,
             alerts,
-            categories
+            categories,
+            suppliers
           }
         }),
         signal: controller.signal
@@ -56,7 +57,7 @@ export const aiService = {
     // Controlled deterministic AI fallback for seamless demo
     return {
       source: 'local_engine',
-      response: this.generateLocalIntelligence(prompt, { products, movements, alerts, categories }),
+      response: this.generateLocalIntelligence(prompt, { products, movements, alerts, categories, suppliers }),
       timestamp: new Date().toISOString(),
       fallbackNote: 'Servicio n8n en espera. Ejecutando motor de inferencia local StockPilot IA.'
     };

@@ -27,6 +27,16 @@ dist-ssr
 .env
 .env.*
 !.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Backend & database artifacts
+backend/node_modules
+backend/coverage
+coverage
+*.sqlite
+*.sqlite3
 
 # n8n specifics (if applicable)
 n8n/node_modules/

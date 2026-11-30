@@ -1,15 +1,20 @@
 {
-  "name": "proyecto-frontend",
+  "name": "stockpilot",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:backend": "npm --prefix backend run dev",
     "build": "vite build",
     "lint": "oxlint",
     "server": "json-server --port 3001 db.json",
     "test": "jest",
+    "test:backend": "npm --prefix backend test",
+    "test:all": "jest --watchAll=false && npm --prefix backend test",
     "test:watch": "jest --watch",
+    "db:migrate": "npm --prefix backend run db:migrate",
+    "db:seed": "npm --prefix backend run db:seed",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -17,7 +22,8 @@
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.4",
-    "recharts": "^3.10.1"
+    "recharts": "^3.10.1",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@babel/core": "^8.0.6",

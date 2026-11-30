@@ -1,0 +1,59 @@
+const path = require('path');
+const dotenv = require('dotenv');
+
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
+const parseIntOr = (value, fallback) => {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isNaN(parsed) ? fallback : parsed;
+};
+
+const env = {
+  nodeEnv: process.env.NODE_ENV || 'development',
+  isProduction: process.env.NODE_ENV === 'production',
+  isTest: process.env.NODE_ENV === 'test',
+  port: parseIntOr(process.env.PORT, 4000),
+  db: {
+    dialect: process.env.DB_DIALECT || 'mysql',
+    host: process.env.DB_HOST || '127.0.0.1',
+    port: parseIntOr(process.env.DB_PORT, 3306),
+    name: process.env.DB_NAME || 'stockpilot_db',
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD || '',
+    storage: process.env.DB_STORAGE || ':memory:'
+  },
+  jwt: {
+    secret: process.env.JWT_SECRET || 'stockpilot_dev_secret_key_change_in_production_32chars',
+    expiresIn: process.env.JWT_EXPIRES_IN || '8h'
+  },
+  corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:5173')
+    .split(',')
+    .map(origin => origin.trim())
+    .filter(Boolean),
+  rateLimit: {
+    windowMs: parseIntOr(process.env.RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
+    max: parseIntOr(process.env.RATE_LIMIT_MAX, 300)
+  },
+  ai: {
+    provider: process.env.AI_PROVIDER || 'deepseek',
+    model: process.env.AI_MODEL || '',
+    apiKey: process.env.AI_API_KEY || '',
+    baseUrl: process.env.AI_BASE_URL || 'https://api.deepseek.com/v1',
+    timeoutMs: parseIntOr(process.env.AI_TIMEOUT_MS, 12000),
+    maxTokens: parseIntOr(process.env.AI_MAX_TOKENS, 900)
+  },
+  bccr: {
+    email: process.env.BCCR_EMAIL || '',
+    token: process.env.BCCR_TOKEN || '',
+    nombre: process.env.BCCR_NOMBRE || 'StockPilot',
+    timeoutMs: parseIntOr(process.env.BCCR_TIMEOUT_MS, 8000)
+  },
+  openFoodFacts: {
+    baseUrl: process.env.OFF_BASE_URL || 'https://world.openfoodfacts.org/api/v2',
+    timeoutMs: parseIntOr(process.env.OFF_TIMEOUT_MS, 8000)
+  },
+  iotSharedPepper: process.env.IOT_SHARED_PEPPER || 'stockpilot_dev_iot_pepper',
+  n8nWebhookSecret: process.env.N8N_WEBHOOK_SECRET || ''
+};
+
+module.exports = env;
