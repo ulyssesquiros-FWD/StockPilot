@@ -1,74 +1,65 @@
+import * as XLSX from 'xlsx';
 import apiClient from './api';
-import { getInventoryValue, getStockStatus } from '../utils/inventoryCalculations';
 
 export const reportService = {
-  /**
-   * Fetches and aggregates complete inventory report data
-   */
+  async getAnalytics() {
+    return await apiClient.get('/reports');
+  },
+
   async getInventoryReport() {
-    const [products, categories, suppliers] = await Promise.all([
-      apiClient.get('/products'),
-      apiClient.get('/categories'),
-      apiClient.get('/suppliers')
-    ]);
+    const analytics = await this.getAnalytics();
+    return {
+      products: analytics?.products || [],
+      totalValue: analytics?.summary?.totalValue || 0,
+      totalItems: analytics?.summary?.totalProducts || 0,
+      totalUnits: (analytics?.products || []).reduce((acc, p) => acc + (Number(p.stock) || 0), 0)
+    };
+  },
 
-    const catMap = Object.fromEntries((categories || []).map(c => [c.id, c.name]));
-    const supMap = Object.fromEntries((suppliers || []).map(s => [s.id, s.name]));
+  async getMovementReport() {
+    const analytics = await this.getAnalytics();
+    return {
+      movements: analytics?.movements || [],
+      totalCount: (analytics?.movements || []).length
+    };
+  },
 
-    const enriched = (products || []).map(p => ({
-      ...p,
-      categoryName: catMap[p.categoryId] || 'Sin categoría',
-      supplierName: supMap[p.supplierId] || 'Sin proveedor',
-      stockStatus: getStockStatus(p.stock, p.minimumStock),
-      inventoryValue: (Number(p.stock) || 0) * (Number(p.purchasePrice) || 0)
+  exportToExcel(analytics) {
+    const products = analytics?.products || [];
+    const movements = analytics?.movements || [];
+
+    const wb = XLSX.utils.book_new();
+    const productRows = products.map(p => ({
+      SKU: p.sku,
+      Producto: p.name,
+      Categoria: p.categoryName,
+      Stock_Actual: p.stock,
+      Stock_Minimo: p.minimumStock,
+      Estado: p.stockStatus,
+      Costo_Unitario: p.cost,
+      Valor_Inventario: Number((p.stock * p.cost).toFixed(2))
+    }));
+    const movementRows = movements.map(m => ({
+      Fecha: m.createdAt,
+      SKU: m.sku,
+      Producto: m.productName,
+      Tipo: m.type,
+      Cantidad: m.quantity,
+      Stock_Anterior: m.stockBefore,
+      Stock_Resultante: m.stockAfter,
+      Ubicacion: m.locationCode,
+      Usuario: m.userName,
+      Origen: m.source
     }));
 
-    const totalValue = getInventoryValue(products);
-    const totalItems = products?.length || 0;
-    const totalUnits = (products || []).reduce((acc, p) => acc + (Number(p.stock) || 0), 0);
-
-    return {
-      products: enriched,
-      totalValue,
-      totalItems,
-      totalUnits
-    };
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(productRows), 'Inventario');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(movementRows), 'Movimientos_Kardex');
+    XLSX.writeFile(wb, `stockpilot_reporte_${new Date().toISOString().slice(0, 10)}.xlsx`);
   },
 
-  /**
-   * Fetches movements enriched with product information
-   */
-  async getMovementReport() {
-    const [movements, products] = await Promise.all([
-      apiClient.get('/movements'),
-      apiClient.get('/products')
-    ]);
-
-    const prodMap = Object.fromEntries((products || []).map(p => [p.id, p]));
-
-    const enriched = (movements || []).map(m => {
-      const prod = prodMap[m.productId];
-      return {
-        ...m,
-        productName: prod ? prod.name : `Producto #${m.productId}`,
-        sku: prod ? prod.sku : '-',
-        category: prod ? prod.categoryId : '-'
-      };
-    });
-
-    return {
-      movements: enriched,
-      totalCount: enriched.length
-    };
-  },
-
-  /**
-   * Generates and downloads a CSV file from formatted data in browser
-   */
   exportToCSV(filename, rows, headers) {
     if (!rows || !rows.length) {
-      alert('No hay datos disponibles para exportar.');
-      return;
+      return false;
     }
 
     const headerKeys = Object.keys(headers);
@@ -98,6 +89,7 @@ export const reportService = {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    return true;
   }
 };
 

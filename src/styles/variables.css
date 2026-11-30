@@ -1,24 +1,39 @@
 :root {
-  /* Brand Primary Colors */
-  --color-primary-blue: #0B4D9B;
-  --color-primary-blue-hover: #083c7a;
-  --color-primary-blue-light: #EBF3FC;
+  /* Official StockPilot Brand Book Palette */
+  --sp-navy: #0B1F3A;
+  --sp-navy-light: #132C4E;
+  --sp-blue: #2563EB;
+  --sp-blue-hover: #1D4ED8;
+  --sp-green: #10B981;
+  --sp-green-hover: #059669;
+  --sp-sky: #EAF2FF;
+  --sp-ink: #17263C;
+  --sp-muted: #64748B;
+  --sp-amber: #D99122;
+  --sp-amber-light: #FEF3C7;
+  --sp-red: #D94848;
+  --sp-red-light: #FEE2E2;
+
+  /* Brand Aliases (compatible with existing components) */
+  --color-primary-blue: #2563EB;
+  --color-primary-blue-hover: #1D4ED8;
+  --color-primary-blue-light: #EAF2FF;
   --color-primary-green: #10B981;
   --color-primary-green-hover: #059669;
   --color-primary-green-light: #ECFDF5;
-  --color-dark-blue: #0A2E5B;
-  --color-light-gray: #F1F5F9;
+  --color-dark-blue: #0B1F3A;
+  --color-light-gray: #F8FAFC;
   --color-white: #FFFFFF;
 
   /* Secondary & Semantic Colors */
   --color-secondary-green: #34D399;
   --color-secondary-blue: #3B82F6;
-  --color-warning-yellow: #F59E0B;
+  --color-warning-yellow: #D99122;
   --color-warning-yellow-light: #FEF3C7;
-  --color-danger-red: #EF4444;
+  --color-danger-red: #D94848;
   --color-danger-red-light: #FEE2E2;
   --color-gray-medium: #64748B;
-  --color-gray-dark: #1E293B;
+  --color-gray-dark: #17263C;
 
   /* Theme: Light Mode (Default) */
   --bg-app: #F8FAFC;
@@ -27,15 +42,15 @@
   --bg-surface-hover: #E2E8F0;
   --border-color: #E2E8F0;
   --border-color-subtle: #F1F5F9;
-  --text-main: #0F172A;
+  --text-main: #17263C;
   --text-muted: #64748B;
   --text-inverse: #FFFFFF;
 
   /* Shadows */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
-  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 1px 2px 0 rgba(11, 31, 58, 0.05);
+  --shadow-md: 0 4px 10px -2px rgba(11, 31, 58, 0.07), 0 2px 4px -2px rgba(11, 31, 58, 0.04);
+  --shadow-lg: 0 10px 20px -4px rgba(11, 31, 58, 0.1), 0 4px 6px -4px rgba(11, 31, 58, 0.04);
+  --shadow-xl: 0 20px 28px -6px rgba(11, 31, 58, 0.14), 0 8px 10px -6px rgba(11, 31, 58, 0.05);
 
   /* Radii */
   --radius-sm: 6px;
@@ -56,61 +71,61 @@
   --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
 
   /* Typography Base Scale */
-  --font-base: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --fs-h1: 32px;
-  --fs-h2: 24px;
-  --fs-h3: 20px;
-  --fs-h4: 16px;
+  --font-base: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --fs-h1: 28px;
+  --fs-h2: 22px;
+  --fs-h3: 18px;
+  --fs-h4: 15px;
   --fs-body: 14px;
   --fs-secondary: 12px;
   --fs-btn: 14px;
   --fs-label: 13px;
 
-  --sidebar-width: 260px;
-  --header-height: 68px;
+  --sidebar-width: 256px;
+  --header-height: 66px;
 }
 
 /* Theme: Dark Mode */
 [data-theme='dark'] {
-  --bg-app: #0F172A;
-  --bg-surface: #1E293B;
-  --bg-surface-alt: #162032;
-  --bg-surface-hover: #273549;
-  --border-color: #334155;
-  --border-color-subtle: #1E293B;
+  --bg-app: #091322;
+  --bg-surface: #111F33;
+  --bg-surface-alt: #0B1728;
+  --bg-surface-hover: #1B2D47;
+  --border-color: #233754;
+  --border-color-subtle: #1A2B44;
   --text-main: #F8FAFC;
   --text-muted: #94A3B8;
-  --text-inverse: #0F172A;
+  --text-inverse: #0B1F3A;
 
-  --color-primary-blue-light: rgba(11, 77, 155, 0.25);
+  --color-primary-blue-light: rgba(37, 99, 235, 0.22);
   --color-primary-green-light: rgba(16, 185, 129, 0.2);
-  --color-warning-yellow-light: rgba(245, 158, 11, 0.2);
-  --color-danger-red-light: rgba(239, 68, 68, 0.2);
+  --color-warning-yellow-light: rgba(217, 145, 34, 0.22);
+  --color-danger-red-light: rgba(217, 72, 72, 0.22);
 
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 8px -1px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 10px 18px -3px rgba(0, 0, 0, 0.55);
 }
 
 /* Accessibility: Font Size Variants */
 html.font-size-large {
-  --fs-h1: 36px;
-  --fs-h2: 27px;
-  --fs-h3: 22px;
-  --fs-h4: 18px;
+  --fs-h1: 32px;
+  --fs-h2: 25px;
+  --fs-h3: 20px;
+  --fs-h4: 17px;
   --fs-body: 16px;
   --fs-secondary: 14px;
-  --fs-btn: 16px;
-  --fs-label: 15px;
+  --fs-btn: 15px;
+  --fs-label: 14px;
 }
 
 html.font-size-xlarge {
-  --fs-h1: 40px;
-  --fs-h2: 30px;
-  --fs-h3: 25px;
-  --fs-h4: 20px;
+  --fs-h1: 36px;
+  --fs-h2: 28px;
+  --fs-h3: 23px;
+  --fs-h4: 19px;
   --fs-body: 18px;
   --fs-secondary: 15px;
-  --fs-btn: 18px;
+  --fs-btn: 17px;
   --fs-label: 16px;
 }

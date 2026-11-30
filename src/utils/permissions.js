@@ -1,94 +1,142 @@
 /**
- * StockPilot Role-Based Access Control (RBAC) System
- * Roles: 'admin', 'manager' (Encargado de inventario), 'employee'
+ * StockPilot Role-Based Access Control (RBAC) Engine
+ * Official Roles:
+ *  - admin (Administrador)
+ *  - manager (Encargado de inventario)
+ *  - operator (Operador de almacén, alias: 'employee')
+ *  - purchasing (Responsable de compras)
+ *  - auditor (Auditor - solo lectura y gobernanza)
  */
 
 export const ROLES = {
   ADMIN: 'admin',
   MANAGER: 'manager',
+  OPERATOR: 'operator',
+  PURCHASING: 'purchasing',
+  AUDITOR: 'auditor',
   EMPLOYEE: 'employee'
 };
 
 export const ROLE_LABELS = {
   admin: 'Administrador',
-  manager: 'Encargado de Inventario',
-  employee: 'Empleado'
+  manager: 'Encargado de inventario',
+  operator: 'Operador de almacén',
+  purchasing: 'Responsable de compras',
+  auditor: 'Auditor',
+  employee: 'Operador de almacén'
 };
 
-// Route access rules per role
+export function normalizeRole(role) {
+  if (!role) return null;
+  return role === ROLES.EMPLOYEE ? ROLES.OPERATOR : role;
+}
+
+const ALL_AUTHENTICATED_ROLES = [
+  ROLES.ADMIN,
+  ROLES.MANAGER,
+  ROLES.OPERATOR,
+  ROLES.PURCHASING,
+  ROLES.AUDITOR
+];
+
+// Route access rules per normalized role
 const ROUTE_PERMISSIONS = {
-  '/dashboard': [ROLES.ADMIN, ROLES.MANAGER, ROLES.EMPLOYEE],
-  '/productos': [ROLES.ADMIN, ROLES.MANAGER, ROLES.EMPLOYEE],
+  '/dashboard': ALL_AUTHENTICATED_ROLES,
+  '/productos': ALL_AUTHENTICATED_ROLES,
   '/productos/nuevo': [ROLES.ADMIN, ROLES.MANAGER],
-  '/productos/:id': [ROLES.ADMIN, ROLES.MANAGER, ROLES.EMPLOYEE],
+  '/productos/:id': ALL_AUTHENTICATED_ROLES,
   '/productos/:id/editar': [ROLES.ADMIN, ROLES.MANAGER],
+  '/escanear': [ROLES.ADMIN, ROLES.MANAGER, ROLES.OPERATOR],
+  '/inventario': ALL_AUTHENTICATED_ROLES,
   '/categorias': [ROLES.ADMIN, ROLES.MANAGER],
-  '/inventario': [ROLES.ADMIN, ROLES.MANAGER, ROLES.EMPLOYEE],
-  '/movimientos': [ROLES.ADMIN, ROLES.MANAGER, ROLES.EMPLOYEE],
-  '/proveedores': [ROLES.ADMIN, ROLES.MANAGER],
-  '/alertas': [ROLES.ADMIN, ROLES.MANAGER, ROLES.EMPLOYEE],
-  '/reportes': [ROLES.ADMIN, ROLES.MANAGER],
+  '/movimientos': ALL_AUTHENTICATED_ROLES,
+  '/proveedores': [ROLES.ADMIN, ROLES.MANAGER, ROLES.PURCHASING],
+  '/ordenes-reposicion': [ROLES.ADMIN, ROLES.MANAGER, ROLES.PURCHASING, ROLES.AUDITOR],
+  '/alertas': ALL_AUTHENTICATED_ROLES,
+  '/reportes': [ROLES.ADMIN, ROLES.MANAGER, ROLES.PURCHASING, ROLES.AUDITOR],
+  '/bodega-inteligente': [ROLES.ADMIN, ROLES.MANAGER, ROLES.OPERATOR, ROLES.AUDITOR],
+  '/bodega-inteligente/dispositivos': [ROLES.ADMIN, ROLES.MANAGER, ROLES.AUDITOR],
+  '/bodega-inteligente/eventos': [ROLES.ADMIN, ROLES.MANAGER, ROLES.OPERATOR, ROLES.AUDITOR],
+  '/bodega-inteligente/calibracion': [ROLES.ADMIN, ROLES.MANAGER],
+  '/asistente-ia': ALL_AUTHENTICATED_ROLES,
+  '/agentes-ia': ALL_AUTHENTICATED_ROLES,
+  '/agentes-ia/:code': ALL_AUTHENTICATED_ROLES,
+  '/integraciones': [ROLES.ADMIN, ROLES.MANAGER, ROLES.PURCHASING, ROLES.AUDITOR],
+  '/integraciones/bccr': [ROLES.ADMIN, ROLES.MANAGER, ROLES.PURCHASING, ROLES.AUDITOR],
+  '/integraciones/open-food-facts': [ROLES.ADMIN, ROLES.MANAGER, ROLES.PURCHASING],
   '/usuarios': [ROLES.ADMIN],
-  '/configuracion': [ROLES.ADMIN, ROLES.MANAGER, ROLES.EMPLOYEE],
-  '/asistente-ia': [ROLES.ADMIN, ROLES.MANAGER, ROLES.EMPLOYEE]
+  '/configuracion': ALL_AUTHENTICATED_ROLES,
+  '/perfil': ALL_AUTHENTICATED_ROLES,
+  '/privacidad': ALL_AUTHENTICATED_ROLES,
+  '/terminos': ALL_AUTHENTICATED_ROLES,
+  '/eliminar-cuenta': ALL_AUTHENTICATED_ROLES
 };
 
-/**
- * Checks whether user can access a specific route
- */
 export function canAccessRoute(user, routePath) {
-  if (!user || !user.role) return false;
-  if (user.role === ROLES.ADMIN) return true;
+  const role = normalizeRole(user?.role);
+  if (!role) return false;
+  if (role === ROLES.ADMIN) return true;
 
-  // Exact match
   if (ROUTE_PERMISSIONS[routePath]) {
-    return ROUTE_PERMISSIONS[routePath].includes(user.role);
+    return ROUTE_PERMISSIONS[routePath].includes(role);
   }
 
-  // Parameterized matches e.g. /productos/12/editar
   if (routePath.includes('/editar')) {
-    return [ROLES.ADMIN, ROLES.MANAGER].includes(user.role);
+    return [ROLES.ADMIN, ROLES.MANAGER].includes(role);
   }
   if (routePath.startsWith('/productos/')) {
-    return [ROLES.ADMIN, ROLES.MANAGER, ROLES.EMPLOYEE].includes(user.role);
+    return ALL_AUTHENTICATED_ROLES.includes(role);
+  }
+  if (routePath.startsWith('/agentes-ia/')) {
+    return ALL_AUTHENTICATED_ROLES.includes(role);
   }
 
   return true;
 }
 
-/**
- * Permission checks for granular actions: CREATE, EDIT, DELETE
- */
 export function canCreate(user, resource) {
-  if (!user || !user.role) return false;
-  if (user.role === ROLES.ADMIN) return true;
+  const role = normalizeRole(user?.role);
+  if (!role) return false;
+  if (role === ROLES.ADMIN) return true;
+  if (role === ROLES.AUDITOR) return false;
 
-  if (resource === 'users') return false;
-  if (resource === 'products' || resource === 'categories' || resource === 'suppliers') {
-    return user.role === ROLES.MANAGER;
+  if (resource === 'users' || resource === 'settings') return false;
+  if (resource === 'products' || resource === 'categories' || resource === 'locations') {
+    return role === ROLES.MANAGER;
+  }
+  if (resource === 'suppliers' || resource === 'replenishment') {
+    return role === ROLES.MANAGER || role === ROLES.PURCHASING;
   }
   if (resource === 'movements') {
-    return [ROLES.ADMIN, ROLES.MANAGER, ROLES.EMPLOYEE].includes(user.role);
+    return role === ROLES.MANAGER || role === ROLES.OPERATOR;
+  }
+  if (resource === 'iot') {
+    return role === ROLES.MANAGER;
   }
   return false;
 }
 
 export function canEdit(user, resource) {
-  if (!user || !user.role) return false;
-  if (user.role === ROLES.ADMIN) return true;
+  const role = normalizeRole(user?.role);
+  if (!role) return false;
+  if (role === ROLES.ADMIN) return true;
+  if (role === ROLES.AUDITOR) return false;
 
   if (resource === 'users') return false;
-  if (resource === 'products' || resource === 'categories' || resource === 'suppliers' || resource === 'settings') {
-    return user.role === ROLES.MANAGER;
+  if (resource === 'products' || resource === 'categories' || resource === 'settings' || resource === 'alerts' || resource === 'iot') {
+    return role === ROLES.MANAGER;
+  }
+  if (resource === 'suppliers' || resource === 'replenishment') {
+    return role === ROLES.MANAGER || role === ROLES.PURCHASING;
   }
   return false;
 }
 
 export function canDelete(user, resource) {
-  if (!user || !user.role) return false;
-  // Strictly ADMIN can delete resources, or MANAGER for products if authorized
-  if (user.role === ROLES.ADMIN) return true;
-  if (user.role === ROLES.MANAGER && resource === 'products') return true;
+  const role = normalizeRole(user?.role);
+  if (!role) return false;
+  if (role === ROLES.ADMIN) return true;
+  if (role === ROLES.MANAGER && (resource === 'products' || resource === 'suppliers')) return true;
   return false;
 }
 
@@ -103,7 +151,7 @@ export function hasPermission(user, action, resource) {
       return canDelete(user, resource);
     case 'read':
     case 'view':
-      return true;
+      return Boolean(user?.role);
     default:
       return false;
   }

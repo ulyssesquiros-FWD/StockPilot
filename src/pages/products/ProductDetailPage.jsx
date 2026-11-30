@@ -1,30 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import productService from '../../services/productService';
-import categoryService from '../../services/categoryService';
-import supplierService from '../../services/supplierService';
-import movementService from '../../services/movementService';
+import {
+  ArrowLeft,
+  Edit2,
+  Printer,
+  QrCode,
+  ShieldCheck,
+  ArrowLeftRight
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { canEdit } from '../../utils/permissions';
-import { getStockStatus } from '../../utils/inventoryCalculations';
-import { formatCurrency, formatDate, formatMovementType } from '../../utils/formatters';
-import Breadcrumbs from '../../components/ui/Breadcrumbs';
+import productService from '../../services/productService';
 import Button from '../../components/ui/Button';
 import StatusBadge from '../../components/ui/StatusBadge';
-import Card from '../../components/ui/Card';
+import QrCodeSvg from '../../components/ui/QrCodeSvg';
 import LoadingState from '../../components/ui/LoadingState';
 import ErrorState from '../../components/ui/ErrorState';
-import {
-  Edit2,
-  ArrowLeft,
-  ArrowLeftRight,
-  Package,
-  Barcode,
-  MapPin,
-  Calendar,
-  Building,
-  DollarSign
-} from 'lucide-react';
 
 export default function ProductDetailPage() {
   const { id } = useParams();
@@ -32,279 +23,190 @@ export default function ProductDetailPage() {
   const { user } = useAuth();
 
   const [product, setProduct] = useState(null);
-  const [category, setCategory] = useState(null);
-  const [supplier, setSupplier] = useState(null);
-  const [movements, setMovements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    async function loadData() {
-      setLoading(true);
-      setError(null);
-      try {
-        const prod = await productService.getById(id);
-        setProduct(prod);
-
-        if (prod.categoryId) {
-          categoryService.getById(prod.categoryId).then(setCategory).catch(() => {});
-        }
-        if (prod.supplierId) {
-          supplierService.getById(prod.supplierId).then(setSupplier).catch(() => {});
-        }
-
-        // Fetch movements for this product
-        const movs = await movementService.getAll({ productId: id, _limit: 6, _sort: 'date', _order: 'desc' });
-        setMovements(movs || []);
-      } catch (err) {
-        setError(err.message || 'Error al cargar los detalles del producto.');
-      } finally {
-        setLoading(false);
-      }
+  const loadProduct = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await productService.getById(id);
+      setProduct(data);
+    } catch (err) {
+      setError(err.message || 'No se pudo cargar el detalle del producto.');
+    } finally {
+      setLoading(false);
     }
-    loadData();
   }, [id]);
 
-  if (loading) return <LoadingState message="Cargando información del producto..." />;
-  if (error || !product) {
-    return (
-      <ErrorState
-        title="Producto no encontrado"
-        message={error || 'El producto solicitado no existe o fue retirado del inventario.'}
-        onRetry={() => navigate('/productos')}
-      />
-    );
-  }
+  useEffect(() => {
+    loadProduct();
+  }, [loadProduct]);
 
-  const stockStatus = getStockStatus(product.stock, product.minimumStock);
-  const profitMargin = product.purchasePrice > 0
-    ? (((product.salePrice - product.purchasePrice) / product.purchasePrice) * 100).toFixed(1)
-    : 0;
+  if (loading) return <LoadingState message="Cargando ficha del producto..." />;
+  if (error || !product) return <ErrorState message={error || 'Producto no encontrado'} onRetry={loadProduct} />;
+
+  const movements = product.recentMovements || [];
 
   return (
-    <div className="product-detail-page">
-      <Breadcrumbs
-        items={[
-          { label: 'Productos', to: '/productos' },
-          { label: product.name }
-        ]}
-      />
-
-      {/* Page Header */}
-      <div className="page-header">
+    <div>
+      <div className="page-header no-print">
         <div className="page-header-info">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <h1>{product.name}</h1>
-            <StatusBadge status={stockStatus} type="stock" />
-          </div>
-          <p className="text-secondary" style={{ marginTop: '4px' }}>
-            SKU: <strong style={{ fontFamily: 'monospace' }}>{product.sku}</strong> {product.brand && `· Marca: ${product.brand}`}
+          <Button variant="ghost" size="sm" icon={<ArrowLeft size={15} />} onClick={() => navigate('/productos')} style={{ marginBottom: '6px' }}>
+            Volver al catálogo
+          </Button>
+          <h1>{product.name}</h1>
+          <p className="text-secondary">
+            SKU: <code>{product.sku}</code> · {product.categoryName} · {product.supplierName}
           </p>
         </div>
 
         <div className="page-header-actions">
-          <Button
-            variant="secondary"
-            icon={<ArrowLeft size={16} />}
-            onClick={() => navigate('/productos')}
-          >
-            Volver
+          <Button variant="secondary" icon={<QrCode size={16} />} onClick={() => navigate(`/escanear?code=${encodeURIComponent(product.qrCode || product.sku)}`)}>
+            Operar en escáner
           </Button>
-
-          <Button
-            variant="outline"
-            icon={<ArrowLeftRight size={16} />}
-            onClick={() => navigate('/movimientos', { state: { preselectedProductId: product.id, openCreateModal: true } })}
-          >
-            Registrar Movimiento
+          <Button variant="outline" icon={<Printer size={16} />} onClick={() => window.print()}>
+            Imprimir etiqueta QR
           </Button>
-
           {canEdit(user, 'products') && (
-            <Button
-              variant="primary"
-              icon={<Edit2 size={16} />}
-              onClick={() => navigate(`/productos/${product.id}/editar`)}
-            >
-              Editar Producto
+            <Button variant="primary" icon={<Edit2 size={16} />} onClick={() => navigate(`/productos/${product.id}/editar`)}>
+              Editar
             </Button>
           )}
         </div>
       </div>
 
-      {/* Main Details Grid */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 2fr',
-          gap: 'var(--space-lg)',
-          marginBottom: 'var(--space-lg)'
-        }}
-        className="form-grid-2"
-      >
-        {/* Left Column: Image & Stock Summary */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
-          <Card>
-            <div
-              style={{
-                width: '100%',
-                height: '240px',
-                borderRadius: 'var(--radius-md)',
-                backgroundColor: 'var(--bg-surface-alt)',
-                overflow: 'hidden',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '16px',
-                border: '1px solid var(--border-color)'
-              }}
-            >
-              {product.image ? (
-                <img
-                  src={product.image}
-                  alt={product.name}
-                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                />
-              ) : (
-                <Package size={48} color="var(--text-muted)" />
-              )}
+      {/* Hero Summary Card — Mockup 04 */}
+      <div className="sp-card" style={{ marginBottom: '20px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '18px' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <h2 style={{ fontSize: '20px' }}>{product.name}</h2>
+              <StatusBadge status={product.stockStatus} type="stock" />
             </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', backgroundColor: 'var(--bg-surface-alt)', borderRadius: 'var(--radius-sm)' }}>
-              <div>
-                <span className="text-secondary">Stock Actual:</span>
-                <div style={{ fontSize: '24px', fontWeight: 800 }}>{product.stock} unidades</div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <span className="text-secondary">Punto de Reorden:</span>
-                <div style={{ fontSize: '16px', fontWeight: 600, color: 'var(--color-warning-yellow)' }}>
-                  {product.minimumStock} unidades
-                </div>
-              </div>
+            <p className="text-secondary" style={{ marginTop: '6px', maxWidth: '720px' }}>
+              {product.description || 'Artículo registrado en inventario multiubicación StockPilot.'}
+            </p>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div className="text-secondary">Existencias totales</div>
+            <div style={{ fontSize: '28px', fontWeight: 800, color: '#0B1F3A' }}>
+              {product.stock} <span style={{ fontSize: '14px', fontWeight: 600 }}>{product.unit}</span>
             </div>
-          </Card>
-
-          {/* Location & Barcode */}
-          <Card title="Ubicación y Código">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <MapPin size={18} color="var(--color-primary-blue)" />
-                <div>
-                  <span className="text-secondary">Ubicación Física:</span>
-                  <div style={{ fontWeight: 600 }}>{product.location || 'No asignada'}</div>
-                </div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Barcode size={18} color="var(--color-primary-blue)" />
-                <div>
-                  <span className="text-secondary">Código de Barras:</span>
-                  <div style={{ fontWeight: 600, fontFamily: 'monospace' }}>
-                    {product.barcode || 'Sin código registrado'}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </Card>
+            <div className="text-secondary">Mínimo configurado: {product.minimumStock}</div>
+          </div>
         </div>
 
-        {/* Right Column: Financials, Supplier, Description */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
-          <Card title="Información Económica y Márgenes">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }} className="kpi-grid">
-              <div style={{ padding: '12px', backgroundColor: 'var(--bg-surface-alt)', borderRadius: 'var(--radius-sm)' }}>
-                <span className="text-secondary">Precio de Compra</span>
-                <div style={{ fontSize: '20px', fontWeight: 700, marginTop: '4px' }}>
-                  {formatCurrency(product.purchasePrice)}
-                </div>
-              </div>
+        <div className="sp-grid-4">
+          <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)' }}>
+            <div className="text-secondary">Costo unitario</div>
+            <strong style={{ fontSize: '16px' }}>${Number(product.cost || 0).toFixed(2)}</strong>
+          </div>
+          <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)' }}>
+            <div className="text-secondary">Precio de venta</div>
+            <strong style={{ fontSize: '16px' }}>${Number(product.salePrice || 0).toFixed(2)}</strong>
+          </div>
+          <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)' }}>
+            <div className="text-secondary">Peso unitario (IoT)</div>
+            <strong style={{ fontSize: '16px' }}>
+              {product.unitWeightKg ? `${product.unitWeightKg} kg` : 'No calibrado'}
+            </strong>
+          </div>
+          <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)' }}>
+            <div className="text-secondary">Ubicación principal</div>
+            <strong style={{ fontSize: '14px' }}>{product.location}</strong>
+          </div>
+        </div>
+      </div>
 
-              <div style={{ padding: '12px', backgroundColor: 'var(--bg-surface-alt)', borderRadius: 'var(--radius-sm)' }}>
-                <span className="text-secondary">Precio de Venta</span>
-                <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--color-primary-green)', marginTop: '4px' }}>
-                  {formatCurrency(product.salePrice)}
-                </div>
-              </div>
+      {/* Bottom Split: Digital QR Label + Recent Movements */}
+      <div className="sp-grid-2">
+        <div className="sp-card">
+          <div className="sp-card-header">
+            <h3 style={{ fontSize: '16px' }}>Identificación digital y etiqueta QR</h3>
+            <span className="badge badge-info">Etiqueta imprimible</span>
+          </div>
 
-              <div style={{ padding: '12px', backgroundColor: 'var(--bg-surface-alt)', borderRadius: 'var(--radius-sm)' }}>
-                <span className="text-secondary">Margen de Ganancia</span>
-                <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--color-primary-blue)', marginTop: '4px' }}>
-                  +{profitMargin}%
-                </div>
+          <div style={{ display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <QrCodeSvg value={product.qrCode || product.sku} size={146} />
+            <div style={{ flex: 1, minWidth: '200px' }}>
+              <div style={{ marginBottom: '10px' }}>
+                <div className="text-secondary">Código QR interno</div>
+                <strong style={{ fontSize: '16px' }}>{product.qrCode}</strong>
               </div>
-            </div>
-          </Card>
-
-          <Card title="Detalles del Producto">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ marginBottom: '10px' }}>
+                <div className="text-secondary">Código de barras</div>
+                <strong style={{ fontSize: '15px' }}>{product.barcode || 'No asignado'}</strong>
+              </div>
               <div>
-                <span className="text-secondary">Descripción Técnica:</span>
-                <p style={{ marginTop: '4px', lineHeight: 1.6 }}>{product.description || 'Sin descripción detallada.'}</p>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }} className="form-grid-2">
-                <div>
-                  <span className="text-secondary">Categoría:</span>
-                  <div style={{ fontWeight: 600, marginTop: '2px' }}>
-                    {category?.name || 'Sin categoría asignada'}
-                  </div>
-                </div>
-
-                <div>
-                  <span className="text-secondary">Proveedor Principal:</span>
-                  <div style={{ fontWeight: 600, marginTop: '2px' }}>
-                    {supplier?.company || supplier?.name || 'Sin proveedor asignado'}
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '24px', borderTop: '1px solid var(--border-color-subtle)', paddingTop: '12px', fontSize: '12px' }}>
-                <span className="text-secondary">Creado: {formatDate(product.createdAt)}</span>
-                <span className="text-secondary">Última actualización: {formatDate(product.updatedAt)}</span>
+                <div className="text-secondary">SKU de catálogo</div>
+                <code>{product.sku}</code>
               </div>
             </div>
-          </Card>
+          </div>
 
-          {/* Movement History for this product */}
-          <Card title="Historial Reciente de Movimientos" subtitle="Trazabilidad directa sobre esta referencia">
-            {movements.length === 0 ? (
-              <p className="text-secondary" style={{ padding: '12px 0' }}>
-                No se registran movimientos para este producto aún.
-              </p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {movements.map(m => {
-                  const mInfo = formatMovementType(m.type);
-                  return (
-                    <div
-                      key={m.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '10px 12px',
-                        backgroundColor: 'var(--bg-surface-alt)',
-                        borderRadius: 'var(--radius-sm)',
-                        fontSize: '13px'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <span className={`badge badge-${mInfo.variant}`}>{mInfo.label}</span>
-                        <div>
-                          <div style={{ fontWeight: 600 }}>{m.reason}</div>
-                          <div className="text-secondary" style={{ fontSize: '11px' }}>
-                            {formatDate(m.date)} {m.notes && `· ${m.notes}`}
-                          </div>
-                        </div>
-                      </div>
-                      <div style={{ fontWeight: 700, fontSize: '15px' }}>
-                        {m.type === 'EXIT' ? `-${m.quantity}` : `+${m.quantity}`} uds
-                      </div>
+          <div
+            style={{
+              marginTop: '16px',
+              padding: '10px 12px',
+              borderRadius: '8px',
+              backgroundColor: 'var(--color-primary-blue-light)',
+              color: '#1E40AF',
+              fontSize: '12px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}
+          >
+            <ShieldCheck size={16} style={{ flexShrink: 0 }} />
+            <span>El código QR solo contiene el identificador interno; no expone costos ni datos sensibles de la empresa.</span>
+          </div>
+        </div>
+
+        <div className="sp-card no-print">
+          <div className="sp-card-header">
+            <h3 style={{ fontSize: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <ArrowLeftRight size={17} /> Últimos movimientos (Kardex)
+            </h3>
+            <Button variant="secondary" size="sm" onClick={() => navigate('/movimientos')}>
+              Ir a Kardex
+            </Button>
+          </div>
+
+          {movements.length === 0 ? (
+            <p className="text-secondary">No hay movimientos registrados para este producto.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {movements.map((m) => (
+                <div
+                  key={m.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '9px 12px',
+                    borderRadius: '8px',
+                    backgroundColor: 'var(--bg-surface-alt)'
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '13px' }}>
+                      {m.type} · {m.locationCode || 'BOD'}
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
+                    <div className="text-secondary">
+                      {m.reason || m.source} · {new Date(m.createdAt).toLocaleString('es-CR')}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <strong style={{ color: m.type === 'EXIT' ? '#D94848' : '#10B981' }}>
+                      {m.type === 'EXIT' ? `-${m.quantity}` : `+${m.quantity}`}
+                    </strong>
+                    <div className="text-secondary">Saldo: {m.stockAfter}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

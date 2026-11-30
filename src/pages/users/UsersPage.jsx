@@ -1,468 +1,205 @@
-import React, { useState, useEffect } from 'react';
-import userService from '../../services/userService';
-import { useAuth } from '../../context/AuthContext';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Users, Plus, Edit2, ShieldCheck } from 'lucide-react';
 import { useNotification } from '../../context/NotificationContext';
-import { formatDate } from '../../utils/formatters';
 import { ROLE_LABELS } from '../../utils/permissions';
-import DataTable from '../../components/ui/DataTable';
+import userService from '../../services/userService';
+import KpiCard from '../../components/ui/KpiCard';
 import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
-import Select from '../../components/ui/Select';
 import Modal from '../../components/ui/Modal';
-import ConfirmDialog from '../../components/ui/ConfirmDialog';
+import Input from '../../components/ui/Input';
 import StatusBadge from '../../components/ui/StatusBadge';
-import Avatar from '../../components/ui/Avatar';
 import LoadingState from '../../components/ui/LoadingState';
-import ErrorState from '../../components/ui/ErrorState';
-import { Plus, Edit2, Trash2, Shield, UserCheck, UserX, Upload, Camera } from 'lucide-react';
 
 export default function UsersPage() {
-  const { user: currentUser } = useAuth();
   const { notifySuccess, notifyError } = useNotification();
-
   const [users, setUsers] = useState([]);
+  const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
-  // Modal State
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState(null);
-  const [modalSaving, setModalSaving] = useState(false);
-  const modalFileInputRef = React.useRef(null);
-  const [formData, setFormData] = useState({
-    name: '',
+  const [editing, setEditing] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    fullName: '',
     email: '',
     password: '',
-    role: 'employee',
+    role: 'operator',
     status: 'active',
-    avatar: '',
-    businessName: 'StockPilot Corp'
+    phone: ''
   });
 
-  // Delete State
-  const [deleteDialog, setDeleteDialog] = useState({ isOpen: false, user: null, loading: false });
-
-  const loadUsers = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
-      const data = await userService.getAll();
-      setUsers(data || []);
+      const [uList, rList] = await Promise.all([
+        userService.getAll(),
+        userService.getRoles().catch(() => [])
+      ]);
+      setUsers(uList);
+      setRoles(rList);
     } catch (err) {
-      setError(err.message || 'Error al cargar usuarios.');
+      notifyError(err.message || 'Error al cargar usuarios.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [notifyError]);
 
   useEffect(() => {
-    loadUsers();
-  }, []);
+    loadData();
+  }, [loadData]);
 
-  const handleOpenCreate = () => {
-    setEditingUser(null);
-    setFormData({
-      name: '',
-      email: '',
+  const openModal = (target = null) => {
+    setEditing(target);
+    setForm({
+      fullName: target?.fullName || '',
+      email: target?.email || '',
       password: '',
-      role: 'employee',
-      status: 'active',
-      avatar: '',
-      businessName: currentUser?.businessName || 'StockPilot Corp'
+      role: target?.role || 'operator',
+      status: target?.status || 'active',
+      phone: target?.phone || ''
     });
     setModalOpen(true);
-  };
-
-  const handleOpenEdit = (u) => {
-    setEditingUser(u);
-    setFormData({
-      name: u.name || '',
-      email: u.email || '',
-      password: u.password || '',
-      role: u.role || 'employee',
-      status: u.status || 'active',
-      avatar: u.avatar || '',
-      businessName: u.businessName || 'StockPilot Corp'
-    });
-    setModalOpen(true);
-  };
-
-  const handleModalAvatarChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      notifyError('Por favor selecciona un archivo de imagen válido.');
-      return;
-    }
-
-    if (file.size > 3 * 1024 * 1024) {
-      notifyError('La imagen no debe superar los 3 MB.');
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setFormData(prev => ({ ...prev, avatar: reader.result }));
-      notifySuccess('Foto de usuario cargada en vista previa.');
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleToggleStatus = async (u) => {
-    if (u.id === currentUser?.id) {
-      notifyError('No puedes desactivar tu propia cuenta activa.');
-      return;
-    }
-    const newStatus = u.status === 'active' ? 'inactive' : 'active';
-    try {
-      const updated = await userService.update(u.id, { status: newStatus }, currentUser);
-      setUsers(prev => prev.map(item => (item.id === u.id ? { ...item, status: newStatus } : item)));
-      notifySuccess(`Usuario "${u.name}" marcado como ${newStatus === 'active' ? 'Activo' : 'Inactivo'}.`);
-    } catch (err) {
-      notifyError('Error al cambiar estado del usuario.');
-    }
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!formData.name.trim() || !formData.email.trim()) {
-      notifyError('Nombre y correo son obligatorios.');
+    if (!form.fullName.trim() || (!editing && (!form.email.trim() || form.password.length < 8))) {
+      notifyError('Complete nombre, correo y contraseña (mín. 8 caracteres).');
       return;
     }
-    if (!editingUser && !formData.password) {
-      notifyError('La contraseña es obligatoria para nuevos usuarios.');
-      return;
-    }
-
-    setModalSaving(true);
+    setSaving(true);
     try {
-      if (editingUser) {
-        const payload = { ...formData };
-        if (!payload.password) delete payload.password;
-        const updated = await userService.update(editingUser.id, payload, currentUser);
-        setUsers(prev => prev.map(item => (item.id === updated.id ? updated : item)));
-        notifySuccess('Usuario actualizado correctamente.');
+      if (editing) {
+        await userService.update(editing.id, {
+          fullName: form.fullName,
+          role: form.role,
+          status: form.status,
+          phone: form.phone
+        });
+        notifySuccess('Usuario actualizado.');
       } else {
-        const created = await userService.create(formData, currentUser);
-        setUsers(prev => [created, ...prev]);
-        notifySuccess('Nuevo usuario creado exitosamente.');
+        await userService.create(form);
+        notifySuccess('Usuario incorporado a la empresa.');
       }
       setModalOpen(false);
+      await loadData();
     } catch (err) {
-      notifyError(err.message || 'Error al guardar usuario.');
+      notifyError(err.message || 'No se pudo guardar el usuario.');
     } finally {
-      setModalSaving(false);
+      setSaving(false);
     }
   };
 
-  const handleDeleteConfirm = async () => {
-    if (!deleteDialog.user) return;
-    if (deleteDialog.user.id === currentUser?.id) {
-      notifyError('No puedes eliminar tu propio usuario en sesión.');
-      setDeleteDialog({ isOpen: false, user: null, loading: false });
-      return;
-    }
-
-    setDeleteDialog(prev => ({ ...prev, loading: true }));
-    try {
-      await userService.delete(deleteDialog.user.id, currentUser);
-      setUsers(prev => prev.filter(u => u.id !== deleteDialog.user.id));
-      notifySuccess('Usuario eliminado del sistema.');
-      setDeleteDialog({ isOpen: false, user: null, loading: false });
-    } catch (err) {
-      notifyError(err.message || 'Error al eliminar usuario.');
-      setDeleteDialog(prev => ({ ...prev, loading: false }));
-    }
-  };
-
-  const roleBadgeMap = {
-    admin: { label: 'Administrador', variant: 'info' },
-    manager: { label: 'Encargado', variant: 'warning' },
-    employee: { label: 'Empleado', variant: 'neutral' }
-  };
-
-  const columns = [
-    {
-      header: 'Usuario',
-      key: 'name',
-      render: (_, u) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Avatar src={u.avatar} name={u.name} size={36} role={u.role} />
-          <div>
-            <div style={{ fontWeight: 600 }}>{u.name}</div>
-            <div className="text-secondary" style={{ fontSize: '12px' }}>{u.email}</div>
-          </div>
-        </div>
-      )
-    },
-    {
-      header: 'Rol en Sistema',
-      key: 'role',
-      render: (val) => {
-        const r = roleBadgeMap[val] || { label: val, variant: 'neutral' };
-        return <span className={`badge badge-${r.variant}`}>{r.label}</span>;
-      }
-    },
-    {
-      header: 'Estado',
-      key: 'status',
-      render: (val) => <StatusBadge status={val} type="user" />
-    },
-    {
-      header: 'Último Acceso',
-      key: 'lastLogin',
-      render: (val) => formatDate(val)
-    },
-    {
-      header: 'Acciones',
-      key: 'actions',
-      headerClassName: 'text-right',
-      className: 'text-right',
-      render: (_, u) => (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleToggleStatus(u)}
-            title={u.status === 'active' ? 'Desactivar usuario' : 'Activar usuario'}
-            ariaLabel="Alternar estado de usuario"
-          >
-            {u.status === 'active' ? <UserX size={16} color="var(--color-warning-yellow)" /> : <UserCheck size={16} color="var(--color-primary-green)" />}
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleOpenEdit(u)}
-            title="Editar usuario"
-            ariaLabel={`Editar usuario ${u.name}`}
-          >
-            <Edit2 size={16} />
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setDeleteDialog({ isOpen: true, user: u, loading: false })}
-            title="Eliminar usuario"
-            ariaLabel={`Eliminar usuario ${u.name}`}
-            style={{ color: 'var(--color-danger-red)' }}
-          >
-            <Trash2 size={16} />
-          </Button>
-        </div>
-      )
-    }
-  ];
-
-  const renderMobileCard = (u) => {
-    const r = roleBadgeMap[u.role] || { label: u.role, variant: 'neutral' };
-    return (
-      <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Avatar src={u.avatar} name={u.name} size={32} />
-            <div>
-              <div style={{ fontWeight: 600 }}>{u.name}</div>
-              <div className="text-secondary" style={{ fontSize: '11px' }}>{u.email}</div>
-            </div>
-          </div>
-          <StatusBadge status={u.status} type="user" />
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
-          <span className={`badge badge-${r.variant}`}>{r.label}</span>
-          <span className="text-secondary" style={{ fontSize: '11px' }}>Acceso: {formatDate(u.lastLogin)}</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px', borderTop: '1px solid var(--border-color-subtle)', paddingTop: '8px' }}>
-          <Button variant="secondary" size="sm" onClick={() => handleToggleStatus(u)}>
-            {u.status === 'active' ? 'Desactivar' : 'Activar'}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => handleOpenEdit(u)}>
-            Editar
-          </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={() => setDeleteDialog({ isOpen: true, user: u, loading: false })}
-          >
-            Eliminar
-          </Button>
-        </div>
-      </div>
-    );
-  };
-
-  if (loading) return <LoadingState message="Cargando directorio de usuarios..." />;
-  if (error) return <ErrorState message={error} onRetry={loadUsers} />;
+  if (loading) return <LoadingState message="Cargando usuarios y matriz de permisos..." />;
 
   return (
-    <div className="users-page">
+    <div>
       <div className="page-header">
         <div className="page-header-info">
-          <h1>Gestión de Usuarios y Accesos</h1>
-          <p className="text-secondary">
-            Administración de cuentas corporativas, credenciales y asignación de roles
-          </p>
+          <h1>Usuarios y Roles</h1>
+          <p className="text-secondary">Control de acceso basado en 5 roles dentro de la empresa activa.</p>
         </div>
-        <div className="page-header-actions">
-          <Button variant="primary" icon={<Plus size={18} />} onClick={handleOpenCreate}>
-            Nuevo Usuario
-          </Button>
+        <Button variant="primary" icon={<Plus size={16} />} onClick={() => openModal(null)}>
+          Invitar / Crear usuario
+        </Button>
+      </div>
+
+      <div className="kpi-grid-3">
+        <KpiCard title="Usuarios registrados" value={users.length} icon={<Users size={20} />} variant="blue" />
+        <KpiCard title="Usuarios activos" value={users.filter((u) => u.status === 'active').length} icon={<Users size={20} />} variant="green" />
+        <KpiCard title="Roles oficiales RBAC" value={roles.length || 5} icon={<ShieldCheck size={20} />} variant="blue" />
+      </div>
+
+      <div className="sp-split-grid">
+        <div className="table-container">
+          <table className="sp-table">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Correo</th>
+                <th>Rol</th>
+                <th>Estado</th>
+                <th style={{ textAlign: 'right' }}>Editar</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td><strong>{u.fullName}</strong></td>
+                  <td>{u.email}</td>
+                  <td><span className="badge badge-info">{ROLE_LABELS[u.role] || u.roleName || u.role}</span></td>
+                  <td><StatusBadge status={u.status} type="user" /></td>
+                  <td style={{ textAlign: 'right' }}>
+                    <button type="button" className="btn-icon btn-ghost" onClick={() => openModal(u)} aria-label={`Editar ${u.fullName}`}>
+                      <Edit2 size={15} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Right Permissions Matrix — Mockup 23 */}
+        <div className="sp-card">
+          <div className="sp-card-header">
+            <h3 style={{ fontSize: '16px' }}>Matriz de permisos (5 roles)</h3>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {roles.map((r) => (
+              <div key={r.code} style={{ padding: '10px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)' }}>
+                <div style={{ fontWeight: 700, fontSize: '13.5px' }}>{r.name} (<code>{r.code}</code>)</div>
+                <div className="text-secondary" style={{ marginTop: '2px' }}>
+                  {r.description || `${(r.permissions || []).length} permisos asignados`}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={users}
-        keyField="id"
-        emptyMessage="No se encontraron usuarios registrados."
-        renderMobileCard={renderMobileCard}
-      />
-
-      {/* Modal Form */}
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingUser ? `Editar Usuario (${editingUser.name})` : 'Registrar Nuevo Usuario'}
+        title={editing ? 'Editar usuario' : 'Nuevo usuario de empresa'}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setModalOpen(false)} disabled={modalSaving}>
-              Cancelar
-            </Button>
-            <Button variant="primary" onClick={handleSave} loading={modalSaving}>
-              Guardar Usuario
-            </Button>
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>Cancelar</Button>
+            <Button variant="primary" loading={saving} onClick={handleSave}>Guardar</Button>
           </>
         }
       >
-        <form onSubmit={handleSave} noValidate>
-          {/* Avatar Upload Area */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '16px',
-              padding: '12px 16px',
-              backgroundColor: 'var(--bg-secondary)',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-color)',
-              marginBottom: '16px'
-            }}
-          >
-            <Avatar
-              src={formData.avatar}
-              name={formData.name || 'Usuario'}
-              size={56}
-            />
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>
-                Foto de Perfil del Usuario
-              </div>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <input
-                  ref={modalFileInputRef}
-                  type="file"
-                  accept="image/png, image/jpeg, image/webp, image/gif"
-                  onChange={handleModalAvatarChange}
-                  style={{ display: 'none' }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  icon={<Upload size={14} />}
-                  onClick={() => modalFileInputRef.current?.click()}
-                >
-                  Subir Foto
-                </Button>
-                {formData.avatar && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    icon={<Trash2 size={14} />}
-                    onClick={() => {
-                      setFormData(prev => ({ ...prev, avatar: '' }));
-                      if (modalFileInputRef.current) modalFileInputRef.current.value = '';
-                    }}
-                    style={{ color: 'var(--color-danger-red)' }}
-                  >
-                    Quitar
-                  </Button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <Input
-            label="Nombre Completo"
-            name="name"
-            value={formData.name}
-            onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-            placeholder="Ej. Martín Solano"
-            required
-          />
-
-          <Input
-            label="Correo Electrónico"
-            name="email"
-            type="email"
-            value={formData.email}
-            onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-            placeholder="usuario@stockpilot.com"
-            required
-          />
-
-          <Input
-            label={editingUser ? 'Nueva Contraseña (dejar en blanco para conservar)' : 'Contraseña de Acceso'}
-            name="password"
-            type="password"
-            value={formData.password}
-            onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
-            placeholder="••••••••"
-            required={!editingUser}
-          />
-
+        <form onSubmit={handleSave}>
+          <Input label="Nombre completo" name="fullName" value={form.fullName} onChange={(e) => setForm((p) => ({ ...p, fullName: e.target.value }))} required />
+          {!editing && (
+            <>
+              <Input label="Correo electrónico" name="email" type="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} required />
+              <Input label="Contraseña inicial (mín. 8 caracteres)" name="password" type="password" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} required />
+            </>
+          )}
           <div className="form-grid-2">
             <div className="form-group">
-              <label className="form-label required">Rol en Plataforma</label>
-              <select
-                value={formData.role}
-                onChange={(e) => setFormData(prev => ({ ...prev, role: e.target.value }))}
-                className="form-select"
-              >
-                <option value="admin">Administrador (Control total)</option>
-                <option value="manager">Encargado de Inventario (Operativo completo)</option>
-                <option value="employee">Empleado (Consultas y movimientos)</option>
+              <label className="form-label" htmlFor="usr-role">Rol oficial</label>
+              <select id="usr-role" className="form-select" value={form.role} onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}>
+                <option value="admin">Administrador</option>
+                <option value="manager">Encargado de inventario</option>
+                <option value="operator">Operador de almacén</option>
+                <option value="purchasing">Responsable de compras</option>
+                <option value="auditor">Auditor</option>
               </select>
             </div>
-
-            <div className="form-group">
-              <label className="form-label">Estado de la Cuenta</label>
-              <select
-                value={formData.status}
-                onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value }))}
-                className="form-select"
-              >
-                <option value="active">Activo (Puede iniciar sesión)</option>
-                <option value="inactive">Inactivo (Acceso bloqueado)</option>
-              </select>
-            </div>
+            {editing && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="usr-status">Estado</label>
+                <select id="usr-status" className="form-select" value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}>
+                  <option value="active">Activo</option>
+                  <option value="inactive">Inactivo</option>
+                </select>
+              </div>
+            )}
           </div>
         </form>
       </Modal>
-
-      {/* Delete Dialog */}
-      <ConfirmDialog
-        isOpen={deleteDialog.isOpen}
-        onClose={() => setDeleteDialog({ isOpen: false, user: null, loading: false })}
-        onConfirm={handleDeleteConfirm}
-        title="¿Deseas eliminar este usuario?"
-        message={`Se eliminará permanentemente la cuenta de "${deleteDialog.user?.name}". Perderá todo acceso a la plataforma.`}
-        confirmText="Eliminar Usuario"
-        loading={deleteDialog.loading}
-      />
     </div>
   );
 }

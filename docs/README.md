@@ -1,14 +1,29 @@
-# Centro de Documentación Técnica StockPilot
+# Documentación Técnica Oficial — StockPilot
 
-Bienvenido a la documentación técnica del proyecto final **StockPilot: "Tu inventario, en control"**.
+Índice centralizado de la arquitectura, base de datos, seguridad, integraciones, IA, IoT, automatización n8n y trazabilidad del proyecto:
 
-A continuación se detalla el propósito de cada guía disponible en esta carpeta:
-
-1. [Arquitectura del Sistema](file:///c:/Users/dell5/UQV/Proyecto%20Frontend/docs/arquitectura.md): Estructura modular, flujo de datos y patrones de diseño utilizados.
-2. [Roles y Permisos (RBAC)](file:///c:/Users/dell5/UQV/Proyecto%20Frontend/docs/roles-y-permisos.md): Matriz de acceso a rutas y permisos por rol (`admin`, `manager`, `employee`).
-3. [Endpoints y Servicios HTTP](file:///c:/Users/dell5/UQV/Proyecto%20Frontend/docs/api.md): Especificación de endpoints en JSON Server y consumo de la API externa Open Food Facts.
-4. [Inteligencia Artificial (StockPilot IA)](file:///c:/Users/dell5/UQV/Proyecto%20Frontend/docs/ia.md): Arquitectura del asistente IA, consultas contextuales y mecanismo de fallback determinista.
-5. [Automatizaciones n8n](file:///c:/Users/dell5/UQV/Proyecto%20Frontend/docs/n8n.md): Documentación de los tres flujos de trabajo incluidos en la carpeta `n8n/`.
-6. [Estrategia de Testing](file:///c:/Users/dell5/UQV/Proyecto%20Frontend/docs/testing.md): Resumen de las 6 suites de pruebas con Jest y React Testing Library.
-7. [Accesibilidad y WCAG 2.1](file:///c:/Users/dell5/UQV/Proyecto%20Frontend/docs/accesibilidad.md): Detalle de las 4 prácticas de inclusión, temas y escalado tipográfico.
-8. [Matriz de Trazabilidad de Rúbrica](file:///c:/Users/dell5/UQV/Proyecto%20Frontend/docs/checklist-rubrica.md): Tabla comparativa de requisitos solicitados versus archivos implementados.
+- **Auditoría Inicial**: [`docs/auditoria/ESTADO_ACTUAL.md`](auditoria/ESTADO_ACTUAL.md)
+- **Arquitectura y API**:
+  - [`docs/architecture/SYSTEM_ARCHITECTURE.md`](architecture/SYSTEM_ARCHITECTURE.md)
+  - [`docs/architecture/API_DESIGN.md`](architecture/API_DESIGN.md)
+- **Base de Datos MySQL (3FN, 26 tablas)**:
+  - [`docs/database/ER_DIAGRAM.md`](database/ER_DIAGRAM.md)
+  - [`docs/database/DATA_DICTIONARY.md`](database/DATA_DICTIONARY.md)
+- **Seguridad, Gobernanza Ley N.° 8968 y Despliegue**:
+  - [`docs/security/SECURITY.md`](security/SECURITY.md)
+  - [`docs/governance/PRIVACY_POLICY.md`](governance/PRIVACY_POLICY.md)
+  - [`docs/governance/TERMS_AND_CONDITIONS.md`](governance/TERMS_AND_CONDITIONS.md)
+  - [`docs/governance/DATA_DELETION.md`](governance/DATA_DELETION.md)
+  - [`docs/deployment/PRODUCTION_GUIDE.md`](deployment/PRODUCTION_GUIDE.md)
+- **Integraciones, 8 Agentes IA, IoT y n8n**:
+  - [`docs/integrations/EXTERNAL_APIS.md`](integrations/EXTERNAL_APIS.md)
+  - [`docs/agents/AI_AGENTS.md`](agents/AI_AGENTS.md)
+  - [`docs/iot/SMART_WAREHOUSE.md`](iot/SMART_WAREHOUSE.md)
+  - [`docs/n8n/WORKFLOWS.md`](n8n/WORKFLOWS.md)
+- **Diseño (44 Mockups), Requerimientos, QA y GitHub**:
+  - [`docs/design/MOCKUP_IMPLEMENTATION_MATRIX.md`](design/MOCKUP_IMPLEMENTATION_MATRIX.md)
+  - [`docs/requirements/TRACEABILITY_MATRIX.md`](requirements/TRACEABILITY_MATRIX.md)
+  - [`docs/testing/TEST_STRATEGY.md`](testing/TEST_STRATEGY.md)
+  - [`docs/github/GITHUB_GOVERNANCE_AND_BACKLOG.md`](github/GITHUB_GOVERNANCE_AND_BACKLOG.md)
+  - [`docs/github/PULL_REQUESTS_LOG.md`](github/PULL_REQUESTS_LOG.md)
+  - [`docs/CHANGELOG.md`](CHANGELOG.md)

@@ -1,23 +1,29 @@
 import apiClient from './api';
-import productService from './productService';
-import { calculateMovementImpact, MOVEMENT_TYPES } from '../utils/inventoryCalculations';
+import { MOVEMENT_TYPES } from '../utils/inventoryCalculations';
+
+function createIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `mv-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function normalizeMovement(m) {
+  return {
+    ...m,
+    date: m.createdAt || m.date
+  };
+}
 
 export const movementService = {
   async getAll(params = {}) {
     const data = await apiClient.get('/movements', params);
     if (!Array.isArray(data)) return [];
-    return data.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+    return data.map(normalizeMovement);
   },
 
-  async getById(id) {
-    return await apiClient.get(`/movements/${id}`);
-  },
-
-  /**
-   * Register a new inventory movement, atomically calculating and updating product stock
-   */
-  async create(movementData, user = null) {
-    const { productId, type, quantity, reason, notes } = movementData;
+  async create(movementData) {
+    const { productId, locationId, type, quantity, reason, referenceCode, notes, source, idempotencyKey } = movementData;
     const qty = Number(quantity);
 
     if (!productId) {
@@ -26,99 +32,53 @@ export const movementService = {
     if (!type || !Object.values(MOVEMENT_TYPES).includes(type)) {
       throw new Error('Tipo de movimiento no válido. Use ENTRY, EXIT, ADJUSTMENT o RETURN.');
     }
-    if (isNaN(qty) || qty <= 0) {
-      throw new Error('La cantidad debe ser un número mayor a cero.');
+    if (Number.isNaN(qty) || qty === 0) {
+      throw new Error('La cantidad debe ser distinta de cero.');
     }
 
-    // 1. Fetch current product
-    const product = await productService.getById(productId);
-    if (!product) {
-      throw new Error('El producto especificado no existe.');
-    }
-
-    // 2. Calculate impact and ensure non-negative stock
-    const newStock = calculateMovementImpact(product.stock, type, qty);
-
-    // 3. Update product stock in DB
-    const updatedProduct = await productService.update(
-      productId,
-      {
-        stock: newStock
-      },
-      user
-    );
-
-    // 4. Save the movement
-    const movementPayload = {
-      productId: String(productId),
+    const payload = {
+      productId: Number(productId),
+      ...(locationId ? { locationId: Number(locationId) } : {}),
       type,
       quantity: qty,
       reason: reason || 'Movimiento de inventario',
-      userId: user?.id ? String(user.id) : null,
-      date: new Date().toISOString(),
-      notes: notes || ''
+      ...(referenceCode ? { referenceCode } : {}),
+      ...(notes ? { notes } : {}),
+      source: source || 'manual',
+      idempotencyKey: idempotencyKey || createIdempotencyKey()
     };
 
-    const createdMovement = await apiClient.post('/movements', movementPayload);
-
-    // 5. Register activity
-    try {
-      const typeLabels = {
-        ENTRY: 'Entrada',
-        EXIT: 'Salida',
-        ADJUSTMENT: 'Ajuste',
-        RETURN: 'Devolución'
-      };
-      await apiClient.post('/activities', {
-        type: 'CREATE_MOVEMENT',
-        description: `${typeLabels[type]} de ${qty} unidades en ${product.name} (Stock resultante: ${newStock})`,
-        userId: user?.id || null,
-        userName: user?.name || 'Sistema',
-        timestamp: new Date().toISOString()
-      });
-    } catch {
-      // Ignore
-    }
-
-    return { movement: createdMovement, product: updatedProduct };
+    const res = await apiClient.post('/movements', payload);
+    return {
+      ...res,
+      movement: res?.movement ? normalizeMovement(res.movement) : res
+    };
   },
 
-  /**
-   * Register multiple inventory movements in batch
-   */
-  async createBatch(movementsArray, user = null) {
+  async createBatch(movementsArray) {
     if (!Array.isArray(movementsArray) || movementsArray.length === 0) {
       throw new Error('La lista de movimientos no puede estar vacía.');
     }
 
-    const results = [];
-    const errors = [];
+    const normalized = movementsArray.map((item, idx) => ({
+      productId: Number(item.productId),
+      ...(item.locationId ? { locationId: Number(item.locationId) } : {}),
+      type: item.type,
+      quantity: Number(item.quantity),
+      reason: item.reason || 'Importación / Lote masivo',
+      notes: item.notes || '',
+      source: item.source || 'bulk_import',
+      idempotencyKey: item.idempotencyKey || `${createIdempotencyKey()}-${idx}`
+    }));
 
-    for (let i = 0; i < movementsArray.length; i++) {
-      const item = movementsArray[i];
-      try {
-        const res = await this.create(item, user);
-        results.push(res);
-      } catch (err) {
-        errors.push({
-          index: i,
-          item,
-          error: err.message || 'Error al procesar movimiento'
-        });
-      }
-    }
-
+    const res = await apiClient.post('/movements/batch', { movements: normalized });
     return {
-      total: movementsArray.length,
-      successCount: results.length,
-      failedCount: errors.length,
-      results,
-      errors
+      total: res?.total ?? normalized.length,
+      successCount: res?.processed ?? res?.successCount ?? normalized.length,
+      failedCount: res?.failedCount ?? 0,
+      results: res?.movements || [],
+      errors: res?.errors || []
     };
-  },
-
-  async delete(id) {
-    return await apiClient.delete(`/movements/${id}`);
   }
 };
 

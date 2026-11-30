@@ -36,7 +36,7 @@ const testConfig =
       }
     : {
         ...commonMysqlOptions,
-        database: process.env.DB_NAME || 'stockpilot_test_db'
+        database: process.env.DB_TEST_NAME || (process.env.CI ? process.env.DB_NAME : null) || 'stockpilot_test_db'
       };
 
 module.exports = {

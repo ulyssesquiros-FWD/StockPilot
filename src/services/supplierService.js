@@ -1,84 +1,39 @@
 import apiClient from './api';
 
 export const supplierService = {
-  async getAll(params = {}) {
-    return await apiClient.get('/suppliers', params);
+  async getAll() {
+    const items = await apiClient.get('/suppliers');
+    return Array.isArray(items) ? items : [];
   },
 
-  async getById(id) {
-    return await apiClient.get(`/suppliers/${id}`);
-  },
-
-  async create(supplierData, user = null) {
-    const payload = {
-      ...supplierData,
-      associatedProducts: Array.isArray(supplierData.associatedProducts) ? supplierData.associatedProducts : [],
+  async create(supplierData) {
+    return await apiClient.post('/suppliers', {
+      name: supplierData.name?.trim(),
+      company: supplierData.company?.trim() || supplierData.name?.trim(),
+      email: supplierData.email?.trim() || '',
+      phone: supplierData.phone?.trim() || '',
+      address: supplierData.address?.trim() || '',
+      leadTimeDays: Number(supplierData.leadTimeDays ?? 3),
+      onTimeRate: Number(supplierData.onTimeRate ?? 95),
       status: supplierData.status || 'active'
-    };
-
-    const created = await apiClient.post('/suppliers', payload);
-
-    try {
-      await apiClient.post('/activities', {
-        type: 'CREATE_SUPPLIER',
-        description: `Nuevo proveedor registrado: ${created.name} (${created.company})`,
-        userId: user?.id || null,
-        userName: user?.name || 'Sistema',
-        timestamp: new Date().toISOString()
-      });
-    } catch {
-      // Ignore
-    }
-
-    return created;
+    });
   },
 
-  async update(id, supplierData, user = null) {
-    const payload = {
-      ...supplierData,
-      associatedProducts: Array.isArray(supplierData.associatedProducts) ? supplierData.associatedProducts : []
-    };
-
-    const updated = await apiClient.put(`/suppliers/${id}`, payload);
-
-    try {
-      await apiClient.post('/activities', {
-        type: 'UPDATE_SUPPLIER',
-        description: `Proveedor actualizado: ${updated.name}`,
-        userId: user?.id || null,
-        userName: user?.name || 'Sistema',
-        timestamp: new Date().toISOString()
-      });
-    } catch {
-      // Ignore
-    }
-
-    return updated;
+  async update(id, supplierData) {
+    return await apiClient.put(`/suppliers/${id}`, {
+      ...(supplierData.name !== undefined ? { name: supplierData.name?.trim() } : {}),
+      ...(supplierData.company !== undefined ? { company: supplierData.company?.trim() } : {}),
+      ...(supplierData.email !== undefined ? { email: supplierData.email?.trim() || '' } : {}),
+      ...(supplierData.phone !== undefined ? { phone: supplierData.phone?.trim() } : {}),
+      ...(supplierData.address !== undefined ? { address: supplierData.address?.trim() } : {}),
+      ...(supplierData.leadTimeDays !== undefined ? { leadTimeDays: Number(supplierData.leadTimeDays) } : {}),
+      ...(supplierData.onTimeRate !== undefined ? { onTimeRate: Number(supplierData.onTimeRate) } : {}),
+      ...(supplierData.status !== undefined ? { status: supplierData.status } : {})
+    });
   },
 
-  async delete(id, user = null) {
-    // Check if supplier has assigned products
-    const products = await apiClient.get('/products', { supplierId: id });
-    if (products && products.length > 0) {
-      throw new Error(`No es posible eliminar el proveedor porque suministra ${products.length} producto(s) en catálogo.`);
-    }
-
-    const existing = await this.getById(id);
-    await apiClient.delete(`/suppliers/${id}`);
-
-    try {
-      await apiClient.post('/activities', {
-        type: 'DELETE_SUPPLIER',
-        description: `Proveedor eliminado: ${existing?.name || id}`,
-        userId: user?.id || null,
-        userName: user?.name || 'Sistema',
-        timestamp: new Date().toISOString()
-      });
-    } catch {
-      // Ignore
-    }
-
-    return true;
+  async delete(id) {
+    return await apiClient.delete(`/suppliers/${id}`);
   }
 };
 

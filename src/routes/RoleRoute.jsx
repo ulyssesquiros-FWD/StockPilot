@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { normalizeRole } from '../utils/permissions';
 import LoadingState from '../components/ui/LoadingState';
 
 export default function RoleRoute({ allowedRoles = [], children }) {
@@ -14,11 +15,13 @@ export default function RoleRoute({ allowedRoles = [], children }) {
     return <Navigate to="/login" replace />;
   }
 
-  if (user.role === 'admin') {
+  const userRole = normalizeRole(user.role);
+  if (userRole === 'admin') {
     return children;
   }
 
-  if (!allowedRoles.includes(user.role)) {
+  const normalizedAllowed = allowedRoles.map(normalizeRole);
+  if (!normalizedAllowed.includes(userRole)) {
     return <Navigate to="/dashboard" replace />;
   }
 

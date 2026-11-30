@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import authService from '../services/authService';
 
 export const AuthContext = createContext(null);
@@ -18,31 +18,46 @@ export function AuthProvider({ children }) {
     } finally {
       setLoading(false);
     }
+
+    const onUnauthorized = () => {
+      setUser(null);
+    };
+    window.addEventListener('stockpilot:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('stockpilot:unauthorized', onUnauthorized);
   }, []);
 
-  const login = async (email, password) => {
-    const session = await authService.login(email, password);
+  const login = useCallback(async (email, password, businessId) => {
+    const session = await authService.login(email, password, businessId);
     setUser(session);
     return session;
-  };
+  }, []);
 
-  const register = async (userData) => {
+  const register = useCallback(async (userData) => {
     const session = await authService.register(userData);
     setUser(session);
     return session;
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     await authService.logout();
     setUser(null);
-  };
+  }, []);
 
-  const updateProfile = async (updates) => {
-    if (!user) return;
-    const newSession = await authService.updateProfile(user.id, updates);
-    setUser(newSession);
-    return newSession;
-  };
+  const updateProfile = useCallback(
+    async (updates) => {
+      if (!user) return null;
+      const newSession = await authService.updateProfile(updates);
+      setUser(newSession);
+      return newSession;
+    },
+    [user]
+  );
+
+  const switchBusiness = useCallback(async (businessId) => {
+    const nextSession = await authService.switchBusiness(businessId);
+    setUser(nextSession);
+    return nextSession;
+  }, []);
 
   const value = {
     user,
@@ -52,7 +67,8 @@ export function AuthProvider({ children }) {
     login,
     register,
     logout,
-    updateProfile
+    updateProfile,
+    switchBusiness
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

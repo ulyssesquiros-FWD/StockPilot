@@ -1,17 +1,39 @@
-/* StockPilot Responsive Rules */
+/* StockPilot Responsive Rules — Breakpoints: 375px / 768px / 1280px+ */
 
-/* Tablets & Small Desktops (<= 1024px) */
+@media (max-width: 1200px) {
+  .sp-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sp-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 1024px) {
   :root {
     --sidebar-width: 240px;
   }
+  .auth-split-wrapper {
+    grid-template-columns: 1fr;
+  }
+  .auth-hero-panel {
+    padding: 28px 24px;
+  }
 }
 
-/* Mobile & Tablet Portrait (<= 768px) */
+/* Mobile & Tablet Portrait (<= 768px) — Matches Mockups 42, 43, 44 */
 @media (max-width: 768px) {
   .main-content {
     margin-left: 0 !important;
-    padding-bottom: 72px; /* space for mobile bottom nav */
+    padding-bottom: 76px;
+  }
+
+  .dashboard-header {
+    padding: 0 12px !important;
+  }
+
+  .header-desktop-meta {
+    display: none !important;
   }
 
   .page-container {
@@ -19,9 +41,18 @@
   }
 
   .form-grid-2,
-  .form-grid-3 {
+  .form-grid-3,
+  .sp-grid-2,
+  .sp-grid-3,
+  .sp-grid-4,
+  .kpi-grid-3 {
     grid-template-columns: 1fr !important;
     gap: var(--space-sm);
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: var(--space-sm) !important;
   }
 
   .page-header {
@@ -39,7 +70,6 @@
     flex: 1;
   }
 
-  /* Table to Card Transformation for Mobile */
   .desktop-table-only {
     display: none !important;
   }
@@ -50,7 +80,6 @@
     gap: var(--space-sm);
   }
 
-  /* Touch-friendly buttons */
   .btn {
     min-height: 44px;
   }
@@ -60,28 +89,42 @@
     margin: 10px;
   }
 
-  .kpi-grid {
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: var(--space-sm) !important;
-  }
-
   .charts-grid {
     grid-template-columns: 1fr !important;
   }
+
+  .ai-floating-trigger {
+    bottom: 74px !important;
+    right: 16px !important;
+    padding: 10px 14px !important;
+  }
+
+  .auth-hero-panel {
+    display: none !important;
+  }
+
+  .auth-card {
+    padding: 24px 20px;
+  }
 }
 
-/* Extra Small Mobile (<= 480px) */
-@media (max-width: 480px) {
+/* Small Mobile (<= 390px, including 375px target) */
+@media (max-width: 390px) {
+  .page-container {
+    padding: 12px;
+  }
+
   .kpi-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
   }
 
   .page-header-info h1 {
-    font-size: 22px;
+    font-size: 21px;
   }
 
   .btn-lg {
-    padding: 10px 16px;
+    padding: 10px 14px;
     font-size: 14px;
   }
 }
