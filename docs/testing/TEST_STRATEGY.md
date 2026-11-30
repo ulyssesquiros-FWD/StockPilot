@@ -4,7 +4,8 @@
 
 | Capa | Comando | Suites | Pruebas | Estado | Base de datos en pruebas |
 |---|---|---|---|---|---|
-| **Backend API + Integración** | `npm --prefix backend test` | 8 / 8 | 21 / 21 | **PASS** | SQLite `:memory:` (esquema Sequelize 3NF idéntico a MySQL 8) |
+| **Backend API + Integración (MySQL real)** | `DB_DIALECT=mysql npm --prefix backend test` | 8 / 8 | 21 / 21 | **PASS** | **MySQL 9.3.0 real (`stockpilot_test_db`)** + migraciones/seed verificados en `stockpilot_db` (27 tablas) |
+| **Backend API + Integración (Aislado)** | `npm --prefix backend test` | 8 / 8 | 21 / 21 | **PASS** | SQLite `:memory:` (esquema Sequelize 3NF idéntico a MySQL) |
 | **Frontend React + RTL** | `npm test -- --watchAll=false` | 10 / 10 | 70 / 70 | **PASS** | `jsdom` con servicios/componentes testeados |
 | **Linting (`oxlint`)** | `npm run lint` | 228 archivos | 0 errores | **PASS** | — |
 | **Build Producción Vite** | `npm run build` | — | `dist/` generado | **PASS** | — |

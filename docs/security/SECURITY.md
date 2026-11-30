@@ -15,7 +15,7 @@
 - **Aislamiento estricto por empresa (`req.tenantId`)**: Ningún endpoint operativo confía en `businessId` enviado en el body o query por el cliente; `authenticate.js` resuelve `req.tenantId` directamente de la membresía verificada del JWT (`business_user_roles`) y todas las consultas Sequelize filtran por `business_id = req.tenantId`.
 
 ## 3. Protección HTTP, Validación y Gestión de Secretos
-- **Cabeceras y CORS**: `helmet` activo y CORS restringido por `CORS_ORIGIN` (`backend/src/app.js`).
+- **Cabeceras y CORS**: `helmet` activo y CORS restringido por `CORS_ORIGINS` (`backend/src/app.js`).
 - **Rate Limiting**: Límite de peticiones general en `/api/v1/*` y límite estricto en `/api/v1/auth/*` (`backend/src/middlewares/rateLimiter.js`).
 - **Validación de entrada**: Esquemas `Zod` (`backend/src/validators/*`) rechazan payloads malformados con `400/422`.
 - **Aislamiento de secretos**: Credenciales de MySQL, JWT, BCCR (`BCCR_EMAIL`, `BCCR_TOKEN`), proveedor de IA (`AI_API_KEY`) y secreto de n8n (`N8N_WEBHOOK_SECRET`) residen exclusivamente en `backend/.env` (excluido por `.gitignore`), nunca en `src/` ni en el bundle del navegador.

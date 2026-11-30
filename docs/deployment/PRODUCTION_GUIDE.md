@@ -13,7 +13,7 @@ Configurar a partir de [`backend/.env.example`](../../backend/.env.example):
 - `DB_DIALECT=mysql`
 - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
 - `JWT_SECRET` (clave aleatoria criptográfica ≥ 32 bytes) y `JWT_EXPIRES_IN=8h`
-- `CORS_ORIGIN=https://app.tudominio.com`
+- `CORS_ORIGINS=https://app.tudominio.com`
 - `BCCR_EMAIL`, `BCCR_TOKEN` (opcional; fallback automático ante indisponibilidad)
 - `AI_PROVIDER=deepseek`, `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` (opcional; fallback SQL determinista ante indisponibilidad)
 - `N8N_WEBHOOK_SECRET` (opcional para autenticar `/api/v1/integrations/n8n-log`)
@@ -52,7 +52,7 @@ Configurar a partir de [`backend/.env.example`](../../backend/.env.example):
   ```
 
 ## 5. Lista de Verificación Pre-Despliegue
-- [ ] `NODE_ENV=production` y `CORS_ORIGIN` restringido al dominio oficial.
+- [ ] `NODE_ENV=production` y `CORS_ORIGINS` restringido al dominio oficial.
 - [ ] HTTPS habilitado y HSTS configurado en el proxy inverso.
 - [ ] Revisión legal completada sobre los borradores `v1.0` de Privacidad y Términos antes de apertura pública.
 - [ ] `npm run lint`, `npm test -- --watchAll=false`, `npm --prefix backend test` y `npm run build` en verde.
