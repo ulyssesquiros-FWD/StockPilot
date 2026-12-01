@@ -164,7 +164,7 @@ async function createReplenishmentOrder(businessId, actorUser, payload) {
   const orderCount = await models.ReplenishmentOrder.count({ where: { business_id: businessId } });
   const orderCode = `OC-${String(orderCount + 46).padStart(3, '0')}`;
 
-  return await models.sequelize.transaction(async (transaction) => {
+  const createdOrder = await models.sequelize.transaction(async (transaction) => {
     let estimatedTotal = 0;
     const preparedItems = [];
 
@@ -209,8 +209,10 @@ async function createReplenishmentOrder(businessId, actorUser, payload) {
       transaction
     });
 
-    return (await listReplenishmentOrders(businessId)).find(o => o.id === order.id);
+    return order;
   });
+
+  return (await listReplenishmentOrders(businessId)).find(o => o.id === createdOrder.id);
 }
 
 async function approveReplenishmentOrder(businessId, orderId, actorUser) {

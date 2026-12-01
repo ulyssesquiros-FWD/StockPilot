@@ -1,7 +1,3 @@
-process.env.NODE_ENV = 'test';
-process.env.DB_DIALECT = 'sqlite';
-process.env.DB_STORAGE = ':memory:';
-
 const request = require('supertest');
 const createApp = require('../app');
 const models = require('../models');

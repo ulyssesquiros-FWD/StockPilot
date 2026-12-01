@@ -1,5 +1,6 @@
 const smartWarehouseService = require('../services/iot/smartWarehouseService');
 const authenticate = require('../middlewares/authenticate');
+const AppError = require('../utils/AppError');
 
 async function getOverview(req, res, next) {
   try {
@@ -69,10 +70,19 @@ async function ingestEvent(req, res, next) {
     // Fallback: authenticated user simulating pilot reading inside dashboard
     return authenticate(req, res, async (authErr) => {
       if (authErr) return next(authErr);
+      const perms = new Set(req.user?.permissions || []);
+      if (!perms.has('iot:manage') && !perms.has('iot:review')) {
+        return next(
+          AppError.forbidden('Su rol no tiene autorización para emitir eventos simulados de Bodega Inteligente.')
+        );
+      }
       try {
         const data = await smartWarehouseService.ingestDeviceEvent({
           tenantId: req.tenantId,
-          payload: req.body
+          payload: {
+            ...req.body,
+            origin: 'simulation'
+          }
         });
         return res.status(data.idempotentReplay ? 200 : 201).json({ success: true, data });
       } catch (err) {
