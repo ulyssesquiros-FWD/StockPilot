@@ -20,19 +20,29 @@ function parseXmlValue(xmlText) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
+function getBccrRuntimeConfig() {
+  return {
+    email: process.env.BCCR_EMAIL !== undefined ? process.env.BCCR_EMAIL : env.bccr.email,
+    token: process.env.BCCR_TOKEN !== undefined ? process.env.BCCR_TOKEN : env.bccr.token,
+    nombre: process.env.BCCR_NOMBRE || env.bccr.nombre || 'StockPilot',
+    timeoutMs: Number.parseInt(process.env.BCCR_TIMEOUT_MS, 10) || env.bccr.timeoutMs || 8000
+  };
+}
+
 async function fetchIndicator(indicatorCode, dateStr) {
+  const cfg = getBccrRuntimeConfig();
   const params = new URLSearchParams({
     Indicador: String(indicatorCode),
     FechaInicio: dateStr,
     FechaFinal: dateStr,
-    Nombre: env.bccr.nombre || 'StockPilot',
+    Nombre: cfg.nombre,
     SubNiveles: 'N',
-    CorreoElectronico: env.bccr.email,
-    Token: env.bccr.token
+    CorreoElectronico: cfg.email,
+    Token: cfg.token
   });
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), env.bccr.timeoutMs);
+  const timeout = setTimeout(() => controller.abort(), cfg.timeoutMs);
 
   try {
     const response = await fetch(`${BCCR_ENDPOINT}?${params.toString()}`, {
@@ -80,7 +90,8 @@ async function getExchangeRate({ businessId = null, forceRefresh = false } = {})
     };
   }
 
-  const hasCredentials = Boolean(env.bccr.email && env.bccr.token);
+  const cfg = getBccrRuntimeConfig();
+  const hasCredentials = Boolean(cfg.email && cfg.token);
 
   if (!hasCredentials) {
     const fallbackData = memoryCache?.data || {

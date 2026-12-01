@@ -72,8 +72,10 @@ export const currencyService = {
           ...FALLBACK_RATES.rates,
           CRC: sellRate
         },
-        lastUpdated: bccr?.fetchedAt || new Date().toISOString(),
-        isLive: bccr?.status !== 'fallback_reference'
+        lastUpdated: bccr?.updatedAt || bccr?.fetchedAt || new Date().toISOString(),
+        isLive: Boolean(bccr?.isLive),
+        isCached: Boolean(bccr?.isCached),
+        warning: bccr?.warning || null
       };
 
       try {

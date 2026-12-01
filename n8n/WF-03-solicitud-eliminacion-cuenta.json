@@ -53,12 +53,17 @@
             }
           ]
         },
-        "options": {}
+        "options": {
+          "timeout": 15000
+        }
       },
       "id": "wf03-process-anonymization",
       "name": "Invoke PII Anonymization in Backend",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
       "position": [980, 220]
     },
     {
@@ -77,12 +82,17 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ workflowCode: 'WF-03', statusCode: 200, outcome: 'success', summary: 'Solicitud de eliminación #' + $node['Verify Identity & Retention Metadata'].json.requestId + ' procesada (anonimización PII)', businessId: $node['Verify Identity & Retention Metadata'].json.businessId }) }}",
-        "options": {}
+        "options": {
+          "timeout": 10000
+        }
       },
       "id": "wf03-log-closure",
       "name": "Record Auditable Closure Log",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
       "position": [1240, 220]
     },
     {
