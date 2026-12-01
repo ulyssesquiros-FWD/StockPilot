@@ -15,6 +15,8 @@ module.exports = (sequelize) => {
     barcode: { type: DataTypes.STRING(80), allowNull: true },
     qr_detected: { type: DataTypes.STRING(120), allowNull: true },
     camera_evidence_note: { type: DataTypes.STRING(255), allowNull: true },
+    event_origin: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'simulation' },
+    simulation_scenario: { type: DataTypes.STRING(40), allowNull: true },
     confidence: { type: DataTypes.DECIMAL(5, 4), allowNull: false, defaultValue: 0.0000 },
     status: { type: DataTypes.STRING(25), allowNull: false, defaultValue: 'pending_review' },
     captured_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },

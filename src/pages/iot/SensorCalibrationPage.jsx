@@ -74,9 +74,12 @@ export default function SensorCalibrationPage() {
     <div>
       <div className="page-header">
         <div className="page-header-info">
-          <h1>Calibración de Celdas de Carga HX711</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <h1>Calibración de Celdas de Carga HX711</h1>
+            <span className="badge badge-warning">CALIBRACIÓN SIMULADA · HARDWARE FÍSICO PENDIENTE</span>
+          </div>
           <p className="text-secondary">
-            Define peso de referencia, peso unitario por producto y umbral mínimo anti-ruido.
+            Define peso de referencia, peso unitario por producto y umbral mínimo anti-ruido. La calibración física real requiere recibir el prototipo ESP32 + HX711.
           </p>
         </div>
       </div>
@@ -190,7 +193,7 @@ export default function SensorCalibrationPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {calibrations.slice(0, 5).map((c) => (
                 <div key={c.id} style={{ padding: '8px 10px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)', fontSize: '12px' }}>
-                  <strong>{c.unit_weight_kg} kg/u</strong> · Umbral: {c.min_change_threshold_kg} kg · {c.active ? 'Activa' : 'Histórica'}
+                  <strong>{c.unitWeightKg ?? c.unit_weight_kg} kg/u</strong> · Umbral: {c.minChangeThresholdKg ?? c.min_change_threshold_kg} kg · {c.active ? 'Activa' : 'Histórica'}
                 </div>
               ))}
             </div>

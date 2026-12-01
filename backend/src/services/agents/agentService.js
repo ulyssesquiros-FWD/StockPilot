@@ -311,10 +311,13 @@ async function buildDeterministicContextAndFallback(agent, businessId, user, pro
 
     const pending = events.filter(e => e.status === 'pending_review');
     const contextData = {
+      hardwareStatus: 'pending_physical_hardware',
       devicesCount: devices.length,
       pendingEvents: pending.map(e => ({
         eventCode: e.event_code,
-        product: e.product?.name,
+        origin: e.event_origin || 'simulation',
+        simulationScenario: e.simulation_scenario || null,
+        product: e.product?.name || 'No identificado',
         weightDeltaKg: Number(e.weight_delta_kg || 0),
         estimatedUnits: e.estimated_units,
         confidence: Number(e.confidence || 0)
@@ -324,7 +327,7 @@ async function buildDeterministicContextAndFallback(agent, businessId, user, pro
     const lines = pending
       .map(
         e =>
-          `- **${e.event_code}** (${e.product?.name || 'Sin producto'}): variación **${e.weight_delta_kg} kg** · estimado **${e.estimated_units} u.** · confianza **${Math.round(Number(e.confidence) * 100)}%**`
+          `- **${e.event_code}** [${e.event_origin || 'simulation'}] (${e.product?.name || 'Sin producto'}): variación **${e.weight_delta_kg} kg** · estimado **${e.estimated_units ?? 0} u.** · confianza **${Math.round(Number(e.confidence) * 100)}%**`
       )
       .join('\n');
 
