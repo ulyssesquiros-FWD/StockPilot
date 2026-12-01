@@ -4,6 +4,11 @@ const { seedDemoData } = require('../src/seeders/seedDemoData');
 
 module.exports = {
   async up() {
+    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_SEED !== 'true') {
+      throw new Error(
+        'Seguridad: La semilla de cuentas demo está bloqueada en NODE_ENV=production. Use ALLOW_DEMO_SEED=true únicamente si autoriza explícitamente datos de demostración.'
+      );
+    }
     await seedDemoData();
   },
 

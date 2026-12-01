@@ -57,4 +57,28 @@ const env = {
   n8nWebhookSecret: process.env.N8N_WEBHOOK_SECRET || ''
 };
 
+env.assertProductionSecurity = function assertProductionSecurity(runtimeEnv = process.env) {
+  if ((runtimeEnv.NODE_ENV || env.nodeEnv) !== 'production') return true;
+
+  const issues = [];
+  const jwtSecret = runtimeEnv.JWT_SECRET || '';
+  const iotPepper = runtimeEnv.IOT_SHARED_PEPPER || '';
+  const corsRaw = runtimeEnv.CORS_ORIGINS || '';
+
+  if (!jwtSecret || jwtSecret.length < 32 || jwtSecret.includes('change_me') || jwtSecret.includes('dev_secret')) {
+    issues.push('JWT_SECRET debe ser una clave segura de al menos 32 caracteres en producción.');
+  }
+  if (!iotPepper || iotPepper.includes('change_me') || iotPepper.includes('dev_iot')) {
+    issues.push('IOT_SHARED_PEPPER debe configurarse con un secreto único en producción.');
+  }
+  if (!corsRaw || corsRaw.includes('*')) {
+    issues.push('CORS_ORIGINS debe restringirse a orígenes explícitos (sin comodín "*") en producción.');
+  }
+
+  if (issues.length > 0) {
+    throw new Error(`Configuración insegura para NODE_ENV=production: ${issues.join(' ')}`);
+  }
+  return true;
+};
+
 module.exports = env;

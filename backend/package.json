@@ -24,7 +24,6 @@
     "jsonwebtoken": "^9.0.2",
     "mysql2": "^3.14.0",
     "sequelize": "^6.37.7",
-    "stockpilot": "file:..",
     "zod": "^3.24.2"
   },
   "devDependencies": {

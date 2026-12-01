@@ -6,6 +6,10 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { LogIn, AlertCircle, Shield } from 'lucide-react';
 
+const SHOW_DEMO_ACCOUNTS =
+  !(typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PROD) ||
+  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_ENABLE_DEMO_SWITCHER === 'true');
+
 const DEMO_ACCOUNTS = [
   { label: 'Admin', email: 'admin@stockpilot.com', pass: 'Admin123!' },
   { label: 'Encargado', email: 'manager@stockpilot.com', pass: 'Manager123!' },
@@ -134,46 +138,48 @@ export default function LoginPage() {
         </Link>
       </div>
 
-      {/* Academic Demo Role Switcher Helper */}
-      <div
-        style={{
-          marginTop: '18px',
-          padding: '12px',
-          borderRadius: 'var(--radius-md)',
-          backgroundColor: 'var(--bg-surface-alt)',
-          border: '1px solid var(--border-color)'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 700, color: 'var(--sp-ink)', marginBottom: '8px' }}>
-          <Shield size={13} color="#2563EB" />
-          <span>Cuentas de prueba por rol (Base semilla)</span>
+      {/* Academic Demo Role Switcher Helper (hidden automatically in production builds) */}
+      {SHOW_DEMO_ACCOUNTS && (
+        <div
+          style={{
+            marginTop: '18px',
+            padding: '12px',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--bg-surface-alt)',
+            border: '1px solid var(--border-color)'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 700, color: 'var(--sp-ink)', marginBottom: '8px' }}>
+            <Shield size={13} color="#2563EB" />
+            <span>Cuentas de prueba por rol (Base semilla · Solo desarrollo)</span>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+            {DEMO_ACCOUNTS.map((acc) => (
+              <button
+                key={acc.email}
+                type="button"
+                onClick={() => {
+                  setEmail(acc.email);
+                  setPassword(acc.pass);
+                  setError('');
+                }}
+                style={{
+                  padding: '4px 9px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--border-color)',
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-main)',
+                  fontSize: '11px',
+                  fontWeight: 600
+                }}
+                title={`${acc.email} / ${acc.pass}`}
+              >
+                {acc.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-          {DEMO_ACCOUNTS.map((acc) => (
-            <button
-              key={acc.email}
-              type="button"
-              onClick={() => {
-                setEmail(acc.email);
-                setPassword(acc.pass);
-                setError('');
-              }}
-              style={{
-                padding: '4px 9px',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color)',
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-main)',
-                fontSize: '11px',
-                fontWeight: 600
-              }}
-              title={`${acc.email} / ${acc.pass}`}
-            >
-              {acc.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 }
