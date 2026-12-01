@@ -23,31 +23,72 @@ async function logProviderCall({ businessId, provider, statusCode, durationMs, o
   }
 }
 
+function getAiRuntimeConfig() {
+  const enabled =
+    process.env.AI_ENABLED !== undefined ? process.env.AI_ENABLED === 'true' : Boolean(env.ai.enabled);
+  const provider = process.env.AI_PROVIDER || env.ai.provider || 'deepseek';
+  const model = process.env.AI_MODEL !== undefined ? process.env.AI_MODEL : env.ai.model || '';
+  const apiKey = process.env.AI_API_KEY !== undefined ? process.env.AI_API_KEY : env.ai.apiKey || '';
+  const baseUrl = process.env.AI_BASE_URL || env.ai.baseUrl || 'https://api.deepseek.com/v1';
+  const timeoutMs = Number.parseInt(process.env.AI_TIMEOUT_MS, 10) || env.ai.timeoutMs || 30000;
+  const maxTokens = Number.parseInt(process.env.AI_MAX_TOKENS, 10) || env.ai.maxTokens || 800;
+
+  return {
+    enabled,
+    provider,
+    model,
+    apiKey,
+    baseUrl,
+    timeoutMs,
+    maxTokens,
+    generativeConfigured: Boolean(enabled && apiKey && model)
+  };
+}
+
 async function invokeModel({ businessId, systemPrompt, userPrompt, fallbackText }) {
   const startedAt = Date.now();
-  const provider = env.ai.provider || 'deepseek';
-  const configuredModel = env.ai.model || '';
-  const apiKey = env.ai.apiKey || '';
+  const cfg = getAiRuntimeConfig();
+  const { enabled, provider, model: configuredModel, apiKey, baseUrl, timeoutMs, maxTokens } = cfg;
+
+  if (!enabled) {
+    return {
+      origin: 'rules_engine',
+      aiEnabled: false,
+      generativeConfigured: false,
+      provider: 'rules_engine_demo',
+      model: 'deterministic-rules-engine',
+      content: fallbackText,
+      usedExternalLlm: false,
+      tokensUsed: null,
+      latencyMs: Date.now() - startedAt,
+      status: 'demo_rules_disabled',
+      limitation:
+        'IA generativa desactivada (AI_ENABLED=false; API Key de DeepSeek pendiente). Respuesta generada por motor determinista de reglas sobre datos reales de MySQL.'
+    };
+  }
 
   if (!apiKey || !configuredModel) {
     return {
+      origin: 'rules_engine',
+      aiEnabled: true,
+      generativeConfigured: false,
       provider: `${provider}_local_fallback`,
-      model: configuredModel || 'deterministic-sql-engine',
+      model: configuredModel || 'deterministic-rules-engine',
       content: fallbackText,
       usedExternalLlm: false,
       tokensUsed: null,
       latencyMs: Date.now() - startedAt,
       status: 'fallback_unconfigured',
       limitation:
-        'AI_API_KEY o AI_MODEL no configurados en backend/.env; respuesta generada por motor analítico determinista sobre datos reales.'
+        'AI_API_KEY o AI_MODEL no configurados en backend/.env; respuesta generada por motor determinista de reglas sobre datos reales.'
     };
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), env.ai.timeoutMs);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const endpoint = `${env.ai.baseUrl.replace(/\/$/, '')}/chat/completions`;
+    const endpoint = `${baseUrl.replace(/\/$/, '')}/chat/completions`;
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
@@ -56,7 +97,7 @@ async function invokeModel({ businessId, systemPrompt, userPrompt, fallbackText 
       },
       body: JSON.stringify({
         model: configuredModel,
-        max_tokens: env.ai.maxTokens,
+        max_tokens: maxTokens,
         temperature: 0.2,
         messages: [
           { role: 'system', content: redactPII(systemPrompt) },
@@ -79,6 +120,9 @@ async function invokeModel({ businessId, systemPrompt, userPrompt, fallbackText 
       });
 
       return {
+        origin: 'rules_engine',
+        aiEnabled: true,
+        generativeConfigured: true,
         provider: `${provider}_fallback`,
         model: configuredModel,
         content: fallbackText,
@@ -103,15 +147,21 @@ async function invokeModel({ businessId, systemPrompt, userPrompt, fallbackText 
       summary: `Model ${configuredModel} (${tokensUsed ?? 'N/A'} tokens)`
     });
 
+    const usedProvider = Boolean(content);
     return {
-      provider,
+      origin: usedProvider ? 'provider' : 'rules_engine',
+      aiEnabled: true,
+      generativeConfigured: true,
+      provider: usedProvider ? provider : `${provider}_fallback`,
       model: configuredModel,
       content: content || fallbackText,
-      usedExternalLlm: Boolean(content),
+      usedExternalLlm: usedProvider,
       tokensUsed,
       latencyMs,
-      status: 'completed',
-      limitation: 'Respuesta asistiva sujeta a verificación humana.'
+      status: usedProvider ? 'completed' : 'fallback_empty',
+      limitation: usedProvider
+        ? 'Respuesta generada por proveedor IA asistivo; sujeta a verificación humana.'
+        : 'El proveedor IA devolvió respuesta vacía; se muestra análisis determinista.'
     };
   } catch (err) {
     const latencyMs = Date.now() - startedAt;
@@ -127,6 +177,9 @@ async function invokeModel({ businessId, systemPrompt, userPrompt, fallbackText 
     });
 
     return {
+      origin: 'rules_engine',
+      aiEnabled: true,
+      generativeConfigured: true,
       provider: `${provider}_fallback`,
       model: configuredModel,
       content: fallbackText,
@@ -142,6 +195,7 @@ async function invokeModel({ businessId, systemPrompt, userPrompt, fallbackText 
 }
 
 module.exports = {
+  getAiRuntimeConfig,
   invokeModel,
   redactPII
 };

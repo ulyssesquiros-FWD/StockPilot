@@ -26,23 +26,24 @@ export const aiService = {
     try {
       const result = await this.runAgent('AG-01', prompt);
       const output = result?.output || {};
-      const lines = [output.summary || 'Análisis completado.'];
-      if (Array.isArray(output.recommendations) && output.recommendations.length > 0) {
-        lines.push('', 'Recomendaciones:');
-        output.recommendations.forEach((rec) => {
-          lines.push(`• ${rec}`);
-        });
-      }
+      const responseText = result?.response || output.summary || 'Análisis completado.';
       return {
-        source: result?.source || 'deterministic_sql_fallback',
-        response: lines.join('\n'),
+        origin: result?.origin || 'rules_engine',
+        source: result?.origin === 'provider' ? (result?.provider || 'provider') : 'rules_engine',
+        aiEnabled: Boolean(result?.aiEnabled),
+        generativeConfigured: Boolean(result?.generativeConfigured),
+        limitation: result?.limitation || '',
+        response: responseText,
         structuredOutput: output,
         runId: result?.runId,
-        timestamp: result?.timestamp || new Date().toISOString()
+        timestamp: result?.createdAt || result?.timestamp || new Date().toISOString()
       };
     } catch {
       return {
+        origin: 'demo',
         source: 'local_engine',
+        aiEnabled: false,
+        generativeConfigured: false,
         response: this.generateLocalIntelligence(prompt, context),
         timestamp: new Date().toISOString(),
         fallbackNote: 'Backend en espera o sesión no iniciada. Ejecutando resumen local de respaldo.'

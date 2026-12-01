@@ -112,14 +112,14 @@ export default function ProductFormPage() {
 
   const handleAskClassification = async () => {
     if (!form.name.trim()) {
-      notifyInfo('Escriba primero el nombre del producto para consultar a AG-05.');
+      notifyInfo('Escriba primero el nombre del producto para consultar a AG-04.');
       return;
     }
     try {
-      const res = await aiService.runAgent('AG-05', `Clasifica el producto "${form.name}" marca "${form.brand}"`);
-      setAiSuggestion(res?.output?.summary || 'Sugerencia generada.');
+      const res = await aiService.runAgent('AG-04', `Clasifica el producto "${form.name}" marca "${form.brand}"`);
+      setAiSuggestion(res?.response || res?.output?.summary || 'Sugerencia generada.');
     } catch (err) {
-      notifyError(err.message || 'No se pudo consultar AG-05.');
+      notifyError(err.message || 'No se pudo consultar AG-04.');
     }
   };
 
@@ -176,14 +176,14 @@ export default function ProductFormPage() {
         </div>
 
         <Button variant="secondary" icon={<Bot size={16} />} onClick={handleAskClassification}>
-          Sugerir clasificación (AG-05)
+          Sugerir clasificación (AG-04)
         </Button>
       </div>
 
       {aiSuggestion && (
         <div className="sp-card" style={{ marginBottom: '16px', backgroundColor: 'var(--color-primary-blue-light)', borderColor: '#2563EB' }}>
-          <strong style={{ display: 'block', marginBottom: '4px', color: '#1E40AF' }}>Sugerencia de AG-05 (Clasificación y Catálogo):</strong>
-          <div style={{ fontSize: '13px', color: '#1E3A8A' }}>{aiSuggestion}</div>
+          <strong style={{ display: 'block', marginBottom: '4px', color: '#1E40AF' }}>Sugerencia de AG-04 (Clasificador de Productos · Motor determinista):</strong>
+          <div style={{ fontSize: '13px', color: '#1E3A8A', whiteSpace: 'pre-wrap' }}>{aiSuggestion}</div>
         </div>
       )}
 

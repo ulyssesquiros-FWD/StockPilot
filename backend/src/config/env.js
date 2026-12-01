@@ -35,12 +35,13 @@ const env = {
     max: parseIntOr(process.env.RATE_LIMIT_MAX, 300)
   },
   ai: {
+    enabled: process.env.AI_ENABLED === 'true',
     provider: process.env.AI_PROVIDER || 'deepseek',
     model: process.env.AI_MODEL || '',
     apiKey: process.env.AI_API_KEY || '',
     baseUrl: process.env.AI_BASE_URL || 'https://api.deepseek.com/v1',
-    timeoutMs: parseIntOr(process.env.AI_TIMEOUT_MS, 12000),
-    maxTokens: parseIntOr(process.env.AI_MAX_TOKENS, 900)
+    timeoutMs: parseIntOr(process.env.AI_TIMEOUT_MS, 30000),
+    maxTokens: parseIntOr(process.env.AI_MAX_TOKENS, 800)
   },
   bccr: {
     email: process.env.BCCR_EMAIL || '',

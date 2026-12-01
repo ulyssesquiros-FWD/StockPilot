@@ -3,7 +3,7 @@ const AppError = require('../../utils/AppError');
 const catalogService = require('../inventory/catalogService');
 const movementService = require('../inventory/movementService');
 const operationsService = require('../operationsService');
-const { invokeModel, redactPII } = require('./aiProviderAdapter');
+const { getAiRuntimeConfig, invokeModel, redactPII } = require('./aiProviderAdapter');
 
 const AGENT_DEFINITIONS = [
   {
@@ -93,9 +93,15 @@ function getAgentDefinition(code) {
 }
 
 function listAgentsForUser(user) {
+  const aiCfg = getAiRuntimeConfig();
   return AGENT_DEFINITIONS.map(agent => ({
     ...agent,
-    authorized: agent.allowedRoles.includes(user.role)
+    objective: agent.summary,
+    requiresHumanApproval: ['AG-03', 'AG-04', 'AG-07'].includes(agent.code),
+    authorized: agent.allowedRoles.includes(user.role),
+    aiEnabled: aiCfg.enabled,
+    generativeConfigured: aiCfg.generativeConfigured,
+    executionMode: aiCfg.generativeConfigured ? 'provider' : 'rules_engine'
   }));
 }
 
@@ -399,10 +405,21 @@ async function runAgent(businessId, user, agentCode, prompt) {
     tokens_used: llmResult.tokensUsed
   });
 
+  const recommendations = llmResult.content
+    .split('\n')
+    .map(l => l.trim())
+    .filter(l => l.startsWith('- ') || /^\d+\.\s/.test(l))
+    .map(l => l.replace(/^(-\s+|\d+\.\s+)/, '').replace(/\*\*/g, ''));
+
   return {
     runId: runRecord.id,
     agentCode: agent.code,
     agentName: agent.name,
+    origin: llmResult.origin,
+    source: llmResult.origin === 'provider' ? llmResult.provider : 'rules_engine',
+    aiEnabled: llmResult.aiEnabled,
+    generativeConfigured: llmResult.generativeConfigured,
+    usedExternalLlm: llmResult.usedExternalLlm,
     provider: llmResult.provider,
     model: llmResult.model,
     status: llmResult.status,
@@ -413,6 +430,11 @@ async function runAgent(businessId, user, agentCode, prompt) {
     proposedItems: proposedItems || [],
     limitation: llmResult.limitation,
     response: llmResult.content,
+    output: {
+      summary: llmResult.content,
+      recommendations,
+      metrics: contextData
+    },
     createdAt: runRecord.createdAt || runRecord.created_at
   };
 }
@@ -435,9 +457,11 @@ async function listAgentRuns(businessId, user, agentCode = null) {
     id: r.id,
     agentCode: r.agent_code,
     userName: r.user?.full_name || 'Usuario',
+    origin: r.status === 'completed' ? 'provider' : 'rules_engine',
     provider: r.provider,
     model: r.model,
     inputSummary: r.input_summary,
+    promptExcerpt: r.input_summary,
     outputSummary: r.output_summary,
     status: r.status,
     latencyMs: r.latency_ms,

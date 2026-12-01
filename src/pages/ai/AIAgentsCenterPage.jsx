@@ -31,16 +31,22 @@ export default function AIAgentsCenterPage() {
 
   if (loading) return <LoadingState message="Cargando arquitectura de 8 agentes IA..." />;
 
+  const generativeConfigured = agents.some((a) => a.generativeConfigured);
+
   return (
     <div>
       <div className="page-header">
         <div className="page-header-info">
           <h1>Centro de Agentes de Inteligencia Artificial</h1>
           <p className="text-secondary">
-            8 agentes especializados con verificación de rol, redacción PII, fallback SQL determinista y aprobación humana.
+            8 agentes especializados con verificación de rol, redacción PII, motor determinista sobre MySQL y aprobación humana.
           </p>
         </div>
-        <span className="badge badge-info">EJECUCIÓN AUDITABLE</span>
+        <span className={`badge ${generativeConfigured ? 'badge-success' : 'badge-warning'}`}>
+          {generativeConfigured
+            ? 'IA GENERATIVA ACTIVA'
+            : 'MODO DEMOSTRACIÓN · REGLAS DETERMINISTAS (DEEPSEEK PENDIENTE)'}
+        </span>
       </div>
 
       {/* 2x4 Grid of 8 Agents — Mockup 29 */}
@@ -75,7 +81,7 @@ export default function AIAgentsCenterPage() {
               </div>
 
               <h3 style={{ fontSize: '15px', marginBottom: '6px' }}>{ag.name}</h3>
-              <p className="text-secondary" style={{ lineHeight: 1.5 }}>{ag.objective}</p>
+              <p className="text-secondary" style={{ lineHeight: 1.5 }}>{ag.summary || ag.objective}</p>
             </div>
 
             <div>
@@ -131,9 +137,13 @@ export default function AIAgentsCenterPage() {
                 {runs.slice(0, 10).map((r) => (
                   <tr key={r.id}>
                     <td><strong>{r.agentCode}</strong></td>
-                    <td>{r.promptExcerpt}</td>
+                    <td>{r.inputSummary || r.promptExcerpt}</td>
                     <td>{r.outputSummary}</td>
-                    <td><span className="badge badge-info">{r.status}</span></td>
+                    <td>
+                      <span className={`badge ${r.origin === 'provider' ? 'badge-success' : 'badge-warning'}`}>
+                        {r.origin === 'provider' ? r.provider : 'rules_engine'}
+                      </span>
+                    </td>
                     <td className="text-secondary">{new Date(r.createdAt).toLocaleString('es-CR')}</td>
                   </tr>
                 ))}

@@ -2,6 +2,7 @@ const env = require('../config/env');
 const models = require('../models');
 const bccrService = require('../services/integrations/bccrService');
 const openFoodFactsService = require('../services/integrations/openFoodFactsService');
+const { getAiRuntimeConfig } = require('../services/agents/aiProviderAdapter');
 const AppError = require('../utils/AppError');
 
 async function getStatus(req, res, next) {
@@ -15,7 +16,8 @@ async function getStatus(req, res, next) {
     const latestFor = (provider) => recentLogs.find(l => l.provider === provider) || null;
 
     const bccrConfigured = Boolean(env.bccr.email && env.bccr.token);
-    const aiConfigured = Boolean(env.ai.apiKey && env.ai.model);
+    const aiCfg = getAiRuntimeConfig();
+    const aiConfigured = aiCfg.generativeConfigured;
 
     res.status(200).json({
       success: true,
@@ -42,10 +44,12 @@ async function getStatus(req, res, next) {
             name: 'Proveedor de IA',
             purpose: 'Procesamiento de los 8 agentes StockPilot',
             security: 'AI_API_KEY solo en backend/.env',
-            provider: env.ai.provider,
-            model: env.ai.model || 'fallback-determinista',
-            status: aiConfigured ? 'connected' : 'pending_configuration',
-            lastLog: latestFor(env.ai.provider)
+            provider: aiCfg.provider,
+            model: aiConfigured ? aiCfg.model : 'deterministic-rules-engine',
+            aiEnabled: aiCfg.enabled,
+            origin: aiConfigured ? 'provider' : 'rules_engine',
+            status: aiConfigured ? 'connected' : 'disabled_demo_rules',
+            lastLog: latestFor(aiCfg.provider)
           }
         ],
         recentLogs: recentLogs.map(l => ({
