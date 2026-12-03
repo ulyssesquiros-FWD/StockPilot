@@ -86,7 +86,9 @@ export default function AIAgentDetailPage() {
           <p className="text-secondary">{agent.summary || agent.objective}</p>
         </div>
         <span className={`badge ${agent.generativeConfigured ? 'badge-success' : 'badge-warning'}`}>
-          {agent.generativeConfigured ? 'PROVEEDOR IA ACTIVO' : 'MOTOR DETERMINISTA · DEEPSEEK NO CONFIGURADO'}
+          {agent.generativeConfigured
+            ? `PROVEEDOR ACTIVO · ${String(agent.provider || 'deepseek').toUpperCase()} (${agent.model || ''})`
+            : 'MOTOR DETERMINISTA · MODO DEMOSTRACIÓN'}
         </span>
       </div>
 
@@ -144,20 +146,29 @@ export default function AIAgentDetailPage() {
             <div className="sp-card" style={{ borderColor: '#2563EB' }}>
               <div className="sp-card-header">
                 <h3 style={{ fontSize: '16px' }}>Resultado generado</h3>
-                <span className={`badge ${latestResult.origin === 'provider' ? 'badge-success' : 'badge-warning'}`}>
-                  {latestResult.origin === 'provider'
-                    ? `IA Generativa (${latestResult.provider})`
-                    : `Motor de reglas (${latestResult.origin || 'rules_engine'})`}
-                </span>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span className={`badge ${latestResult.origin === 'provider' ? 'badge-success' : 'badge-warning'}`}>
+                    {latestResult.origin === 'provider'
+                      ? `provider · ${latestResult.provider} (${latestResult.model})`
+                      : `rules_engine (${latestResult.status || 'fallback'})`}
+                  </span>
+                  {latestResult.tokensUsed !== null && latestResult.tokensUsed !== undefined && (
+                    <span className="badge badge-info">{latestResult.tokensUsed} tokens</span>
+                  )}
+                  {latestResult.latencyMs !== undefined && (
+                    <span className="badge badge-neutral">{latestResult.latencyMs} ms</span>
+                  )}
+                </div>
               </div>
 
               {latestResult.limitation && (
                 <div
+                  role={latestResult.providerErrorCode ? 'alert' : 'note'}
                   style={{
                     padding: '8px 12px',
                     borderRadius: '8px',
-                    backgroundColor: 'var(--sp-amber-light)',
-                    color: '#92400E',
+                    backgroundColor: latestResult.origin === 'provider' ? 'var(--color-primary-blue-light)' : 'var(--sp-amber-light)',
+                    color: latestResult.origin === 'provider' ? '#1E40AF' : '#92400E',
                     fontSize: '12px',
                     marginBottom: '12px'
                   }}

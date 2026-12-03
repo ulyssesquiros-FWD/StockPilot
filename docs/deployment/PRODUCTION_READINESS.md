@@ -56,14 +56,15 @@ RATE_LIMIT_MAX=300
 IOT_SHARED_PEPPER=<secreto_aleatorio_unico>
 N8N_WEBHOOK_SECRET=<secreto_compartido_n8n>
 
-# IA Generativa (mantener AI_ENABLED=false hasta tener API Key válida)
+# IA Generativa (DeepSeek validado en v1.2; activar AI_ENABLED=true solo con AI_API_KEY rotada y segura)
 AI_ENABLED=false
 AI_PROVIDER=deepseek
-AI_MODEL=
+AI_MODEL=deepseek-flash
 AI_API_KEY=
-AI_BASE_URL=https://api.deepseek.com/v1
+AI_BASE_URL=https://api.deepseek.com
 AI_TIMEOUT_MS=30000
 AI_MAX_TOKENS=800
+AI_MAX_CONCURRENT=3
 
 # Integraciones Externas
 BCCR_EMAIL=

@@ -1,6 +1,6 @@
 # Bitácora de Pull Requests — StockPilot
 
-> **Estado de conexión remota:** Todas las ramas `develop`, `release/v1.0.0` y `feature/*` fueron publicadas en el repositorio oficial `https://github.com/ulyssesquiros-FWD/StockPilot.git` mediante `git push --all origin` (conservando `main` intacta en `a7d7970` para integración final revisada por Pull Request en GitHub).
+> **Estado de conexión remota:** Todas las ramas `main`, `develop`, `release/*` y `feature/*` están publicadas en el repositorio oficial `https://github.com/ulyssesquiros-FWD/StockPilot.git` (conservando las ramas `feature/*` y `release/*` para trazabilidad histórica).
 
 | # | Rama origen | Rama destino | Título del PR | Estado local | Estado remoto GitHub |
 |---|---|---|---|---|---|
@@ -19,8 +19,10 @@
 | PR-12 | `feature/n8n-workflows` | `develop` | `feat(n8n): add WF-01, WF-02 and WF-03 academic automation workflows` | Integrada en `develop` (`--no-ff`) | Rama publicada en `origin` |
 | PR-13 | `feature/stockpilot-ui-mockups` | `develop` | `feat(frontend): rebuild SaaS UI across 44 mockups connected to Express API` | Integrada en `develop` (`--no-ff`) | Rama publicada en `origin` |
 | PR-14 | `feature/testing` | `develop` | `test(qa): complete T-01..T-12 suites, security docs and traceability matrices` | Integrada en `develop` (`--no-ff`) | Rama publicada en `origin` |
-| PR-15 | `release/v1.0.0` | `main` | `chore(release): prepare StockPilot SaaS v1.0.0 release documentation` | Integrada en `main` (`PR #3` / `PR #5`) | Mergeado en GitHub (`d8be73d` / `b764161`) |
+| PR-15 | `release/v1.0.0` | `main` | `chore(release): prepare StockPilot SaaS v1.0.0 release documentation` | Integrada en `main` (`PR #3` / `PR #5`) | **PR #3 & PR #5 `MERGED` en GitHub** (`d8be73d` / `b764161`) |
 | PR-16 | `fix/restore-original-logos` | `develop` | `fix(branding): restore original StockPilot logos` | Integrada en `develop` | **PR #4 `MERGED` en GitHub** (5/5 checks PASS) |
 | PR-17 | `feature/qa-production-readiness` | `develop` | `feat(qa): StockPilot v1.1 QA stabilization, MySQL 9.3.0 validation and production readiness` | Integrada en `develop` (`75468dc`) | **PR #6 `MERGED` en GitHub** (5/5 checks PASS) |
 | PR-18 | `perf/vite-bundle-optimization` | `develop` | `perf(frontend): add React.lazy route splitting, dynamic xlsx import and vendor code-splitting` | Integrada en `develop` (`50b9ccc`) | Sincronizada en `origin/develop` |
-| PR-19 | `release/v1.1.0` | `main` | `release(v1.1.0): StockPilot QA stabilization, performance optimization & production readiness` | Lista para revisión hacia `main` | **PR abierto en GitHub (pendiente revisión; sin auto-merge)** |
+| PR-19 | `release/v1.1.0` | `main` | `release(v1.1.0): StockPilot QA stabilization, performance optimization & production readiness` | Integrada en `main` (`f29d2d2`) | **PR #7 `MERGED` en GitHub** (5/5 checks PASS) |
+| PR-20 | `feature/deepseek-live-integration` | `develop` | `feat(ai): integrate live DeepSeek provider across 8 agents with safety controls` | Integrada en `develop` (`789846b`) | **PR #8 `MERGED` en GitHub** (5/5 checks PASS) |
+| PR-21 | `release/v1.2.0` | `main` | `release(v1.2.0): StockPilot live DeepSeek AI integration & production readiness` | Release preparada hacia `main` | **PR #9 hacia `main` (v1.2.0)** |

@@ -14,6 +14,15 @@ async function getAgents(req, res, next) {
   }
 }
 
+async function getAiStatus(req, res, next) {
+  try {
+    const data = agentService.getAiProviderPublicStatus();
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function getAgentRuns(req, res, next) {
   try {
     const data = await agentService.listAgentRuns(req.tenantId, req.user, req.query.agentCode);
@@ -40,6 +49,7 @@ async function runAgent(req, res, next) {
 module.exports = {
   runAgentSchema,
   getAgents,
+  getAiStatus,
   getAgentRuns,
   runAgent
 };

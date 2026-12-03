@@ -40,8 +40,22 @@ const iotRateLimiter = rateLimit({
   }
 });
 
+const aiRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  message: {
+    success: false,
+    code: 'AI_RATE_LIMIT',
+    message: 'Límite de consultas a los agentes de IA alcanzado temporalmente. Espere unos minutos.'
+  }
+});
+
 module.exports = {
   apiRateLimiter,
   authRateLimiter,
-  iotRateLimiter
+  iotRateLimiter,
+  aiRateLimiter
 };
