@@ -38,7 +38,7 @@ async function getTerms(req, res, next) {
 
 async function getConsents(req, res, next) {
   try {
-    const data = await governanceService.listUserConsents(req.tenantId, req.user.id);
+    const data = await governanceService.listUserConsents(req.tenantId, req.user, req.query);
     res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);

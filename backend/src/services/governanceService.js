@@ -5,11 +5,17 @@ const { recordAudit } = require('./auditService');
 const { seedLegalDocuments } = require('../seeders/seedDemoData');
 
 async function getActiveLegalDocument(documentType) {
-  await seedLegalDocuments();
-  const doc = await models.LegalDocumentVersion.findOne({
+  let doc = await models.LegalDocumentVersion.findOne({
     where: { document_type: documentType, active: true },
     order: [['published_at', 'DESC'], ['id', 'DESC']]
   });
+  if (!doc) {
+    await seedLegalDocuments();
+    doc = await models.LegalDocumentVersion.findOne({
+      where: { document_type: documentType, active: true },
+      order: [['published_at', 'DESC'], ['id', 'DESC']]
+    });
+  }
   if (!doc) throw AppError.notFound('Documento legal vigente no encontrado.');
 
   return {
@@ -23,15 +29,29 @@ async function getActiveLegalDocument(documentType) {
   };
 }
 
-async function listUserConsents(businessId, userId) {
+async function listUserConsents(businessId, user, query = {}) {
+  const isActorObj = typeof user === 'object' && user !== null;
+  const userId = isActorObj ? user.id : user;
+  const role = isActorObj ? user.role : null;
+
+  const where = { business_id: businessId };
+  if (!(query?.scope === 'business' && ['admin', 'auditor'].includes(role))) {
+    where.user_id = userId;
+  }
+
   const rows = await models.ConsentRecord.findAll({
-    where: { business_id: businessId, user_id: userId },
-    include: [{ model: models.LegalDocumentVersion, as: 'documentVersion' }],
+    where,
+    include: [
+      { model: models.LegalDocumentVersion, as: 'documentVersion' },
+      { model: models.User, as: 'user', attributes: ['id', 'full_name', 'email'] }
+    ],
     order: [['accepted_at', 'DESC']]
   });
 
   return rows.map(c => ({
     id: c.id,
+    userId: c.user_id,
+    userName: c.user?.full_name || 'Usuario',
     consentType: c.consent_type,
     accepted: c.accepted,
     acceptedAt: c.accepted_at,

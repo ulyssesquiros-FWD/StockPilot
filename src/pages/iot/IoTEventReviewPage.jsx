@@ -86,6 +86,12 @@ export default function IoTEventReviewPage() {
                     <span className={`badge ${ev.status === 'pending_review' ? 'badge-warning' : ev.status === 'approved' ? 'badge-success' : 'badge-danger'}`}>
                       {ev.status === 'pending_review' ? 'Pendiente de revisión' : ev.status}
                     </span>
+                    <span className={`badge ${ev.origin === 'hardware' ? 'badge-info' : 'badge-neutral'}`}>
+                      {ev.origin === 'hardware' ? 'hardware' : 'simulation'}
+                    </span>
+                    {ev.simulationScenario && (
+                      <span className="badge badge-neutral">{ev.simulationScenario}</span>
+                    )}
                   </div>
                   <div className="text-secondary" style={{ marginTop: '4px' }}>
                     Nodo: <strong>{ev.deviceCode}</strong> · Ubicación: {ev.locationName} · Capturado: {new Date(ev.capturedAt).toLocaleString('es-CR')}

@@ -13,14 +13,15 @@ export const externalService = {
     }
 
     const res = await integrationService.lookupOpenFoodFacts(barcode.trim());
-    if (!res?.found || !res?.suggestion) {
+    const s = res?.data || res?.suggestion;
+    if (!res?.found || !s) {
       return {
         found: false,
+        unavailable: Boolean(res?.unavailable),
         message: res?.message || `No se encontró información en Open Food Facts para ${barcode}.`
       };
     }
 
-    const s = res.suggestion;
     return {
       found: true,
       requiresUserConfirmation: true,
@@ -34,9 +35,10 @@ export const externalService = {
         image: s.imageUrl || '',
         imageUrl: s.imageUrl || '',
         barcode: s.barcode || barcode.trim(),
-        source: s.externalSource || 'Open Food Facts API v2'
+        source: s.source || s.externalSource || 'Open Food Facts API v2',
+        reviewStatus: s.reviewStatus || 'pending_user_confirmation'
       },
-      message: 'Datos sugeridos recuperados desde el backend. Confirme antes de guardar.'
+      message: res.message || 'Datos sugeridos recuperados desde el backend. Confirme antes de guardar.'
     };
   }
 };

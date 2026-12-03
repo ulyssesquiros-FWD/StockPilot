@@ -10,6 +10,11 @@ const SENSITIVE_KEYS = new Set([
   'authorization',
   'apikey',
   'api_key',
+  'ai_api_key',
+  'deviceapikey',
+  'x-device-key',
+  'x-n8n-secret',
+  'iot_shared_pepper',
   'secret',
   'jwt_secret',
   'bccr_token'

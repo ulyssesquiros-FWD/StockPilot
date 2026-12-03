@@ -22,6 +22,18 @@ const ingestEventSchema = z.object({
   deviceId: z.coerce.number().int().positive().optional(),
   deviceCode: z.string().trim().max(80).optional(),
   eventKey: z.string().trim().min(4).max(100).optional(),
+  origin: z.enum(['simulation', 'hardware']).optional(),
+  simulationScenario: z
+    .enum([
+      'stable_entry',
+      'stable_exit',
+      'unstable_reading',
+      'device_disconnected',
+      'unknown_code',
+      'reading_conflict'
+    ])
+    .nullable()
+    .optional(),
   weightBeforeKg: z.coerce.number().min(0).optional(),
   weightValueKg: z.coerce.number().min(0),
   readings: z.array(z.coerce.number().min(0)).optional(),

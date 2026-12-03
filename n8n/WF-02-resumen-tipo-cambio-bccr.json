@@ -39,6 +39,9 @@
       "name": "Refresh BCCR via Backend",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
       "position": [480, 300]
     },
     {
@@ -98,12 +101,17 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ workflowCode: 'WF-02', statusCode: 200, outcome: 'success', summary: $node['Validate Rates & Format Snapshot'].json.summaryText }) }}",
-        "options": {}
+        "options": {
+          "timeout": 10000
+        }
       },
       "id": "wf02-log-backend",
       "name": "Log BCCR Sync in StockPilot",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
       "position": [1460, 220]
     }
   ],

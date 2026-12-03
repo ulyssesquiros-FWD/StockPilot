@@ -103,9 +103,33 @@ export default function BccrExchangePage() {
             <h3 style={{ fontSize: '16px' }}>Metadatos de seguridad y caché</h3>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
-            <div><strong>Estado:</strong> <span className="badge badge-info">{data?.status}</span></div>
-            <div><strong>Caché vigente:</strong> {data?.cached ? 'Sí (respuesta optimizada)' : 'Consulta reciente'}</div>
-            <div><strong>Última consulta:</strong> {data?.fetchedAt ? new Date(data.fetchedAt).toLocaleString('es-CR') : '-'}</div>
+            <div>
+              <strong>Estado:</strong>{' '}
+              <span className={`badge ${data?.isLive ? 'badge-success' : 'badge-warning'}`}>
+                {data?.isLive ? 'Cotización oficial en vivo (BCCR)' : 'Referencia local (credenciales BCCR pendientes)'}
+              </span>
+            </div>
+            <div><strong>Caché vigente:</strong> {data?.isCached ? 'Sí (respuesta optimizada TTL)' : 'Consulta reciente'}</div>
+            <div>
+              <strong>Última consulta:</strong>{' '}
+              {data?.updatedAt || data?.fetchedAt
+                ? new Date(data.updatedAt || data.fetchedAt).toLocaleString('es-CR')
+                : '-'}
+            </div>
+            {data?.warning && (
+              <div
+                role="alert"
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  backgroundColor: 'var(--sp-amber-light)',
+                  color: '#92400E',
+                  fontSize: '12px'
+                }}
+              >
+                {data.warning}
+              </div>
+            )}
             <p className="text-secondary">
               Los tokens de acceso al servicio web del BCCR se conservan exclusivamente en <code>backend/.env</code>.
             </p>
