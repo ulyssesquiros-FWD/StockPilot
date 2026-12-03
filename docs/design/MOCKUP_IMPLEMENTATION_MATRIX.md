@@ -1,7 +1,7 @@
 # Matriz de Trazabilidad Visual — 44 Mockups de StockPilot
 
 > Referencia: Catálogo oficial de 44 pantallas adjunto (`StockPilot_Todos_los_Mockups.pdf`) y Anteproyecto v2.0 Anexo A.  
-> Nota transparente: Los archivos `.png` individuales no estaban almacenados físicamente en disco en el workspace inicial; todas las pantallas fueron contrastadas e implementadas directamente contra las 44 vistas del catálogo PDF oficial y verificadas mediante build de producción (`vite build`), `oxlint` (0 errores) y pruebas RTL/Jest (`src/tests/`).
+> **Nota transparente de estado QA v1.1:** Todas las 44 pantallas están **Implementadas** y verificadas a nivel de rutas React, componentes, reglas CSS responsive (`375px` / `768px` / `1280px+`), preservación de logos originales, `vite build`, `oxlint` (0 errores) y pruebas RTL/Jest (`src/tests/`). Debido a que Chrome DevTools remoto (`DevToolsActivePort`) no estuvo habilitado en el entorno de ejecución local, **ninguna pantalla se declara `Validado visualmente` en navegador real**; esa verificación visual final en vivo queda explícitamente abierta para revisión del usuario.
 
 | # | Referencia oficial | Módulo | Ruta React | Componente principal | Estado | Breakpoints CSS (`375/768/1280+`) | Observaciones |
 |---|---|---|---|---|---|---|---|
@@ -37,8 +37,8 @@
 | 30 | `30_agente_01_asistente_de_inventario.png` | Centro de IA | `/agentes-ia/AG-01` | `AIAgentDetailPage` | Implementado | Split sesión + trazabilidad | Sesión auditable `AG-01` con fallback SQL |
 | 31 | `31_agente_02_analista_de_inventario.png` | Centro de IA | `/agentes-ia/AG-02` | `AIAgentDetailPage` | Implementado | Split sesión + trazabilidad | Sesión auditable `AG-02` alertas y stock crítico |
 | 32 | `32_agente_03_reposición_inteligente.png` | Centro de IA | `/agentes-ia/AG-03` | `AIAgentDetailPage` | Implementado | Split sesión + trazabilidad | Sesión `AG-03` + botón borrador en `/ordenes-reposicion` |
-| 33 | `33_agente_04_clasificador_de_productos.png` | Centro de IA | `/agentes-ia/AG-04` | `AIAgentDetailPage` | Implementado | Split sesión + trazabilidad | Sesión auditable `AG-04` análisis de demanda |
-| 34 | `34_agente_05_analista_de_proveedores.png` | Centro de IA | `/agentes-ia/AG-05` | `AIAgentDetailPage` | Implementado | Split sesión + trazabilidad | Sesión auditable `AG-05` clasificación y catálogo |
+| 33 | `33_agente_04_clasificador_de_productos.png` | Centro de IA | `/agentes-ia/AG-04` | `AIAgentDetailPage` | Implementado | Split sesión + trazabilidad | Sesión auditable `AG-04` clasificador de productos y completitud de catálogo |
+| 34 | `34_agente_05_analista_de_proveedores.png` | Centro de IA | `/agentes-ia/AG-05` | `AIAgentDetailPage` | Implementado | Split sesión + trazabilidad | Sesión auditable `AG-05` análisis de proveedores y plazos de entrega |
 | 35 | `35_agente_06_detector_de_anomalías.png` | Centro de IA | `/agentes-ia/AG-06` | `AIAgentDetailPage` | Implementado | Split sesión + trazabilidad | Sesión auditable `AG-06` anomalías operativas |
 | 36 | `36_agente_07_analista_de_bodega_inteligente.png` | Centro de IA | `/agentes-ia/AG-07` | `AIAgentDetailPage` | Implementado | Split sesión + trazabilidad | Sesión auditable `AG-07` bodega inteligente IoT |
 | 37 | `37_agente_08_asistente_de_gobernanza.png` | Centro de IA | `/agentes-ia/AG-08` | `AIAgentDetailPage` | Implementado | Split sesión + trazabilidad | Sesión auditable `AG-08` gobernanza y calidad |

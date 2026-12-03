@@ -51,11 +51,14 @@
       "name": "Fetch Active Alerts (Backend API)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
       "position": [480, 320]
     },
     {
       "parameters": {
-        "jsCode": "const payload = $input.first().json;\nconst items = payload?.data?.items || payload?.items || [];\nconst priority = items.filter((a) => ['critical', 'out_of_stock', 'low_stock', 'iot_pending'].includes(a.alertType) || a.severity === 'critical');\nif (priority.length === 0) {\n  return [{ json: { hasAlerts: false, count: 0, summaryText: 'Sin alertas críticas activas.', businessId: payload?.data?.businessId || null } }];\n}\nconst lines = priority.slice(0, 15).map((a) => `- [${String(a.severity || 'warning').toUpperCase()}] ${a.title || a.productName}: ${a.message}`);\nreturn [{\n  json: {\n    hasAlerts: true,\n    count: priority.length,\n    criticalCount: priority.filter((a) => a.severity === 'critical').length,\n    subject: `[StockPilot] ${priority.length} alerta(s) prioritaria(s) de inventario`,\n    summaryText: `Resumen automático de StockPilot:\\n\\n${lines.join('\\n')}`,\n    businessId: priority[0]?.businessId || null\n  }\n}];"
+        "jsCode": "const payload = $input.first().json;\nconst items = payload?.data?.items || (Array.isArray(payload?.data) ? payload.data : payload?.items || []);\nconst priority = items.filter((a) => ['critical', 'out_of_stock', 'low_stock', 'iot_review'].includes(a.type || a.alertType) || a.severity === 'critical');\nif (priority.length === 0) {\n  return [{ json: { hasAlerts: false, count: 0, summaryText: 'Sin alertas críticas activas.', businessId: payload?.data?.businessId || null } }];\n}\nconst lines = priority.slice(0, 15).map((a) => `- [${String(a.severity || 'warning').toUpperCase()}] ${a.title || a.productName}: ${a.message}`);\nreturn [{\n  json: {\n    hasAlerts: true,\n    count: priority.length,\n    criticalCount: priority.filter((a) => a.severity === 'critical').length,\n    subject: `[StockPilot] ${priority.length} alerta(s) prioritaria(s) de inventario`,\n    summaryText: `Resumen automático de StockPilot:\\n\\n${lines.join('\\n')}`,\n    businessId: priority[0]?.businessId || null\n  }\n}];"
       },
       "id": "wf01-filter-summarize",
       "name": "Filter Critical & Build Summary",
@@ -110,12 +113,17 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ workflowCode: 'WF-01', statusCode: 200, outcome: 'success', summary: 'Notificación de alertas ejecutada (' + $node['Filter Critical & Build Summary'].json.count + ' alertas)', businessId: $node['Filter Critical & Build Summary'].json.businessId }) }}",
-        "options": {}
+        "options": {
+          "timeout": 10000
+        }
       },
       "id": "wf01-log-backend",
       "name": "Log Execution in StockPilot",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
       "position": [1420, 220]
     }
   ],

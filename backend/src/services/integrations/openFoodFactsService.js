@@ -75,11 +75,21 @@ async function lookupBarcode({ barcode, businessId = null }) {
     }
 
     const p = payload.product;
+    const rawQty = Number.parseFloat(p.product_quantity);
+    const qtyUnit = String(p.product_quantity_unit || '').toLowerCase();
+    let unitWeightKg = null;
+    if (Number.isFinite(rawQty) && rawQty > 0) {
+      if (qtyUnit === 'g' || qtyUnit === 'ml') unitWeightKg = Number((rawQty / 1000).toFixed(3));
+      else if (qtyUnit === 'kg' || qtyUnit === 'l') unitWeightKg = Number(rawQty.toFixed(3));
+    }
+
     const normalized = {
       name: p.product_name_es || p.product_name || p.product_name_en || 'Producto consultado',
       brand: p.brands || 'Sin marca registrada',
       suggestedCategory: (p.categories || 'Alimentos y Bebidas').split(',')[0].trim(),
       description: p.generic_name_es || p.generic_name || p.ingredients_text_es || 'Datos sugeridos desde Open Food Facts.',
+      quantityText: p.quantity || '',
+      unitWeightKg,
       imageUrl: p.image_front_url || p.image_url || '',
       barcode: cleanCode,
       source: 'Open Food Facts API v2',

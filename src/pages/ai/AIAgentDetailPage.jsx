@@ -8,11 +8,11 @@ import LoadingState from '../../components/ui/LoadingState';
 
 const SAMPLE_PROMPTS = {
   'AG-01': 'Resume existencias totales, productos agotados y alertas activas.',
-  'AG-02': 'Prioriza los productos críticos y con stock bajo que requieren atención hoy.',
+  'AG-02': 'Interpreta la rotación, cobertura y productos con mayor movimiento en Kardex.',
   'AG-03': 'Genera una propuesta de reposición priorizada con cantidades sugeridas.',
-  'AG-04': 'Analiza los artículos con mayor rotación y demanda reciente en Kardex.',
-  'AG-05': 'Revisa la clasificación de categorías y completitud de códigos QR y barras.',
-  'AG-06': 'Detecta anomalías operativas, ajustes frecuentes o rechazos recientes.',
+  'AG-04': 'Clasifica el producto "Cable USB-C Blindado 2m" según las categorías de la empresa.',
+  'AG-05': 'Compara el desempeño de los proveedores activos por plazo de entrega y cumplimiento.',
+  'AG-06': 'Detecta anomalías operativas, ajustes frecuentes o salidas elevadas recientes.',
   'AG-07': 'Analiza las lecturas IoT pendientes de revisión en Bodega Inteligente.',
   'AG-08': 'Resume el estado de gobernanza, solicitudes Ley 8968 y calidad de auditoría.'
 };
@@ -83,9 +83,11 @@ export default function AIAgentDetailPage() {
             Volver al Centro de IA
           </Button>
           <h1>{agent.code} · {agent.name}</h1>
-          <p className="text-secondary">{agent.objective}</p>
+          <p className="text-secondary">{agent.summary || agent.objective}</p>
         </div>
-        <span className="badge badge-info">EJECUCIÓN AUDITABLE</span>
+        <span className={`badge ${agent.generativeConfigured ? 'badge-success' : 'badge-warning'}`}>
+          {agent.generativeConfigured ? 'PROVEEDOR IA ACTIVO' : 'MOTOR DETERMINISTA · DEEPSEEK NO CONFIGURADO'}
+        </span>
       </div>
 
       {/* Split Workspace: Left Sesión de trabajo + Right Trazabilidad — Mockups 30..37 */}
@@ -142,12 +144,31 @@ export default function AIAgentDetailPage() {
             <div className="sp-card" style={{ borderColor: '#2563EB' }}>
               <div className="sp-card-header">
                 <h3 style={{ fontSize: '16px' }}>Resultado generado</h3>
-                <span className="badge badge-success">{latestResult.source}</span>
+                <span className={`badge ${latestResult.origin === 'provider' ? 'badge-success' : 'badge-warning'}`}>
+                  {latestResult.origin === 'provider'
+                    ? `IA Generativa (${latestResult.provider})`
+                    : `Motor de reglas (${latestResult.origin || 'rules_engine'})`}
+                </span>
               </div>
 
-              <p style={{ lineHeight: 1.6, marginBottom: '12px' }}>
-                {latestResult.output?.summary}
-              </p>
+              {latestResult.limitation && (
+                <div
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: '8px',
+                    backgroundColor: 'var(--sp-amber-light)',
+                    color: '#92400E',
+                    fontSize: '12px',
+                    marginBottom: '12px'
+                  }}
+                >
+                  {latestResult.limitation}
+                </div>
+              )}
+
+              <div style={{ lineHeight: 1.6, marginBottom: '12px', whiteSpace: 'pre-wrap' }}>
+                {latestResult.response || latestResult.output?.summary}
+              </div>
 
               {Array.isArray(latestResult.output?.recommendations) && latestResult.output.recommendations.length > 0 && (
                 <div style={{ marginBottom: '12px' }}>

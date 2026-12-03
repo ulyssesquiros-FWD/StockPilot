@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { Op } = require('sequelize');
 const models = require('../../models');
 const AppError = require('../../utils/AppError');
 const { hashDeviceKey } = require('../../seeders/seedDemoData');
@@ -33,6 +34,8 @@ async function getOverview(businessId) {
 
   const pendingEvents = events.filter(e => e.status === 'pending_review');
   return {
+    simulationMode: true,
+    hardwareStatus: 'pending_physical_hardware',
     devices,
     events: events.slice(0, 20),
     pendingCount: pendingEvents.length,
@@ -243,6 +246,9 @@ async function listEvents(businessId, query = {}) {
     barcode: e.barcode || '',
     qrDetected: e.qr_detected || '',
     cameraEvidenceNote: e.camera_evidence_note || '',
+    origin: e.event_origin || 'simulation',
+    isSimulation: (e.event_origin || 'simulation') === 'simulation',
+    simulationScenario: e.simulation_scenario || null,
     confidence: Number(e.confidence),
     status: e.status,
     capturedAt: e.captured_at,
@@ -277,8 +283,10 @@ async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload })
     }
   }
 
+  const eventOrigin = payload.origin || (deviceKey ? 'hardware' : 'simulation');
+  const scenario = payload.simulationScenario || null;
   const businessId = device.business_id;
-  const eventKey = payload.eventKey || `iot-${device.id}-${crypto.randomUUID()}`;
+  const eventKey = payload.eventKey || `${eventOrigin === 'simulation' ? 'sim' : 'iot'}-${device.id}-${crypto.randomUUID()}`;
 
   // Idempotency guard
   const existing = await models.DeviceEvent.findOne({ where: { event_key: eventKey } });
@@ -286,11 +294,61 @@ async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload })
     return {
       idempotentReplay: true,
       stockModified: false,
+      origin: existing.event_origin || eventOrigin,
       event: (await listEvents(businessId)).find(e => e.id === existing.id)
     };
   }
 
-  const { stabilizedKg, stable } = computeStabilizedWeight(payload.weightValueKg, payload.readings);
+  const count = await models.DeviceEvent.count({ where: { business_id: businessId } });
+  const eventCode = `EVT-${1043 + count}`;
+
+  // Scenario: simulated/reported device disconnection (offline)
+  if (scenario === 'device_disconnected') {
+    await device.update({ status: 'offline' });
+    const offlineEvent = await models.DeviceEvent.create({
+      business_id: businessId,
+      device_id: device.id,
+      product_id: device.product_id || null,
+      event_code: eventCode,
+      event_key: eventKey,
+      weight_before_kg: payload.weightBeforeKg ?? payload.weightValueKg,
+      weight_value_kg: payload.weightValueKg,
+      weight_delta_kg: 0,
+      estimated_units: 0,
+      barcode: payload.barcode || null,
+      qr_detected: payload.qrDetected || null,
+      camera_evidence_note:
+        payload.cameraEvidenceNote ||
+        '[SIMULACIÓN] Dispositivo desconectado / pérdida de latido ESP32. Requiere verificación física.',
+      event_origin: eventOrigin,
+      simulation_scenario: scenario,
+      confidence: 0,
+      status: 'pending_review',
+      captured_at: new Date()
+    });
+
+    await models.Alert.create({
+      business_id: businessId,
+      product_id: device.product_id || null,
+      alert_type: 'iot_review',
+      severity: 'warning',
+      status: 'active',
+      rule_description: 'Dispositivo IoT desconectado (simulación)',
+      message: `Evento IoT ${eventCode} (${device.device_code}) reporta dispositivo fuera de línea [simulation].`
+    });
+
+    return {
+      idempotentReplay: false,
+      stockModified: false,
+      origin: eventOrigin,
+      simulationScenario: scenario,
+      calibrated: false,
+      event: (await listEvents(businessId)).find(e => e.id === offlineEvent.id)
+    };
+  }
+
+  const { stabilizedKg, stable: readingsStable, spreadKg } = computeStabilizedWeight(payload.weightValueKg, payload.readings);
+  const stable = scenario === 'unstable_reading' ? false : readingsStable;
   await device.update({ status: 'online', last_seen_at: new Date() });
 
   const activeCalibration = await models.SensorCalibration.findOne({
@@ -306,8 +364,12 @@ async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload })
   const weightBefore = payload.weightBeforeKg ?? (previousEvent ? Number(previousEvent.weight_value_kg) : stabilizedKg);
   const weightDelta = Number((stabilizedKg - weightBefore).toFixed(3));
 
+  const codeProvided = Boolean(payload.qrDetected || payload.barcode);
   let matchedProduct = null;
-  if (payload.qrDetected || payload.barcode) {
+  let unknownCode = scenario === 'unknown_code';
+  let conflictDetected = scenario === 'reading_conflict';
+
+  if (codeProvided && !unknownCode) {
     matchedProduct = await models.Product.findOne({
       where: {
         business_id: businessId,
@@ -315,25 +377,38 @@ async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload })
         ...(payload.qrDetected ? { qr_code: payload.qrDetected } : { barcode: payload.barcode })
       }
     });
+    if (!matchedProduct) {
+      unknownCode = true;
+    } else if (device.product_id && matchedProduct.id !== device.product_id) {
+      conflictDetected = true;
+    }
   }
-  if (!matchedProduct && (activeCalibration?.product_id || device.product_id)) {
+
+  if (!unknownCode && !matchedProduct && (activeCalibration?.product_id || device.product_id)) {
     matchedProduct = await models.Product.findByPk(activeCalibration?.product_id || device.product_id);
   }
 
   let estimatedUnits = null;
   let confidence = 0.25;
 
-  if (activeCalibration && Number(activeCalibration.unit_weight_kg) > 0) {
+  if (unknownCode) {
+    estimatedUnits = 0;
+    confidence = 0.2;
+  } else if (activeCalibration && Number(activeCalibration.unit_weight_kg) > 0) {
     const absDelta = Math.abs(weightDelta);
     const threshold = Number(activeCalibration.min_change_threshold_kg || 0.08);
     if (absDelta >= threshold) {
       estimatedUnits = Math.max(1, Math.round(absDelta / Number(activeCalibration.unit_weight_kg)));
-      confidence = stable ? 0.72 : 0.45;
-      if (matchedProduct && (payload.qrDetected || payload.barcode)) {
+      confidence = stable ? 0.72 : 0.42;
+      if (conflictDetected) {
+        confidence = 0.35;
+      } else if (!stable) {
+        confidence = 0.42;
+      } else if (matchedProduct && codeProvided) {
         const codeMatches =
           (payload.qrDetected && matchedProduct.qr_code === payload.qrDetected) ||
           (payload.barcode && matchedProduct.barcode === payload.barcode);
-        confidence = codeMatches && stable ? 0.94 : 0.6;
+        confidence = codeMatches ? 0.94 : 0.55;
       }
     } else {
       estimatedUnits = 0;
@@ -341,14 +416,29 @@ async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload })
     }
   }
 
-  const count = await models.DeviceEvent.count({ where: { business_id: businessId } });
-  const eventCode = `EVT-${1043 + count}`;
+  const originPrefix = eventOrigin === 'simulation' ? '[SIMULACIÓN] ' : '';
+  let defaultNote = activeCalibration
+    ? `${originPrefix}Lectura capturada; sujeta a revisión humana.`
+    : `${originPrefix}Dispositivo sin calibración vigente; requiere calibración y revisión humana.`;
+
+  if (unknownCode) {
+    defaultNote = `${originPrefix}Código QR/barras desconocido (${payload.qrDetected || payload.barcode || 'N/A'}); no coincide con el catálogo.`;
+  } else if (conflictDetected) {
+    defaultNote = `${originPrefix}Conflicto detectado entre código visual y producto calibrado en estante; revisión obligatoria.`;
+  } else if (!stable) {
+    defaultNote = `${originPrefix}Lectura inestable en celda HX711 (dispersión ${spreadKg} kg > 0.03 kg); requiere confirmación manual.`;
+  }
+
+  const finalConfidence =
+    unknownCode || conflictDetected || !stable
+      ? Math.min(confidence, payload.visualConfidence ?? confidence)
+      : payload.visualConfidence ?? confidence;
 
   // Never alter inventory directly on raw IoT events: keep pending_review for human validation
   const createdEvent = await models.DeviceEvent.create({
     business_id: businessId,
     device_id: device.id,
-    product_id: matchedProduct?.id || null,
+    product_id: unknownCode ? null : matchedProduct?.id || null,
     event_code: eventCode,
     event_key: eventKey,
     weight_before_kg: weightBefore,
@@ -357,29 +447,40 @@ async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload })
     estimated_units: estimatedUnits,
     barcode: payload.barcode || null,
     qr_detected: payload.qrDetected || null,
-    camera_evidence_note:
-      payload.cameraEvidenceNote ||
-      (activeCalibration
-        ? 'Lectura capturada; sujeta a revisión humana.'
-        : 'Dispositivo sin calibración vigente; requiere calibración y revisión humana.'),
-    confidence: payload.visualConfidence ?? confidence,
+    camera_evidence_note: payload.cameraEvidenceNote || defaultNote,
+    event_origin: eventOrigin,
+    simulation_scenario: scenario,
+    confidence: finalConfidence,
     status: 'pending_review',
     captured_at: new Date()
   });
 
   await models.Alert.create({
     business_id: businessId,
-    product_id: matchedProduct?.id || null,
+    product_id: unknownCode ? null : matchedProduct?.id || null,
     alert_type: 'iot_review',
-    severity: activeCalibration ? 'medium' : 'warning',
+    severity: unknownCode || conflictDetected || !activeCalibration ? 'warning' : 'medium',
     status: 'active',
-    rule_description: activeCalibration ? 'Verificación cámara y peso' : 'Sensor sin calibración',
-    message: `Evento IoT ${eventCode} (${device.device_code}) pendiente de revisión (${weightDelta} kg).`
+    rule_description: unknownCode
+      ? 'Código desconocido en lectura IoT'
+      : conflictDetected
+        ? 'Conflicto de lectura peso/código'
+        : !stable
+          ? 'Lectura de peso inestable'
+          : activeCalibration
+            ? 'Verificación cámara y peso'
+            : 'Sensor sin calibración',
+    message: `Evento IoT ${eventCode} (${device.device_code}) [${eventOrigin}] pendiente de revisión (${weightDelta} kg).`
   });
 
   return {
     idempotentReplay: false,
     stockModified: false,
+    origin: eventOrigin,
+    simulationScenario: scenario,
+    stable,
+    unknownCode,
+    conflictDetected,
     calibrated: Boolean(activeCalibration),
     event: (await listEvents(businessId)).find(e => e.id === createdEvent.id)
   };
@@ -408,8 +509,20 @@ async function reviewEvent(businessId, eventId, actorUser, payload) {
       action: 'REJECT_IOT_EVENT',
       entityType: 'device_event',
       entityId: event.id,
-      afterData: { eventCode: event.event_code, notes: payload.notes || '' }
+      afterData: { eventCode: event.event_code, origin: event.event_origin || 'simulation', notes: payload.notes || '' }
     });
+
+    await models.Alert.update(
+      { status: 'resolved', resolved_by: actorUser.id, resolved_at: new Date() },
+      {
+        where: {
+          business_id: businessId,
+          alert_type: 'iot_review',
+          status: 'active',
+          message: { [Op.like]: `%${event.event_code}%` }
+        }
+      }
+    );
 
     return {
       stockModified: false,
@@ -432,7 +545,7 @@ async function reviewEvent(businessId, eventId, actorUser, payload) {
     type: movementType,
     quantity,
     source: 'iot',
-    reason: `Evento IoT ${event.event_code} aprobado por ${actorUser.fullName}`,
+    reason: `Evento IoT ${event.event_code} [${event.event_origin || 'simulation'}] aprobado por ${actorUser.fullName}`,
     referenceCode: event.event_code,
     notes: payload.notes || event.camera_evidence_note || '',
     idempotencyKey: `iot-approve-${event.id}`
@@ -447,7 +560,14 @@ async function reviewEvent(businessId, eventId, actorUser, payload) {
 
   await models.Alert.update(
     { status: 'resolved', resolved_by: actorUser.id, resolved_at: new Date() },
-    { where: { business_id: businessId, alert_type: 'iot_review', status: 'active' } }
+    {
+      where: {
+        business_id: businessId,
+        alert_type: 'iot_review',
+        status: 'active',
+        message: { [Op.like]: `%${event.event_code}%` }
+      }
+    }
   );
 
   return {

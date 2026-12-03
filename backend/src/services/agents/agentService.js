@@ -3,7 +3,7 @@ const AppError = require('../../utils/AppError');
 const catalogService = require('../inventory/catalogService');
 const movementService = require('../inventory/movementService');
 const operationsService = require('../operationsService');
-const { invokeModel, redactPII } = require('./aiProviderAdapter');
+const { getAiRuntimeConfig, invokeModel, redactPII } = require('./aiProviderAdapter');
 
 const AGENT_DEFINITIONS = [
   {
@@ -93,9 +93,15 @@ function getAgentDefinition(code) {
 }
 
 function listAgentsForUser(user) {
+  const aiCfg = getAiRuntimeConfig();
   return AGENT_DEFINITIONS.map(agent => ({
     ...agent,
-    authorized: agent.allowedRoles.includes(user.role)
+    objective: agent.summary,
+    requiresHumanApproval: ['AG-03', 'AG-04', 'AG-07'].includes(agent.code),
+    authorized: agent.allowedRoles.includes(user.role),
+    aiEnabled: aiCfg.enabled,
+    generativeConfigured: aiCfg.generativeConfigured,
+    executionMode: aiCfg.generativeConfigured ? 'provider' : 'rules_engine'
   }));
 }
 
@@ -305,10 +311,13 @@ async function buildDeterministicContextAndFallback(agent, businessId, user, pro
 
     const pending = events.filter(e => e.status === 'pending_review');
     const contextData = {
+      hardwareStatus: 'pending_physical_hardware',
       devicesCount: devices.length,
       pendingEvents: pending.map(e => ({
         eventCode: e.event_code,
-        product: e.product?.name,
+        origin: e.event_origin || 'simulation',
+        simulationScenario: e.simulation_scenario || null,
+        product: e.product?.name || 'No identificado',
         weightDeltaKg: Number(e.weight_delta_kg || 0),
         estimatedUnits: e.estimated_units,
         confidence: Number(e.confidence || 0)
@@ -318,7 +327,7 @@ async function buildDeterministicContextAndFallback(agent, businessId, user, pro
     const lines = pending
       .map(
         e =>
-          `- **${e.event_code}** (${e.product?.name || 'Sin producto'}): variación **${e.weight_delta_kg} kg** · estimado **${e.estimated_units} u.** · confianza **${Math.round(Number(e.confidence) * 100)}%**`
+          `- **${e.event_code}** [${e.event_origin || 'simulation'}] (${e.product?.name || 'Sin producto'}): variación **${e.weight_delta_kg} kg** · estimado **${e.estimated_units ?? 0} u.** · confianza **${Math.round(Number(e.confidence) * 100)}%**`
       )
       .join('\n');
 
@@ -399,10 +408,21 @@ async function runAgent(businessId, user, agentCode, prompt) {
     tokens_used: llmResult.tokensUsed
   });
 
+  const recommendations = llmResult.content
+    .split('\n')
+    .map(l => l.trim())
+    .filter(l => l.startsWith('- ') || /^\d+\.\s/.test(l))
+    .map(l => l.replace(/^(-\s+|\d+\.\s+)/, '').replace(/\*\*/g, ''));
+
   return {
     runId: runRecord.id,
     agentCode: agent.code,
     agentName: agent.name,
+    origin: llmResult.origin,
+    source: llmResult.origin === 'provider' ? llmResult.provider : 'rules_engine',
+    aiEnabled: llmResult.aiEnabled,
+    generativeConfigured: llmResult.generativeConfigured,
+    usedExternalLlm: llmResult.usedExternalLlm,
     provider: llmResult.provider,
     model: llmResult.model,
     status: llmResult.status,
@@ -413,6 +433,11 @@ async function runAgent(businessId, user, agentCode, prompt) {
     proposedItems: proposedItems || [],
     limitation: llmResult.limitation,
     response: llmResult.content,
+    output: {
+      summary: llmResult.content,
+      recommendations,
+      metrics: contextData
+    },
     createdAt: runRecord.createdAt || runRecord.created_at
   };
 }
@@ -435,9 +460,11 @@ async function listAgentRuns(businessId, user, agentCode = null) {
     id: r.id,
     agentCode: r.agent_code,
     userName: r.user?.full_name || 'Usuario',
+    origin: r.status === 'completed' ? 'provider' : 'rules_engine',
     provider: r.provider,
     model: r.model,
     inputSummary: r.input_summary,
+    promptExcerpt: r.input_summary,
     outputSummary: r.output_summary,
     status: r.status,
     latencyMs: r.latency_ms,

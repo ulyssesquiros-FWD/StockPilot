@@ -39,9 +39,40 @@ export default function SmartWarehousePage() {
   const [loading, setLoading] = useState(true);
   const [simModalOpen, setSimModalOpen] = useState(false);
   const [simDeviceCode, setSimDeviceCode] = useState('ESP32-BODEGA-01');
-  const [simWeight, setSimWeight] = useState('2.200');
-  const [simNote, setSimNote] = useState('Simulación piloto de retiro en estante A-101');
+  const [simScenario, setSimScenario] = useState('stable_exit');
+  const [simWeight, setSimWeight] = useState('2.100');
+  const [simQr, setSimQr] = useState('SP-PROD-00128');
+  const [simNote, setSimNote] = useState('[SIMULACIÓN] Retiro estable en estante A-101');
   const [sending, setSending] = useState(false);
+
+  const handleScenarioChange = (scenario) => {
+    setSimScenario(scenario);
+    if (scenario === 'stable_exit') {
+      setSimWeight('2.100');
+      setSimQr('SP-PROD-00128');
+      setSimNote('[SIMULACIÓN] Retiro estable detectado en estante A-101');
+    } else if (scenario === 'stable_entry') {
+      setSimWeight('2.700');
+      setSimQr('SP-PROD-00128');
+      setSimNote('[SIMULACIÓN] Ingreso estable detectado en estante A-101');
+    } else if (scenario === 'unstable_reading') {
+      setSimWeight('2.250');
+      setSimQr('SP-PROD-00128');
+      setSimNote('[SIMULACIÓN] Vibración / lectura inestable en celda HX711');
+    } else if (scenario === 'device_disconnected') {
+      setSimWeight('0.000');
+      setSimQr('');
+      setSimNote('[SIMULACIÓN] Pérdida de señal / dispositivo ESP32 fuera de línea');
+    } else if (scenario === 'unknown_code') {
+      setSimWeight('2.250');
+      setSimQr('QR-DESCONOCIDO-999');
+      setSimNote('[SIMULACIÓN] Código QR desconocido no registrado en catálogo');
+    } else if (scenario === 'reading_conflict') {
+      setSimWeight('2.100');
+      setSimQr('SP-PROD-00126');
+      setSimNote('[SIMULACIÓN] Conflicto entre código visual y producto calibrado');
+    }
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -65,11 +96,16 @@ export default function SmartWarehousePage() {
     try {
       await iotService.simulateEvent({
         deviceCode: simDeviceCode,
+        origin: 'simulation',
+        simulationScenario: simScenario,
         weightValueKg: Number(simWeight),
-        cameraEvidenceNote: simNote,
-        visualConfidence: 0.94
+        ...(simScenario === 'unstable_reading'
+          ? { readings: [Number(simWeight) - 0.08, Number(simWeight), Number(simWeight) + 0.09] }
+          : {}),
+        ...(simQr.trim() ? { qrDetected: simQr.trim() } : {}),
+        cameraEvidenceNote: simNote
       });
-      notifySuccess('Lectura piloto enviada como evento pendiente de revisión humana.');
+      notifySuccess('Evento simulado (origin: simulation) registrado como pendiente de revisión humana.');
       setSimModalOpen(false);
       await loadData();
     } catch (err) {
@@ -89,9 +125,12 @@ export default function SmartWarehousePage() {
     <div>
       <div className="page-header">
         <div className="page-header-info">
-          <h1>Bodega Inteligente (Piloto IoT ESP32 + HX711)</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <h1>Bodega Inteligente (Piloto IoT ESP32 + HX711)</h1>
+            <span className="badge badge-warning">MODO SIMULACIÓN · HARDWARE FÍSICO PENDIENTE</span>
+          </div>
           <p className="text-secondary">
-            Monitoreo por peso y evidencia visual con confirmación humana obligatoria antes de impactar Kardex.
+            Monitoreo por peso y evidencia visual con confirmación humana obligatoria antes de impactar Kardex. Todo evento simulado se etiqueta como <code>simulation</code>.
           </p>
         </div>
         <div className="page-header-actions">
@@ -177,8 +216,9 @@ export default function SmartWarehousePage() {
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '13px' }}>
-                      {ev.eventCode} · {ev.deviceCode}
+                    <div style={{ fontWeight: 700, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <span>{ev.eventCode} · {ev.deviceCode}</span>
+                      <span className="badge badge-neutral">{ev.origin || 'simulation'}</span>
                     </div>
                     <div className="text-secondary">
                       {ev.productName} · Δ Peso: {ev.weightDeltaKg ?? 0} kg ({ev.estimatedUnits ?? 0} uds est.)
@@ -217,8 +257,23 @@ export default function SmartWarehousePage() {
             </select>
           </div>
           <div className="form-group">
-            <label className="form-label" htmlFor="sim-w">Peso medido estabilizado (kg)</label>
+            <label className="form-label" htmlFor="sim-scenario">Escenario de simulación</label>
+            <select id="sim-scenario" className="form-select" value={simScenario} onChange={(e) => handleScenarioChange(e.target.value)}>
+              <option value="stable_exit">Lectura estable · Posible salida</option>
+              <option value="stable_entry">Lectura estable · Posible entrada</option>
+              <option value="unstable_reading">Lectura inestable (alta dispersión HX711)</option>
+              <option value="device_disconnected">Dispositivo desconectado / fuera de línea</option>
+              <option value="unknown_code">Código QR / barras desconocido</option>
+              <option value="reading_conflict">Conflicto entre peso calibrado y código visual</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="sim-w">Peso medido (kg)</label>
             <input id="sim-w" type="number" step="0.001" className="form-input" value={simWeight} onChange={(e) => setSimWeight(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="sim-qr">Código QR detectado (opcional)</label>
+            <input id="sim-qr" type="text" className="form-input" value={simQr} onChange={(e) => setSimQr(e.target.value)} placeholder="Ej. SP-PROD-00128" />
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="sim-note">Evidencia de cámara / nota</label>

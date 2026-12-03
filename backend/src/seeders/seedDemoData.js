@@ -679,7 +679,9 @@ async function seedDemoData() {
     estimated_units: 2,
     barcode: '7501234567890',
     qr_detected: 'SP-PROD-00128',
-    camera_evidence_note: 'QR coincidente detectado en Estantería A · Compartimento 01',
+    camera_evidence_note: '[SIMULACIÓN] QR coincidente detectado en Estantería A · Compartimento 01',
+    event_origin: 'simulation',
+    simulation_scenario: 'stable_exit',
     confidence: 0.94,
     status: 'pending_review',
     captured_at: new Date()

@@ -1,7 +1,3 @@
-process.env.NODE_ENV = 'test';
-process.env.DB_DIALECT = 'sqlite';
-process.env.DB_STORAGE = ':memory:';
-
 const models = require('../models');
 const { resetAndSeedTestDatabase } = require('./helpers/testDb');
 

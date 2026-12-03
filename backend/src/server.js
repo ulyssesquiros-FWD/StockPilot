@@ -4,6 +4,7 @@ const logger = require('./utils/logger');
 const createApp = require('./app');
 
 async function startServer() {
+  env.assertProductionSecurity();
   const app = createApp();
 
   try {
