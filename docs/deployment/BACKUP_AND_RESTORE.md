@@ -85,4 +85,11 @@ El **2026-12-01** se ejecutó una prueba real completa de respaldo y restauraci�
 | `device_events` | `2` | `2` | **Exacta** |
 | `audit_logs` | `5` | `5` | **Exacta** |
 
-- **Resultado oficial:** **`allCountsMatch: true` (Validado)**; `stockpilot_db` permaneció completamente intacta.
+- **Resultado oficial (2026-12-01):** **`allCountsMatch: true` (Validado)**; `stockpilot_db` permaneció completamente intacta.
+
+### 4.1 Re-verificación Post-Integración en `develop` (2026-12-03)
+- Se re-ejecutó la prueba real completa `stockpilot_db` → `stockpilot_restore_verify_db` tras integrar PR #4, PR #6 y la optimización frontend:
+  - `mysqldump.exe`: **`256 ms`**, **`71,946 bytes`**.
+  - Restauración `mysql.exe`: **`1,675 ms`**.
+  - Coincidencia verificada: **`27 / 27` tablas** (`allCountsMatch: true`: `businesses=2`, `users=7`, `roles=5`, `products=9`, `inventory_balances=9`, `inventory_movements=5`, `alerts=5`, `iot_devices=3`, `device_events=2`, `audit_logs=17`, `sequelizemeta=4`).
+  - Base temporal eliminada y archivo `.sql` borrado fuera del repositorio Git; `stockpilot_db` intacta.

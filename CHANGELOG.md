@@ -1,0 +1,39 @@
+# Changelog — StockPilot
+
+Todos los cambios relevantes de StockPilot se documentan en este archivo siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico](https://semver.org/lang/es/).
+
+---
+
+## [1.1.0] - 2026-12-03 (Release Candidate)
+
+### Agregado
+- **Suites de integración QA contra MySQL 9.3.0 real (`stockpilot_test_db`):**
+  - `qa_roles_and_multitenant.integration.test.js` (matriz de 5 roles + 15 bloqueos `403` para `auditor` + aislamiento multiempresa).
+  - `qa_inventory_mysql_transactions.integration.test.js` (concurrencia InnoDB, idempotencia, traslados y rollback atómico).
+  - `qa_ai_agents.integration.test.js` (validación individual de los 8 agentes `AG-01`..`AG-08` bajo `AI_ENABLED=false`).
+  - `qa_external_integrations.integration.test.js` (BCCR XML 317/318, caché, fallbacks, Open Food Facts y validación estructural n8n).
+  - `qa_iot_simulation.integration.test.js` (6 escenarios simulados con `origin: "simulation"`, aprobación humana -> Kardex y `AG-07`).
+  - `qa_governance_security.integration.test.js` (Ley N.° 8968, anonimización PII, revocación JWT, resiliencia SQLi y guardas de producción).
+- **Prueba de regresión frontend de logos restaurados:** `src/tests/visualQaAndLogos.test.jsx`.
+- **Migración incremental IoT:** `backend/migrations/202611300001-add-iot-simulation-metadata.js` (`event_origin`, `simulation_scenario` en `device_events`).
+- **Guardas de seguridad en producción:** `env.assertProductionSecurity()`, bloqueo del seeder demo en `NODE_ENV=production` y ocultamiento automático de botones demo en `LoginPage.jsx` para builds `PROD`.
+- **Documentación completa QA y Despliegue:** `GITHUB_FINAL_INTEGRATION.md`, `PERFORMANCE_OPTIMIZATION.md`, `FINAL_READINESS_REPORT.md`, `TEST_EXECUTION_REPORT.md`, `BACKUP_AND_RESTORE.md`, `PRODUCTION_READINESS.md` y reportes por módulo.
+
+### Optimizado
+- **Rendimiento Frontend (Vite 8 / Rolldown):** División de 33 rutas con `React.lazy` + `Suspense`, importación dinámica de `xlsx` en `reportService.js` y agrupación de vendors (`react-vendor`, `xlsx-vendor`, `icons-vendor`):
+  - Entry JS principal reducido de `1,092.39 kB` (`320.02 kB` gzip) a **`86.18 kB`** (`23.32 kB` gzip).
+  - Carga JS inicial en `/login` reducida en **-65.1 %** (`381.01 kB` / `118.65 kB` gzip) y **0 advertencias** de chunks > 500 kB.
+
+### Corregido
+- **Logos originales restaurados (PR #4):** Restauradas referencias exactas de `LogoFull` y `LogoIsotype` en `AuthLayout.jsx`, `Sidebar.jsx` y `DashboardLayout.jsx` sin modificar el diseño.
+- **MySQL 9.3.0 / InnoDB:** Corregida visibilidad transaccional en `operationsService.createReplenishmentOrder`, eliminada anulación fija `DB_DIALECT=sqlite` en 6 suites backend y configurado `testTimeout: 30000`.
+- **Race condition en documentos legales:** `governanceService.getActiveLegalDocument` consulta primero en solo lectura antes de invocar `seedLegalDocuments()`.
+- **DTOs Frontend ↔ Backend:** Alineados 8 agentes IA (`AI_ENABLED=false`, `origin: "rules_engine"`, `ProductFormPage.jsx` `AG-05` → `AG-04`), Open Food Facts (`res.data` vs `res.suggestion`), BCCR (eliminado falso positivo `isLive: true`) e historial de calibración IoT (`SensorCalibrationPage.jsx`).
+- **Seguridad IoT y n8n:** Exigido permiso `iot:manage`/`iot:review` en simulación IoT autenticada, resolución selectiva de alertas `iot_review` por `event_code`, y corrección/reintentos en `n8n/WF-01..03.json`.
+
+---
+
+## [1.0.0] - 2026-11-30
+
+### Agregado
+- Reconstrucción Full Stack SaaS multiempresa (React + Vite, Express `/api/v1`, Sequelize + MySQL 9.3.0, 26 tablas 3FN, 5 roles RBAC, 44 pantallas basadas en mockups, 8 agentes IA, BCCR, Open Food Facts, piloto Bodega Inteligente, gobernanza Ley N.° 8968 y 3 workflows n8n) integrada mediante PR #3 y PR #5.
