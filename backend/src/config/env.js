@@ -44,6 +44,15 @@ const env = {
     maxTokens: parseIntOr(process.env.AI_MAX_TOKENS, 800),
     maxConcurrent: parseIntOr(process.env.AI_MAX_CONCURRENT, 3)
   },
+  exchangeRate: {
+    provider: (process.env.EXCHANGE_RATE_PROVIDER || 'paginasweb').trim().toLowerCase(),
+    apiUrl: (process.env.EXCHANGE_RATE_API_URL || 'https://tipodecambio.paginasweb.cr/api').trim(),
+    referenceApiUrl: (process.env.EXCHANGE_RATE_REFERENCE_API_URL || 'https://api.frankfurter.dev/v2').trim(),
+    timeoutMs: parseIntOr(process.env.EXCHANGE_RATE_TIMEOUT_MS, 8000),
+    cacheTtlMinutes: parseIntOr(process.env.EXCHANGE_RATE_CACHE_TTL_MINUTES, 60),
+    allowReferenceRate: process.env.EXCHANGE_RATE_ALLOW_REFERENCE_RATE !== 'false',
+    maxRetries: parseIntOr(process.env.EXCHANGE_RATE_MAX_RETRIES, 1)
+  },
   bccr: {
     email: process.env.BCCR_EMAIL || '',
     token: process.env.BCCR_TOKEN || '',
