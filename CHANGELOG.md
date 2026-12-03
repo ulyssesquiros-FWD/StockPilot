@@ -4,16 +4,16 @@ Todos los cambios relevantes de StockPilot se documentan en este archivo siguien
 
 ---
 
-## [1.2.0-rc] - 2026-12-03 (Integración DeepSeek Real)
+## [1.2.0] - 2026-12-03 (Integración DeepSeek Real y Cierre de Producción)
 
 ### Agregado
-- **Integración real de DeepSeek (`deepseek-flash`) en `backend/src/services/agents/aiProviderAdapter.js`:**
+- **Integración real de DeepSeek (`deepseek-flash`) en `backend/src/services/agents/aiProviderAdapter.js` (PR #8):**
   - Compatibilidad con `POST https://api.deepseek.com/chat/completions`, autenticación `Bearer` solo en backend y `thinking: { type: "disabled" }` para modelos no-reasoner.
   - Controles de costo y resiliencia: `aiRateLimiter` (`30 req / 15 min`), semáforo `AI_MAX_CONCURRENT`, deduplicación de solicitudes idénticas en vuelo, clasificación de errores `401/403`, `402`, `429`, `5xx`, timeout y red con reintentos estrictamente acotados (0 en auth/cuota, máx. 1 en transitorios) y fallback seguro a `rules_engine`.
   - Endpoint público no sensible `GET /api/v1/agents/status` y utilidad `testProviderConnection()`.
-- **Suite de integración `backend/src/tests/qa_deepseek_provider.integration.test.js`** (validada contra MySQL 9.3.0 real).
-- **Centro de IA en frontend (`AIAgentsCenterPage.jsx`, `AIAgentDetailPage.jsx`, `aiService.js`):** muestra proveedor activo, modelo, origen (`provider` vs `rules_engine`), consumo de tokens, latencia y avisos de fallback sin alterar el diseño.
-- **Documentación v1.2:** `docs/qa/DEEPSEEK_INTEGRATION_REPORT.md` y `docs/qa/AI_AGENTS_LIVE_VALIDATION.md` con evidencia real de los 8 agentes (`AG-01`..`AG-08`).
+- **Suite de integración `backend/src/tests/qa_deepseek_provider.integration.test.js`** (validada contra MySQL 9.3.0 real; total **15 suites / 48 pruebas backend**).
+- **Centro de IA en frontend (`AIAgentsCenterPage.jsx`, `AIAgentDetailPage.jsx`, `aiService.js`):** muestra proveedor activo, modelo, origen (`provider` vs `rules_engine`), consumo de tokens, latencia y avisos de fallback sin alterar el diseño ni los logos restaurados.
+- **Documentación v1.2:** `docs/qa/DEEPSEEK_INTEGRATION_REPORT.md` y `docs/qa/AI_AGENTS_LIVE_VALIDATION.md` con evidencia real de los 8 agentes (`AG-01`..`AG-08`, `8/8 origin: "provider"`).
 
 ### Corregido
 - **Redacción PII en `aiProviderAdapter.js`:** corregido falso positivo que redactaba fechas ISO (`YYYY-MM-DD`) como `[PHONE_REDACTED]`, manteniendo redacción estricta de teléfonos, correos, tokens `Bearer` y claves `sk-*`.
@@ -23,14 +23,34 @@ Todos los cambios relevantes de StockPilot se documentan en este archivo siguien
 
 ## [1.1.0] - 2026-12-03 (QA, Optimización y Estabilización)
 
-### Agregado / Corregido
-- Integrados **PR #4** (restauración de logos originales) y **PR #6** (estabilización QA, MySQL 9.3.0, guardas de producción, simulador IoT `origin: "simulation"`, gobernanza y backups verificados) en `develop`.
-- Optimización de bundle Vite (`React.lazy`, `Suspense`, `import('xlsx')` dinámico y code-splitting de vendors): reducción de `-65.1 %` en carga JS inicial de `/login` y `0` advertencias > 500 kB.
-- Candidata `release/v1.1.0` publicada en **PR #7** hacia `main` (5/5 checks PASS).
+### Agregado
+- **Suites de integración QA contra MySQL 9.3.0 real (`stockpilot_test_db`) (PR #6, PR #7):**
+  - `qa_roles_and_multitenant.integration.test.js` (matriz de 5 roles + 15 bloqueos `403` para `auditor` + aislamiento multiempresa).
+  - `qa_inventory_mysql_transactions.integration.test.js` (concurrencia InnoDB, idempotencia, traslados y rollback atómico).
+  - `qa_ai_agents.integration.test.js` (validación individual de los 8 agentes `AG-01`..`AG-08` bajo `AI_ENABLED=false`).
+  - `qa_external_integrations.integration.test.js` (BCCR XML 317/318, caché, fallbacks, Open Food Facts y validación estructural n8n).
+  - `qa_iot_simulation.integration.test.js` (6 escenarios simulados con `origin: "simulation"`, aprobación humana -> Kardex y `AG-07`).
+  - `qa_governance_security.integration.test.js` (Ley N.° 8968, anonimización PII, revocación JWT, resiliencia SQLi y guardas de producción).
+- **Prueba de regresión frontend de logos restaurados:** `src/tests/visualQaAndLogos.test.jsx`.
+- **Migración incremental IoT:** `backend/migrations/202611300001-add-iot-simulation-metadata.js` (`event_origin`, `simulation_scenario` en `device_events`).
+- **Guardas de seguridad en producción:** `env.assertProductionSecurity()`, bloqueo del seeder demo en `NODE_ENV=production` y ocultamiento automático de botones demo en `LoginPage.jsx` para builds `PROD`.
+- **Documentación completa QA y Despliegue:** `GITHUB_FINAL_INTEGRATION.md`, `PERFORMANCE_OPTIMIZATION.md`, `FINAL_READINESS_REPORT.md`, `TEST_EXECUTION_REPORT.md`, `BACKUP_AND_RESTORE.md`, `PRODUCTION_READINESS.md` y reportes por módulo.
+
+### Optimizado
+- **Rendimiento Frontend (Vite 8 / Rolldown):** División de 33 rutas con `React.lazy` + `Suspense`, importación dinámica de `xlsx` en `reportService.js` y agrupación de vendors (`react-vendor`, `xlsx-vendor`, `icons-vendor`):
+  - Entry JS principal reducido de `1,092.39 kB` (`320.02 kB` gzip) a **`86.43 kB`** (`23.40 kB` gzip).
+  - Carga JS inicial en `/login` reducida en **-65.1 %** (`381.01 kB` / `118.65 kB` gzip) y **0 advertencias** de chunks > 500 kB.
+
+### Corregido
+- **Logos originales restaurados (PR #4):** Restauradas referencias exactas de `LogoFull` y `LogoIsotype` en `AuthLayout.jsx`, `Sidebar.jsx` y `DashboardLayout.jsx` sin modificar el diseño.
+- **MySQL 9.3.0 / InnoDB:** Corregida visibilidad transaccional en `operationsService.createReplenishmentOrder`, eliminada anulación fija `DB_DIALECT=sqlite` en 6 suites backend y configurado `testTimeout: 30000`.
+- **Race condition en documentos legales:** `governanceService.getActiveLegalDocument` consulta primero en solo lectura antes de invocar `seedLegalDocuments()`.
+- **DTOs Frontend ↔ Backend:** Alineados 8 agentes IA (`ProductFormPage.jsx` `AG-05` → `AG-04`), Open Food Facts (`res.data` vs `res.suggestion`), BCCR (eliminado falso positivo `isLive: true`) e historial de calibración IoT (`SensorCalibrationPage.jsx`).
+- **Seguridad IoT y n8n:** Exigido permiso `iot:manage`/`iot:review` en simulación IoT autenticada, resolución selectiva de alertas `iot_review` por `event_code`, y corrección/reintentos en `n8n/WF-01..03.json`.
 
 ---
 
 ## [1.0.0] - 2026-11-30
 
 ### Agregado
-- Reconstrucción Full Stack SaaS multiempresa (React + Vite, Express `/api/v1`, Sequelize + MySQL 9.3.0, 26 tablas 3FN, 5 roles RBAC, 44 pantallas, 8 agentes IA, BCCR, Open Food Facts, piloto Bodega Inteligente, gobernanza Ley N.° 8968 y 3 workflows n8n) integrada en `main` (PR #3 y PR #5).
+- Reconstrucción Full Stack SaaS multiempresa (React + Vite, Express `/api/v1`, Sequelize + MySQL 9.3.0, 26 tablas 3FN, 5 roles RBAC, 44 pantallas basadas en mockups, 8 agentes IA, BCCR, Open Food Facts, piloto Bodega Inteligente, gobernanza Ley N.° 8968 y 3 workflows n8n) integrada en `main` mediante PR #3 y PR #5.

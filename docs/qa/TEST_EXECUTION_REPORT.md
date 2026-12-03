@@ -1,8 +1,8 @@
-# Reporte de Ejecución de Pruebas — StockPilot v1.2 (DeepSeek Live Integration)
+# Reporte de Ejecución de Pruebas — StockPilot v1.2.0 (DeepSeek Live Integration)
 
 - **Fecha de corrida final:** 2026-12-03
-- **Rama verificada:** `feature/deepseek-live-integration` (creada desde `develop`)
-- **Base de datos de pruebas automatizadas:** MySQL `9.3.0` (`stockpilot_test_db`; `stockpilot_db` verificada intacta)
+- **Ramas verificadas:** `feature/deepseek-live-integration` (PR #8 `MERGED`), `develop`, `release/v1.1.0` (PR #7 `MERGED`) y `release/v1.2.0`
+- **Base de datos de pruebas automatizadas:** MySQL `9.3.0` (`127.0.0.1:3306`, base aislada `stockpilot_test_db`; `stockpilot_db` verificada intacta)
 - **Proveedor IA probado en vivo:** DeepSeek (`deepseek-flash`, `https://api.deepseek.com/chat/completions`)
 
 ---
@@ -18,8 +18,9 @@
 | **DeepSeek API en vivo (ping único)** | `POST https://api.deepseek.com/chat/completions` (`deepseek-flash`) | `connected: true`, `origin: "provider"`, `77` tokens | **PASS** | `714 ms` |
 | **8 Agentes IA en vivo con DeepSeek** | `AG-01`..`AG-08` sobre `stockpilot_test_db` (`thinking: disabled`) | **8 / 8 `origin: "provider"`** · `4,992` tokens totales | **PASS** | `406–676 ms/agente` |
 | **Smoke Full-Stack en vivo (`5173 → 4000 → MySQL`)** | Vite dev proxy + Express + `stockpilot_db` (`AI_ENABLED=true`) | `/`, `/favicon.svg`, `/api/v1/health`, 5 roles (`aiMode: "provider"`), aislamiento Tenant B | **PASS** | `< 2 s` |
-| **Open Food Facts en vivo** | Consulta real `world.openfoodfacts.org/api/v2` | 3 códigos (2 hits, 1 inexistente) | **PASS** | `177–852 ms` |
+| **Open Food Facts en vivo** | Consulta real `world.openfoodfacts.org/api/v2` | 3 códigos (2 encontrados, 1 inexistente) | **PASS** | `177–852 ms` |
 | **Backup y restauración MySQL 9.3.0** | `mysqldump.exe` + `mysql.exe` en BD temporal | `27/27` tablas · `allCountsMatch: true` | **PASS** | `256 ms` / `1,675 ms` |
+| **GitHub Actions (PR #4, PR #6, PR #7, PR #8)** | `CI Pipeline` + `Automated Tests` | **5 / 5 checks en verde** en todos los PR | **PASS** | `15 s–1 m 20 s` |
 
 - **Total de pruebas automatizadas aprobadas:** **26 / 26 suites · 122 / 122 pruebas (100 % en verde)**.
 
@@ -50,4 +51,4 @@
 1. **BCCR oficial en vivo (`gee.bccr.fi.cr`):** Pendiente de credenciales `BCCR_EMAIL` y `BCCR_TOKEN`.
 2. **Hardware físico Bodega Inteligente (ESP32, HX711, celda de carga, cámara):** Pendiente de recepción física de componentes (`origin: "simulation"` validado).
 3. **Ejecución en vivo en servidor n8n con SMTP:** Pendiente de aprovisionamiento de instancia n8n y credenciales SMTP.
-4. **Inspección visual interactiva en Google Chrome:** Bloqueada en el equipo local por ausencia de `DevToolsActivePort`.
+4. **Inspección visual interactiva en Google Chrome:** Bloqueada en el equipo local por ausencia de `DevToolsActivePort` (`ENOENT`). Compensada con smoke full-stack en vivo (`http://localhost:5173` → proxy `/api/v1` → `http://localhost:4000` → MySQL `stockpilot_db`) y pruebas RTL/DOM.
