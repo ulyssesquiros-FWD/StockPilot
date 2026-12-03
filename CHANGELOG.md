@@ -4,6 +4,20 @@ Todos los cambios relevantes de StockPilot se documentan en este archivo siguien
 
 ---
 
+## [1.3.0-rc] - 2026-12-03 (Arquitectura Multi-Proveedor de Tipo de Cambio USD/CRC)
+
+### Agregado
+- **Arquitectura desacoplada de tipo de cambio (`backend/src/services/integrations/exchangeRates/`):**
+  - `PaginasWebProvider.js` (fuente principal compra/venta e histórico `/api/dd/mm/yyyy`, sin API Key), `FrankfurterProvider.js` (`https://api.frankfurter.dev/v2/rate/USD/CRC` exclusivamente para `referenceRate`, nunca compra/venta), `BccrProvider.js` (preserva adaptador oficial BCCR con decodificación de entidades XML `&lt;NUM_VALOR&gt;`), `exchangeRateValidator.js`, `exchangeRateNormalizer.js`, `exchangeRateCache.js`, `httpClient.js` y `exchangeRateService.js`.
+  - Migración reversible `202612030001-create-exchange-rates.js` y modelo `ExchangeRate` (`exchange_rates`, historial append-only aislado por `business_id`).
+  - Nuevos endpoints `/api/v1/integrations/exchange-rates`, `/refresh`, `/status`, `/history` y `/historical/:date` con `exchangeRateLimiter`, conservando compatibilidad total en `/api/v1/integrations/bccr` y `/bccr/refresh`.
+  - Suite `qa_exchange_rates_multiprovider.integration.test.js` (15 escenarios obligatorios sobre MySQL 9.3.0; total **16 suites / 53 pruebas backend** y **11 suites / 75 pruebas frontend**).
+
+### Actualizado
+- **Frontend (`BccrExchangePage.jsx`, `currencyService.js`, `integrationService.js`, `ExchangeRateModal.jsx`, `Header.jsx`):** muestra compra, venta, tasa referencial separada, fecha efectiva, proveedor activo, consulta histórica y 5 estados visuales (`Conectado`, `Datos almacenados`, `Información desactualizada`, `Fuente referencial`, `Servicio no disponible`) sin rediseñar la interfaz.
+
+---
+
 ## [1.2.0] - 2026-12-03 (Integración DeepSeek Real y Cierre de Producción)
 
 ### Agregado

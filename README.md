@@ -1,15 +1,15 @@
 # StockPilot · Tu inventario, en control.
 
-Plataforma SaaS multiempresa para gestión inteligente de inventarios diseñada con **React 19 + Vite 8**, **Node.js + Express**, **Sequelize + MySQL (3FN)**, **8 Agentes IA auditables**, **Integraciones externas proxificadas (BCCR / Open Food Facts / DeepSeek)**, **Bodega Inteligente IoT (ESP32 + HX711)**, **Gobernanza Ley N.° 8968** y **Workflows n8n (`WF-01`..`WF-03`)**.
+Plataforma SaaS multiempresa para gestión inteligente de inventarios diseñada con **React 19 + Vite 8**, **Node.js + Express**, **Sequelize + MySQL (3FN)**, **8 Agentes IA auditables**, **Integraciones externas proxificadas (Tipo de Cambio USD/CRC multi-proveedor / Open Food Facts / DeepSeek)**, **Bodega Inteligente IoT (ESP32 + HX711)**, **Gobernanza Ley N.° 8968** y **Workflows n8n (`WF-01`..`WF-03`)**.
 
 ---
 
 ## Arquitectura General
 
 - **Frontend (`src/`)**: React 19 + Vite + CSS Brand System (`#0B1F3A`, `#2563EB`, `#10B981`, `#EAF2FF`, `#17263C`, `#64748B`, `#D99122`, `#D94848`), diseño responsive (`375px`, `768px`, `1280px+`), 44 pantallas implementadas según catálogo oficial.
-- **Backend (`backend/`)**: API REST `/api/v1/*` por capas (rutas, validadores `Zod`, controladores, servicios transaccionales, 26 modelos Sequelize 3NF, migraciones y seeders MySQL).
+- **Backend (`backend/`)**: API REST `/api/v1/*` por capas (rutas, validadores `Zod`, controladores, servicios transaccionales, 28 tablas MySQL 3FN, migraciones y seeders MySQL).
 - **Seguridad y Gobernanza**: Autenticación JWT con revocación `jti`, contraseñas con `bcryptjs`, RBAC de 5 roles (`admin`, `manager`, `operator`, `purchasing`, `auditor`), aislamiento estricto por empresa (`req.tenantId`), protección anti-negativos y concurrencia (`LOCK.UPDATE` + `version` + `idempotencyKey`), bitácora `audit_logs` y flujo de eliminación de cuenta en 5 pasos (Ley N.° 8968 CR).
-- **IA, Integraciones & IoT**: 8 agentes (`AG-01`..`AG-08`) con redacción PII y fallback SQL determinista; proxy BCCR (WS 317/318) y Open Food Facts v2 sin secretos en navegador; piloto ESP32 + HX711 + firmware `.ino` con revisión humana (`pending_review`).
+- **IA, Integraciones & IoT**: 8 agentes (`AG-01`..`AG-08`) con redacción PII y fallback SQL determinista; arquitectura multi-proveedor de tipo de cambio USD/CRC (`PaginasWeb` compra/venta + respaldo MySQL `exchange_rates` + `Frankfurter v2` solo referencial + adaptador `BCCR` preservado) y Open Food Facts v2 sin secretos en navegador; piloto ESP32 + HX711 + firmware `.ino` con revisión humana (`pending_review`).
 
 ---
 
@@ -65,10 +65,10 @@ npm run dev
 # Linting frontend (0 errores)
 npm run lint
 
-# Pruebas unitarias y componentes React (10 suites / 70 tests)
+# Pruebas unitarias y componentes React (11 suites / 75 tests)
 npm test -- --watchAll=false
 
-# Pruebas de integración backend (8 suites / 21 tests — SQLite in-memory por defecto)
+# Pruebas de integración backend (16 suites / 53 tests contra MySQL 9.3.0)
 npm --prefix backend test
 
 # Suite completa (Frontend + Backend)
