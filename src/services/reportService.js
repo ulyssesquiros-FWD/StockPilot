@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import apiClient from './api';
 
 export const reportService = {
@@ -24,7 +23,8 @@ export const reportService = {
     };
   },
 
-  exportToExcel(analytics) {
+  async exportToExcel(analytics) {
+    const XLSX = await import('xlsx');
     const products = analytics?.products || [];
     const movements = analytics?.movements || [];
 
