@@ -22,6 +22,7 @@ const SensorCalibration = require('./SensorCalibration')(sequelize);
 const DeviceEvent = require('./DeviceEvent')(sequelize);
 const AiAgentRun = require('./AiAgentRun')(sequelize);
 const ExternalApiLog = require('./ExternalApiLog')(sequelize);
+const ExchangeRate = require('./ExchangeRate')(sequelize);
 const AuditLog = require('./AuditLog')(sequelize);
 const LegalDocumentVersion = require('./LegalDocumentVersion')(sequelize);
 const ConsentRecord = require('./ConsentRecord')(sequelize);
@@ -132,6 +133,9 @@ AiAgentRun.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 Business.hasMany(ExternalApiLog, { foreignKey: 'business_id', as: 'externalApiLogs' });
 ExternalApiLog.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 
+Business.hasMany(ExchangeRate, { foreignKey: 'business_id', as: 'exchangeRates' });
+ExchangeRate.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
 Business.hasMany(AuditLog, { foreignKey: 'business_id', as: 'auditLogs' });
 AuditLog.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 User.hasMany(AuditLog, { foreignKey: 'user_id', as: 'auditLogs' });
@@ -174,6 +178,7 @@ module.exports = {
   DeviceEvent,
   AiAgentRun,
   ExternalApiLog,
+  ExchangeRate,
   AuditLog,
   LegalDocumentVersion,
   ConsentRecord,

@@ -195,8 +195,8 @@ export default function Header({ onMenuClick, onOpenAI }) {
           type="button"
           onClick={() => setShowExchangeModal(true)}
           className="btn-ghost header-desktop-meta"
-          title="Tipo de cambio oficial BCCR (USD/CRC)"
-          aria-label="Consultar tipo de cambio BCCR"
+          title="Tipo de cambio USD/CRC"
+          aria-label="Consultar tipo de cambio USD/CRC"
           style={{
             display: 'flex',
             alignItems: 'center',

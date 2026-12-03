@@ -53,9 +53,23 @@ const aiRateLimiter = rateLimit({
   }
 });
 
+const exchangeRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => env.isTest && process.env.FORCE_EXCHANGE_RATE_LIMIT !== 'true',
+  message: {
+    success: false,
+    code: 'EXCHANGE_RATE_LIMIT',
+    message: 'Demasiadas actualizaciones manuales de tipo de cambio. Utilice los datos en caché o espere unos minutos.'
+  }
+});
+
 module.exports = {
   apiRateLimiter,
   authRateLimiter,
   iotRateLimiter,
-  aiRateLimiter
+  aiRateLimiter,
+  exchangeRateLimiter
 };

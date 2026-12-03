@@ -25,6 +25,13 @@ describe('T-07, T-08, T-09 External Integrations & 8 AI Agents', () => {
   });
 
   test('T-07 BCCR & Open Food Facts handle unconfigured/timeout/offline responses safely and log without secrets', async () => {
+    const origFetch = global.fetch;
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ compra: 498.50, venta: 504.75, fecha: '03/12/2026' })
+    }));
+
     const bccrRes = await request(app)
       .get('/api/v1/integrations/bccr')
       .set('Authorization', `Bearer ${adminToken}`);
@@ -33,7 +40,6 @@ describe('T-07, T-08, T-09 External Integrations & 8 AI Agents', () => {
     expect(bccrRes.body.data.buyRate).toBeGreaterThan(0);
 
     // Mock fetch timeout for Open Food Facts
-    const origFetch = global.fetch;
     global.fetch = jest.fn(() => {
       const err = new Error('The operation was aborted');
       err.name = 'AbortError';

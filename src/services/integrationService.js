@@ -10,6 +10,30 @@ export const integrationService = {
     return Array.isArray(items) ? items : [];
   },
 
+  async getExchangeRates({ forceRefresh = false, date = null } = {}) {
+    const params = {};
+    if (forceRefresh) params.refresh = 'true';
+    if (date) params.date = String(date).trim();
+    return await apiClient.get(
+      '/integrations/exchange-rates',
+      Object.keys(params).length > 0 ? params : undefined
+    );
+  },
+
+  async refreshExchangeRates() {
+    return await apiClient.post('/integrations/exchange-rates/refresh', {});
+  },
+
+  async getExchangeRateStatus() {
+    return await apiClient.get('/integrations/exchange-rates/status');
+  },
+
+  async getExchangeRateHistory(params = undefined) {
+    const items = await apiClient.get('/integrations/exchange-rates/history', params);
+    return Array.isArray(items) ? items : [];
+  },
+
+  // Legacy aliases kept for compatibility
   async getBccr(forceRefresh = false) {
     return await apiClient.get('/integrations/bccr', forceRefresh ? { refresh: 'true' } : undefined);
   },

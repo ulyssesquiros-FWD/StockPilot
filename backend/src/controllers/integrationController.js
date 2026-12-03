@@ -1,6 +1,7 @@
 const env = require('../config/env');
 const models = require('../models');
 const bccrService = require('../services/integrations/bccrService');
+const exchangeRateService = require('../services/integrations/exchangeRates/exchangeRateService');
 const openFoodFactsService = require('../services/integrations/openFoodFactsService');
 const { getAiRuntimeConfig } = require('../services/agents/aiProviderAdapter');
 const AppError = require('../utils/AppError');
@@ -13,9 +14,19 @@ async function getStatus(req, res, next) {
       limit: 20
     });
 
-    const latestFor = (provider) => recentLogs.find(l => l.provider === provider) || null;
+    const latestFor = (providers) => {
+      const list = Array.isArray(providers) ? providers : [providers];
+      const lower = list.map(p => String(p).toLowerCase());
+      return recentLogs.find(l => lower.includes(String(l.provider).toLowerCase())) || null;
+    };
 
-    const bccrConfigured = Boolean(env.bccr.email && env.bccr.token);
+    const fxCfg = exchangeRateService.getRuntimeExchangeConfig();
+    const bccrConfigured = bccrService.getBccrRuntimeConfig().configured;
+    const isBccrPrimary = fxCfg.provider === 'bccr';
+    const fxStatus = isBccrPrimary
+      ? (bccrConfigured ? 'connected' : 'fallback_reference')
+      : 'connected';
+
     const aiCfg = getAiRuntimeConfig();
     const aiConfigured = aiCfg.generativeConfigured;
 
@@ -25,11 +36,16 @@ async function getStatus(req, res, next) {
         integrations: [
           {
             code: 'BCCR',
-            name: 'Banco Central de Costa Rica',
-            purpose: 'Tipo de cambio compra / venta USD-CRC',
-            security: 'Token y correo en backend/.env',
-            status: bccrConfigured ? 'connected' : 'fallback_reference',
-            lastLog: latestFor('BCCR')
+            name: isBccrPrimary
+              ? 'Banco Central de Costa Rica (BCCR)'
+              : 'Tipo de Cambio USD/CRC (Multi-proveedor)',
+            purpose: 'Compra, venta y referencia USD-CRC con persistencia en MySQL',
+            security: isBccrPrimary
+              ? 'Token y correo en backend/.env'
+              : `Proveedor principal: ${fxCfg.provider} · Respaldo referencial: ${fxCfg.allowReferenceRate ? 'frankfurter' : 'deshabilitado'}`,
+            provider: fxCfg.provider,
+            status: fxStatus,
+            lastLog: latestFor(['PaginasWeb', 'Frankfurter', 'BCCR', 'MySQLCache'])
           },
           {
             code: 'OFF',
@@ -69,21 +85,28 @@ async function getStatus(req, res, next) {
   }
 }
 
-async function getBccr(req, res, next) {
+async function getExchangeRates(req, res, next) {
   try {
-    const data = await bccrService.getExchangeRate({
+    if (req.query.date) {
+      const historical = await exchangeRateService.getHistoricalRates(String(req.query.date), {
+        businessId: req.tenantId
+      });
+      return res.status(200).json({ success: true, data: historical });
+    }
+
+    const data = await exchangeRateService.getCurrentRates({
       businessId: req.tenantId,
       forceRefresh: req.query.refresh === 'true'
     });
-    res.status(200).json({ success: true, data });
+    return res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);
   }
 }
 
-async function refreshBccr(req, res, next) {
+async function refreshExchangeRates(req, res, next) {
   try {
-    const data = await bccrService.getExchangeRate({
+    const data = await exchangeRateService.getCurrentRates({
       businessId: req.tenantId,
       forceRefresh: true
     });
@@ -91,6 +114,50 @@ async function refreshBccr(req, res, next) {
   } catch (err) {
     next(err);
   }
+}
+
+async function getExchangeRateStatus(req, res, next) {
+  try {
+    const data = await exchangeRateService.getRateStatus({
+      businessId: req.tenantId
+    });
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getExchangeRateHistory(req, res, next) {
+  try {
+    const items = await exchangeRateService.getRateHistory({
+      businessId: req.tenantId,
+      limit: req.query.limit,
+      source: req.query.source
+    });
+    res.status(200).json({ success: true, data: items });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getHistoricalExchangeRate(req, res, next) {
+  try {
+    const data = await exchangeRateService.getHistoricalRates(req.params.date, {
+      businessId: req.tenantId
+    });
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Legacy BCCR route handlers delegated to unified exchangeRateService
+async function getBccr(req, res, next) {
+  return getExchangeRates(req, res, next);
+}
+
+async function refreshBccr(req, res, next) {
+  return refreshExchangeRates(req, res, next);
 }
 
 async function lookupOpenFoodFacts(req, res, next) {
@@ -156,6 +223,11 @@ async function recordN8nWorkflowLog(req, res, next) {
 
 module.exports = {
   getStatus,
+  getExchangeRates,
+  refreshExchangeRates,
+  getExchangeRateStatus,
+  getExchangeRateHistory,
+  getHistoricalExchangeRate,
   getBccr,
   refreshBccr,
   lookupOpenFoodFacts,
