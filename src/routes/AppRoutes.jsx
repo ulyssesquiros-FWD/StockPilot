@@ -1,61 +1,63 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import RoleRoute from './RoleRoute';
 import { useAuth } from '../context/AuthContext';
+import LoadingState from '../components/ui/LoadingState';
 
-// Layouts
+// Layouts (kept eager to prevent layout shell flicker)
 import AuthLayout from '../layouts/AuthLayout';
 import DashboardLayout from '../layouts/DashboardLayout';
 
-// Public & Auth Pages
-import HomePage from '../pages/home/HomePage';
-import LoginPage from '../pages/auth/LoginPage';
-import RegisterPage from '../pages/auth/RegisterPage';
-import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
+// Public & Auth Pages (route-level code splitting)
+const HomePage = lazy(() => import('../pages/home/HomePage'));
+const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
+const RegisterPage = lazy(() => import('../pages/auth/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('../pages/auth/ForgotPasswordPage'));
 
 // Core SaaS Pages
-import DashboardPage from '../pages/dashboard/DashboardPage';
-import ProductsListPage from '../pages/products/ProductsListPage';
-import ProductDetailPage from '../pages/products/ProductDetailPage';
-import ProductFormPage from '../pages/products/ProductFormPage';
-import ScannerPage from '../pages/scanner/ScannerPage';
-import CategoriesPage from '../pages/categories/CategoriesPage';
-import InventoryPage from '../pages/inventory/InventoryPage';
-import MovementsPage from '../pages/movements/MovementsPage';
-import SuppliersPage from '../pages/suppliers/SuppliersPage';
-import ReplenishmentOrdersPage from '../pages/suppliers/ReplenishmentOrdersPage';
-import AlertsPage from '../pages/alerts/AlertsPage';
-import ReportsPage from '../pages/reports/ReportsPage';
+const DashboardPage = lazy(() => import('../pages/dashboard/DashboardPage'));
+const ProductsListPage = lazy(() => import('../pages/products/ProductsListPage'));
+const ProductDetailPage = lazy(() => import('../pages/products/ProductDetailPage'));
+const ProductFormPage = lazy(() => import('../pages/products/ProductFormPage'));
+const ScannerPage = lazy(() => import('../pages/scanner/ScannerPage'));
+const CategoriesPage = lazy(() => import('../pages/categories/CategoriesPage'));
+const InventoryPage = lazy(() => import('../pages/inventory/InventoryPage'));
+const MovementsPage = lazy(() => import('../pages/movements/MovementsPage'));
+const SuppliersPage = lazy(() => import('../pages/suppliers/SuppliersPage'));
+const ReplenishmentOrdersPage = lazy(() => import('../pages/suppliers/ReplenishmentOrdersPage'));
+const AlertsPage = lazy(() => import('../pages/alerts/AlertsPage'));
+const ReportsPage = lazy(() => import('../pages/reports/ReportsPage'));
 
 // AI & Integrations Pages
-import AIAssistantPage from '../pages/ai/AIAssistantPage';
-import AIAgentsCenterPage from '../pages/ai/AIAgentsCenterPage';
-import AIAgentDetailPage from '../pages/ai/AIAgentDetailPage';
-import IntegrationsCenterPage from '../pages/integrations/IntegrationsCenterPage';
-import BccrExchangePage from '../pages/integrations/BccrExchangePage';
-import OpenFoodFactsPage from '../pages/integrations/OpenFoodFactsPage';
+const AIAssistantPage = lazy(() => import('../pages/ai/AIAssistantPage'));
+const AIAgentsCenterPage = lazy(() => import('../pages/ai/AIAgentsCenterPage'));
+const AIAgentDetailPage = lazy(() => import('../pages/ai/AIAgentDetailPage'));
+const IntegrationsCenterPage = lazy(() => import('../pages/integrations/IntegrationsCenterPage'));
+const BccrExchangePage = lazy(() => import('../pages/integrations/BccrExchangePage'));
+const OpenFoodFactsPage = lazy(() => import('../pages/integrations/OpenFoodFactsPage'));
 
 // IoT Smart Warehouse Pages
-import SmartWarehousePage from '../pages/iot/SmartWarehousePage';
-import IoTDevicesPage from '../pages/iot/IoTDevicesPage';
-import IoTEventReviewPage from '../pages/iot/IoTEventReviewPage';
-import SensorCalibrationPage from '../pages/iot/SensorCalibrationPage';
+const SmartWarehousePage = lazy(() => import('../pages/iot/SmartWarehousePage'));
+const IoTDevicesPage = lazy(() => import('../pages/iot/IoTDevicesPage'));
+const IoTEventReviewPage = lazy(() => import('../pages/iot/IoTEventReviewPage'));
+const SensorCalibrationPage = lazy(() => import('../pages/iot/SensorCalibrationPage'));
 
 // Admin & Governance Pages
-import UsersPage from '../pages/users/UsersPage';
-import SettingsPage from '../pages/settings/SettingsPage';
-import UserProfilePage from '../pages/governance/UserProfilePage';
-import PrivacyPolicyPage from '../pages/governance/PrivacyPolicyPage';
-import TermsConditionsPage from '../pages/governance/TermsConditionsPage';
-import AccountDeletionPage from '../pages/governance/AccountDeletionPage';
-import NotFoundPage from '../pages/NotFoundPage';
+const UsersPage = lazy(() => import('../pages/users/UsersPage'));
+const SettingsPage = lazy(() => import('../pages/settings/SettingsPage'));
+const UserProfilePage = lazy(() => import('../pages/governance/UserProfilePage'));
+const PrivacyPolicyPage = lazy(() => import('../pages/governance/PrivacyPolicyPage'));
+const TermsConditionsPage = lazy(() => import('../pages/governance/TermsConditionsPage'));
+const AccountDeletionPage = lazy(() => import('../pages/governance/AccountDeletionPage'));
+const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
 
 export default function AppRoutes() {
   const { isAuthenticated } = useAuth();
 
   return (
-    <Routes>
+    <Suspense fallback={<LoadingState message="Cargando vista de StockPilot..." />}>
+      <Routes>
       {/* Public Home */}
       <Route path="/" element={<HomePage />} />
 
@@ -235,5 +237,6 @@ export default function AppRoutes() {
       <Route path="/404" element={<NotFoundPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
+    </Suspense>
   );
 }
