@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import { canAccessRoute, ROLE_LABELS, normalizeRole } from '../../utils/permissions';
+import LogoFull from '../../assets/brand/LogoFull';
 import Avatar from '../ui/Avatar';
 
 export default function Sidebar({ isOpen, onClose, alertCount = 0 }) {
@@ -133,17 +134,9 @@ export default function Sidebar({ isOpen, onClose, alertCount = 0 }) {
         >
           <div
             onClick={() => navigate('/dashboard')}
-            style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}
+            style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}
           >
-            <span className="sp-brand-mark">S</span>
-            <div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.1 }}>
-                StockPilot
-              </div>
-              <div style={{ fontSize: '10.5px', color: '#94A3B8', fontWeight: 500 }}>
-                Tu inventario, en control.
-              </div>
-            </div>
+            <LogoFull variant="dark" size={32} showTagline={false} />
           </div>
 
           <button

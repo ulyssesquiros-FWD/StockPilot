@@ -5,6 +5,7 @@ import Header from '../components/layout/Header';
 import MobileNavigation from '../components/layout/MobileNavigation';
 import AIChatWidget from '../components/ui/AIChatWidget';
 import Avatar from '../components/ui/Avatar';
+import LogoFull from '../assets/brand/LogoFull';
 import alertService from '../services/alertService';
 import { useAuth } from '../context/AuthContext';
 import { Sparkles } from 'lucide-react';
@@ -58,14 +59,8 @@ export default function DashboardLayout() {
             justifyContent: 'space-between'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }} onClick={() => navigate('/dashboard')}>
-            <span className="sp-brand-mark" style={{ width: '28px', height: '28px', fontSize: '14px' }}>
-              S
-            </span>
-            <div>
-              <div style={{ fontSize: '13.5px', fontWeight: 800, lineHeight: 1.1 }}>StockPilot</div>
-              <div style={{ fontSize: '10px', color: '#94A3B8' }}>Tu inventario, en control.</div>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={() => navigate('/dashboard')}>
+            <LogoFull variant="dark" size={28} showTagline={false} />
           </div>
           <div onClick={() => navigate('/perfil')} style={{ cursor: 'pointer' }}>
             <Avatar src={user?.avatar} name={user?.name || 'Usuario'} size={28} role={user?.role} />

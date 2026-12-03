@@ -1,6 +1,7 @@
 import React from 'react';
 import { Outlet, Link } from 'react-router-dom';
 import { ShieldCheck, Cpu, Radio } from 'lucide-react';
+import LogoFull from '../assets/brand/LogoFull';
 
 export default function AuthLayout() {
   return (
@@ -26,22 +27,10 @@ export default function AuthLayout() {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '12px',
-              textDecoration: 'none',
-              color: '#FFFFFF'
+              textDecoration: 'none'
             }}
           >
-            <span className="sp-brand-mark" style={{ width: '40px', height: '40px', fontSize: '20px' }}>
-              S
-            </span>
-            <div>
-              <div style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.1 }}>
-                StockPilot
-              </div>
-              <div style={{ fontSize: '12px', color: '#94A3B8', fontWeight: 500 }}>
-                Plataforma SaaS Multiempresa
-              </div>
-            </div>
+            <LogoFull variant="dark" size={40} showTagline={true} />
           </Link>
 
           <div style={{ marginTop: '56px', maxWidth: '480px' }}>
@@ -165,15 +154,11 @@ export default function AuthLayout() {
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '10px',
+            justifyContent: 'center',
             marginBottom: '20px'
           }}
         >
-          <span className="sp-brand-mark">S</span>
-          <div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--sp-navy)' }}>StockPilot</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Tu inventario, en control.</div>
-          </div>
+          <LogoFull variant="light" size={34} showTagline={true} />
         </div>
 
         <div className="auth-card">
