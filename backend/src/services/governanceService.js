@@ -5,11 +5,17 @@ const { recordAudit } = require('./auditService');
 const { seedLegalDocuments } = require('../seeders/seedDemoData');
 
 async function getActiveLegalDocument(documentType) {
-  await seedLegalDocuments();
-  const doc = await models.LegalDocumentVersion.findOne({
+  let doc = await models.LegalDocumentVersion.findOne({
     where: { document_type: documentType, active: true },
     order: [['published_at', 'DESC'], ['id', 'DESC']]
   });
+  if (!doc) {
+    await seedLegalDocuments();
+    doc = await models.LegalDocumentVersion.findOne({
+      where: { document_type: documentType, active: true },
+      order: [['published_at', 'DESC'], ['id', 'DESC']]
+    });
+  }
   if (!doc) throw AppError.notFound('Documento legal vigente no encontrado.');
 
   return {
