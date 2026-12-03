@@ -33,8 +33,10 @@ describe('QA v1.1 — External Integrations (BCCR, Open Food Facts) & n8n Workfl
   });
 
   test('BCCR unconfigured credentials return explicit fallback reference (isLive=false) with warning and DB log', async () => {
+    const prevProvider = process.env.EXCHANGE_RATE_PROVIDER;
     const prevEmail = process.env.BCCR_EMAIL;
     const prevToken = process.env.BCCR_TOKEN;
+    process.env.EXCHANGE_RATE_PROVIDER = 'bccr';
     process.env.BCCR_EMAIL = '';
     process.env.BCCR_TOKEN = '';
 
@@ -53,14 +55,17 @@ describe('QA v1.1 — External Integrations (BCCR, Open Food Facts) & n8n Workfl
         .set('Authorization', `Bearer ${auditorToken}`);
       expect(logs.body.data.some(l => l.provider === 'BCCR' && l.outcome === 'fallback_unconfigured')).toBe(true);
     } finally {
+      if (prevProvider === undefined) delete process.env.EXCHANGE_RATE_PROVIDER; else process.env.EXCHANGE_RATE_PROVIDER = prevProvider;
       if (prevEmail === undefined) delete process.env.BCCR_EMAIL; else process.env.BCCR_EMAIL = prevEmail;
       if (prevToken === undefined) delete process.env.BCCR_TOKEN; else process.env.BCCR_TOKEN = prevToken;
     }
   });
 
   test('BCCR parses XML 317/318, caches responses, and falls back safely on timeout or HTTP 500', async () => {
+    const prevProvider = process.env.EXCHANGE_RATE_PROVIDER;
     const prevEmail = process.env.BCCR_EMAIL;
     const prevToken = process.env.BCCR_TOKEN;
+    process.env.EXCHANGE_RATE_PROVIDER = 'bccr';
     process.env.BCCR_EMAIL = 'qa@stockpilot.cr';
     process.env.BCCR_TOKEN = 'test-bccr-token';
 
@@ -115,7 +120,30 @@ describe('QA v1.1 — External Integrations (BCCR, Open Food Facts) & n8n Workfl
       expect(errRes.statusCode).toBe(200);
       expect(errRes.body.data.isLive).toBe(false);
       expect(errRes.body.data.warning).toMatch(/HTTP 500/i);
+      // Official BCCR ASMX HTML-entity-escaped XML (&lt;NUM_VALOR&gt;) with multi-day window picks latest row & DES_FECHA
+      bccrService.clearBccrCache();
+      fetchSpy.mockImplementation(async (url) => {
+        const isBuy = String(url).includes('Indicador=317');
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            `<string xmlns="http://ws.sdde.bccr.fi.cr">&lt;Datos_de_INGC011_CAT_INDICADORECONOMIC&gt;` +
+            `&lt;INGC011_CAT_INDICADORECONOMIC&gt;&lt;DES_FECHA&gt;2026-06-05T00:00:00-06:00&lt;/DES_FECHA&gt;&lt;NUM_VALOR&gt;${isBuy ? '501.10000000' : '508.20000000'}&lt;/NUM_VALOR&gt;&lt;/INGC011_CAT_INDICADORECONOMIC&gt;` +
+            `&lt;INGC011_CAT_INDICADORECONOMIC&gt;&lt;DES_FECHA&gt;2026-06-06T00:00:00-06:00&lt;/DES_FECHA&gt;&lt;NUM_VALOR&gt;${isBuy ? '502.75000000' : '509.95000000'}&lt;/NUM_VALOR&gt;&lt;/INGC011_CAT_INDICADORECONOMIC&gt;` +
+            `&lt;/Datos_de_INGC011_CAT_INDICADORECONOMIC&gt;</string>`
+        };
+      });
+      const escapedRes = await request(app)
+        .post('/api/v1/integrations/bccr/refresh')
+        .set('Authorization', `Bearer ${managerToken}`);
+      expect(escapedRes.statusCode).toBe(200);
+      expect(escapedRes.body.data.isLive).toBe(true);
+      expect(escapedRes.body.data.buyRate).toBe(502.75);
+      expect(escapedRes.body.data.sellRate).toBe(509.95);
+      expect(escapedRes.body.data.referenceDate).toBe('2026-06-06');
     } finally {
+      if (prevProvider === undefined) delete process.env.EXCHANGE_RATE_PROVIDER; else process.env.EXCHANGE_RATE_PROVIDER = prevProvider;
       if (prevEmail === undefined) delete process.env.BCCR_EMAIL; else process.env.BCCR_EMAIL = prevEmail;
       if (prevToken === undefined) delete process.env.BCCR_TOKEN; else process.env.BCCR_TOKEN = prevToken;
     }

@@ -25,4 +25,5 @@
 | PR-18 | `perf/vite-bundle-optimization` | `develop` | `perf(frontend): add React.lazy route splitting, dynamic xlsx import and vendor code-splitting` | Integrada en `develop` (`50b9ccc`) | Sincronizada en `origin/develop` |
 | PR-19 | `release/v1.1.0` | `main` | `release(v1.1.0): StockPilot QA stabilization, performance optimization & production readiness` | Integrada en `main` (`f29d2d2`) | **PR #7 `MERGED` en GitHub** (5/5 checks PASS) |
 | PR-20 | `feature/deepseek-live-integration` | `develop` | `feat(ai): integrate live DeepSeek provider across 8 agents with safety controls` | Integrada en `develop` (`789846b`) | **PR #8 `MERGED` en GitHub** (5/5 checks PASS) |
-| PR-21 | `release/v1.2.0` | `main` | `release(v1.2.0): StockPilot live DeepSeek AI integration & production readiness` | Release preparada hacia `main` | **PR #9 hacia `main` (v1.2.0)** |
+| PR-21 | `release/v1.2.0` | `main` | `release(v1.2.0): StockPilot live DeepSeek AI integration & production readiness` | Integrada en `main` (`3c33380`) | **PR #9 `MERGED` en GitHub** (5/5 checks PASS) |
+| PR-22 | `feature/exchange-rate-provider-integration` | `develop` | `feat(integrations): add multi-provider USD/CRC exchange rate architecture (PaginasWeb, MySQL & Frankfurter)` | Lista para revisión hacia `develop` | **PR #10 `OPEN` hacia `develop`** (sin merge directo a `main`) |

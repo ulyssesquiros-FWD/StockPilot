@@ -1,6 +1,6 @@
 import integrationService from './integrationService';
 
-const CACHE_KEY = 'stockpilot_bccr_rates_cache';
+const CACHE_KEY = 'stockpilot_exchange_rates_cache_v2';
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
 export const POPULAR_CURRENCIES = [
@@ -16,8 +16,13 @@ export const POPULAR_CURRENCIES = [
 
 const FALLBACK_RATES = {
   base: 'USD',
-  buyRate: 505.2,
-  sellRate: 511.8,
+  baseCurrency: 'USD',
+  quoteCurrency: 'CRC',
+  buy: null,
+  sell: null,
+  buyRate: null,
+  sellRate: null,
+  referenceRate: null,
   rates: {
     USD: 1,
     CRC: 511.8,
@@ -28,9 +33,18 @@ const FALLBACK_RATES = {
     CAD: 1.36,
     BRL: 5.42
   },
-  source: 'BCCR Referencia Local',
+  source: 'local_fallback',
+  sourceLabel: 'Referencia local sin sesión activa',
+  date: null,
+  referenceDate: null,
+  fetchedAt: null,
   lastUpdated: new Date().toISOString(),
-  isLive: false
+  isLive: false,
+  isStale: true,
+  isCached: false,
+  status: 'unavailable',
+  rateType: 'fallback_local',
+  warning: 'Sin conexión verificada con el servicio de tipo de cambio.'
 };
 
 export const currencyService = {
@@ -51,41 +65,63 @@ export const currencyService = {
 
     const hasSession = Boolean(localStorage.getItem('stockpilot_session'));
     if (!hasSession) {
-      return { ...FALLBACK_RATES };
+      return { ...FALLBACK_RATES, lastUpdated: new Date().toISOString() };
     }
 
     try {
-      const bccr = forceRefresh
-        ? await integrationService.refreshBccr()
-        : await integrationService.getBccr(false);
+      const payload = forceRefresh
+        ? await integrationService.refreshExchangeRates()
+        : await integrationService.getExchangeRates({ forceRefresh: false });
 
-      const sellRate = Number(bccr?.sellRate || bccr?.sell_rate || 511.8);
-      const buyRate = Number(bccr?.buyRate || bccr?.buy_rate || 505.2);
+      const isReferenceOnly = payload?.status === 'reference_only' || payload?.source === 'frankfurter';
+      const rawBuy = !isReferenceOnly ? (payload?.buy ?? payload?.buyRate ?? payload?.buy_rate ?? null) : null;
+      const rawSell = !isReferenceOnly ? (payload?.sell ?? payload?.sellRate ?? payload?.sell_rate ?? null) : null;
+      const rawRef = payload?.referenceRate ?? payload?.reference_rate ?? null;
+
+      const buy = rawBuy !== null && Number.isFinite(Number(rawBuy)) && Number(rawBuy) > 0 ? Number(rawBuy) : null;
+      const sell = rawSell !== null && Number.isFinite(Number(rawSell)) && Number(rawSell) > 0 ? Number(rawSell) : null;
+      const referenceRate = rawRef !== null && Number.isFinite(Number(rawRef)) && Number(rawRef) > 0 ? Number(rawRef) : null;
+
+      const crcConverterRate = sell ?? referenceRate ?? FALLBACK_RATES.rates.CRC;
+      const rateType = sell ? 'sell' : (referenceRate ? 'reference_only' : 'fallback_local');
+      const effectiveDate = payload?.date || payload?.referenceDate || null;
+      const fetchedAt = payload?.fetchedAt || payload?.updatedAt || new Date().toISOString();
 
       const result = {
         base: 'USD',
-        buyRate,
-        sellRate,
-        referenceDate: bccr?.referenceDate || new Date().toISOString().slice(0, 10),
-        source: bccr?.source || 'BCCR',
+        baseCurrency: payload?.baseCurrency || 'USD',
+        quoteCurrency: payload?.quoteCurrency || 'CRC',
+        buy,
+        sell,
+        buyRate: buy,
+        sellRate: sell,
+        referenceRate,
+        date: effectiveDate,
+        referenceDate: effectiveDate,
+        source: payload?.source || 'none',
+        sourceLabel: payload?.sourceLabel || payload?.source || 'Servicio de divisas',
         rates: {
           ...FALLBACK_RATES.rates,
-          CRC: sellRate
+          CRC: crcConverterRate
         },
-        lastUpdated: bccr?.updatedAt || bccr?.fetchedAt || new Date().toISOString(),
-        isLive: Boolean(bccr?.isLive),
-        isCached: Boolean(bccr?.isCached),
-        warning: bccr?.warning || null
+        rateType,
+        fetchedAt,
+        lastUpdated: fetchedAt,
+        isLive: Boolean(payload?.isLive && !isReferenceOnly),
+        isStale: Boolean(payload?.isStale),
+        isCached: Boolean(payload?.isCached),
+        status: payload?.status || 'unavailable',
+        warning: payload?.warning || null
       };
 
       try {
         sessionStorage.setItem(CACHE_KEY, JSON.stringify({ timestamp: Date.now(), data: result }));
       } catch {
-        // Ignore
+        // Ignore storage quota errors
       }
       return result;
     } catch {
-      return { ...FALLBACK_RATES };
+      return { ...FALLBACK_RATES, lastUpdated: new Date().toISOString() };
     }
   },
 

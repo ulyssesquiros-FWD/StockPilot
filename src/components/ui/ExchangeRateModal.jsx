@@ -62,7 +62,10 @@ export default function ExchangeRateModal({ isOpen, onClose }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Globe size={13} />
-            <span>Fuente: {ratesData?.source || 'BCCR Indicadores Económicos (backend /api/v1/integrations/bccr)'}</span>
+            <span>
+              Fuente: {ratesData?.sourceLabel || ratesData?.source || 'Servicio de divisas (/api/v1/integrations/exchange-rates)'}
+              {ratesData?.date ? ` · Fecha dato: ${ratesData.date}` : ''}
+            </span>
           </div>
           <Button variant="secondary" size="sm" onClick={onClose}>
             Cerrar
@@ -86,7 +89,7 @@ export default function ExchangeRateModal({ isOpen, onClose }) {
             gap: '8px'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             {ratesData?.isLive ? (
               <span
                 style={{
@@ -98,7 +101,33 @@ export default function ExchangeRateModal({ isOpen, onClose }) {
                   color: 'var(--color-primary-green)'
                 }}
               >
-                <CheckCircle2 size={14} /> API Conectada en Vivo
+                <CheckCircle2 size={14} /> Conectado ({ratesData?.source || 'en vivo'})
+              </span>
+            ) : ratesData?.status === 'reference_only' ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: 'var(--color-primary-blue)'
+                }}
+              >
+                <AlertCircle size={14} /> Fuente referencial (sin compra/venta)
+              </span>
+            ) : ratesData?.isCached ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: 'var(--color-warning-yellow)'
+                }}
+              >
+                <AlertCircle size={14} /> Datos almacenados{ratesData?.isStale ? ' (desactualizados)' : ''}
               </span>
             ) : (
               <span
@@ -111,7 +140,7 @@ export default function ExchangeRateModal({ isOpen, onClose }) {
                   color: 'var(--color-warning-yellow)'
                 }}
               >
-                <AlertCircle size={14} /> Modo Offline (Tarifas de Respaldo)
+                <AlertCircle size={14} /> Servicio no disponible (referencia local)
               </span>
             )}
             <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
@@ -156,7 +185,7 @@ export default function ExchangeRateModal({ isOpen, onClose }) {
               cursor: 'pointer'
             }}
           >
-            Cotizaciones Oficiales
+            Tasas de Referencia y Divisas
           </button>
           <button
             type="button"

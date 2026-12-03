@@ -1,9 +1,11 @@
 import currencyService, { POPULAR_CURRENCIES } from '../services/currencyService';
+import integrationService from '../services/integrationService';
 
-describe('currencyService - External Currency Exchange Rate API', () => {
+describe('currencyService - Multi-Provider Exchange Rate API', () => {
   beforeEach(() => {
     sessionStorage.clear();
-    jest.clearAllMocks();
+    localStorage.clear();
+    jest.restoreAllMocks();
   });
 
   test('should have popular currencies with codes and symbols', () => {
@@ -21,21 +23,10 @@ describe('currencyService - External Currency Exchange Rate API', () => {
       MXN: 20
     };
 
-    // 100 USD to CRC = 50,000 CRC
-    const inCRC = currencyService.convert(100, 'USD', 'CRC', mockRates);
-    expect(inCRC).toBe(50000);
-
-    // 50,000 CRC to USD = 100 USD
-    const inUSD = currencyService.convert(50000, 'CRC', 'USD', mockRates);
-    expect(inUSD).toBe(100);
-
-    // Same currency conversion
-    const same = currencyService.convert(250, 'USD', 'USD', mockRates);
-    expect(same).toBe(250);
-
-    // 100 EUR to MXN: (100 / 0.9) * 20 = 2222.22...
-    const eurToMxn = currencyService.convert(100, 'EUR', 'MXN', mockRates);
-    expect(Math.round(eurToMxn)).toBe(2222);
+    expect(currencyService.convert(100, 'USD', 'CRC', mockRates)).toBe(50000);
+    expect(currencyService.convert(50000, 'CRC', 'USD', mockRates)).toBe(100);
+    expect(currencyService.convert(250, 'USD', 'USD', mockRates)).toBe(250);
+    expect(Math.round(currencyService.convert(100, 'EUR', 'MXN', mockRates))).toBe(2222);
   });
 
   test('should format currency with proper symbol and formatting', () => {
@@ -48,12 +39,62 @@ describe('currencyService - External Currency Exchange Rate API', () => {
     expect(formattedUSD).toContain('USD');
   });
 
-  test('should return valid rates from getRates with fallback resilience', async () => {
-    // Test that getRates returns an object with base, rates, and lastUpdated
+  test('should return fallback resilience when no session is active', async () => {
     const result = await currencyService.getRates();
     expect(result).toBeDefined();
     expect(result.base).toBe('USD');
-    expect(result.rates).toBeDefined();
+    expect(result.isLive).toBe(false);
     expect(result.rates.CRC).toBeDefined();
+  });
+
+  test('normalizes PaginasWeb live buy/sell rates and never maps Frankfurter referenceRate into buy or sell', async () => {
+    localStorage.setItem('stockpilot_session', JSON.stringify({ token: 'mock-jwt' }));
+
+    const spy = jest.spyOn(integrationService, 'getExchangeRates').mockResolvedValueOnce({
+      baseCurrency: 'USD',
+      quoteCurrency: 'CRC',
+      buy: 440.51,
+      sell: 445.01,
+      referenceRate: null,
+      date: '2026-12-03',
+      source: 'paginasweb',
+      sourceLabel: 'PaginasWeb CR (réplica de datos BCCR)',
+      fetchedAt: '2026-12-03T10:00:00.000Z',
+      isLive: true,
+      isStale: false,
+      status: 'success'
+    });
+
+    const cachedFetch = await currencyService.getRates(false);
+    expect(spy).toHaveBeenCalled();
+    expect(cachedFetch.buy).toBe(440.51);
+    expect(cachedFetch.sell).toBe(445.01);
+    expect(cachedFetch.isLive).toBe(true);
+    expect(cachedFetch.rateType).toBe('sell');
+
+    // Frankfurter reference_only must keep buy=null and sell=null
+    sessionStorage.clear();
+    jest.spyOn(integrationService, 'refreshExchangeRates').mockResolvedValueOnce({
+      baseCurrency: 'USD',
+      quoteCurrency: 'CRC',
+      buy: null,
+      sell: null,
+      referenceRate: 442.9,
+      date: '2026-12-03',
+      source: 'frankfurter',
+      fetchedAt: '2026-12-03T10:05:00.000Z',
+      isLive: false,
+      isStale: false,
+      status: 'reference_only'
+    });
+
+    const refOnly = await currencyService.getRates(true);
+    expect(refOnly.buy).toBeNull();
+    expect(refOnly.sell).toBeNull();
+    expect(refOnly.buyRate).toBeNull();
+    expect(refOnly.sellRate).toBeNull();
+    expect(refOnly.referenceRate).toBe(442.9);
+    expect(refOnly.isLive).toBe(false);
+    expect(refOnly.rateType).toBe('reference_only');
   });
 });
