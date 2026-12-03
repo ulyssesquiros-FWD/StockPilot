@@ -6,6 +6,10 @@ import apiClient from './api';
  * Retains deterministic offline fallback for `AG-01` only when the backend API is unreachable.
  */
 export const aiService = {
+  async getStatus() {
+    return await apiClient.get('/agents/status');
+  },
+
   async listAgents() {
     const items = await apiClient.get('/agents');
     return Array.isArray(items) ? items : [];
@@ -30,6 +34,11 @@ export const aiService = {
       return {
         origin: result?.origin || 'rules_engine',
         source: result?.origin === 'provider' ? (result?.provider || 'provider') : 'rules_engine',
+        provider: result?.provider || 'rules_engine_demo',
+        model: result?.model || 'deterministic-rules-engine',
+        tokensUsed: result?.tokensUsed ?? null,
+        latencyMs: result?.latencyMs ?? null,
+        providerErrorCode: result?.providerErrorCode ?? null,
         aiEnabled: Boolean(result?.aiEnabled),
         generativeConfigured: Boolean(result?.generativeConfigured),
         limitation: result?.limitation || '',

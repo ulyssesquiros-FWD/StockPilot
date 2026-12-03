@@ -32,6 +32,8 @@ export default function AIAgentsCenterPage() {
   if (loading) return <LoadingState message="Cargando arquitectura de 8 agentes IA..." />;
 
   const generativeConfigured = agents.some((a) => a.generativeConfigured);
+  const activeProvider = agents[0]?.provider || 'deepseek';
+  const activeModel = agents[0]?.model || 'deterministic-rules-engine';
 
   return (
     <div>
@@ -39,13 +41,13 @@ export default function AIAgentsCenterPage() {
         <div className="page-header-info">
           <h1>Centro de Agentes de Inteligencia Artificial</h1>
           <p className="text-secondary">
-            8 agentes especializados con verificación de rol, redacción PII, motor determinista sobre MySQL y aprobación humana.
+            8 agentes especializados con verificación de rol, redacción PII, proveedor DeepSeek configurable, motor determinista sobre MySQL y aprobación humana.
           </p>
         </div>
         <span className={`badge ${generativeConfigured ? 'badge-success' : 'badge-warning'}`}>
           {generativeConfigured
-            ? 'IA GENERATIVA ACTIVA'
-            : 'MODO DEMOSTRACIÓN · REGLAS DETERMINISTAS (DEEPSEEK PENDIENTE)'}
+            ? `PROVEEDOR ACTIVO · ${String(activeProvider).toUpperCase()} (${activeModel})`
+            : 'MODO DEMOSTRACIÓN · REGLAS DETERMINISTAS'}
         </span>
       </div>
 
@@ -129,7 +131,8 @@ export default function AIAgentsCenterPage() {
                   <th>Agente</th>
                   <th>Consulta</th>
                   <th>Resumen</th>
-                  <th>Motor / Estado</th>
+                  <th>Origen / Modelo</th>
+                  <th>Tokens</th>
                   <th>Fecha</th>
                 </tr>
               </thead>
@@ -141,9 +144,10 @@ export default function AIAgentsCenterPage() {
                     <td>{r.outputSummary}</td>
                     <td>
                       <span className={`badge ${r.origin === 'provider' ? 'badge-success' : 'badge-warning'}`}>
-                        {r.origin === 'provider' ? r.provider : 'rules_engine'}
+                        {r.origin === 'provider' ? `provider · ${r.model || r.provider}` : 'rules_engine'}
                       </span>
                     </td>
+                    <td className="text-secondary">{r.tokensUsed ?? '—'}</td>
                     <td className="text-secondary">{new Date(r.createdAt).toLocaleString('es-CR')}</td>
                   </tr>
                 ))}

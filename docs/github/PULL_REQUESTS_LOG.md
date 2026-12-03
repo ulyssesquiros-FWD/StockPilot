@@ -20,5 +20,8 @@
 | PR-13 | `feature/stockpilot-ui-mockups` | `develop` | `feat(frontend): rebuild SaaS UI across 44 mockups connected to Express API` | Integrada en `develop` (`--no-ff`) | Rama publicada en `origin` |
 | PR-14 | `feature/testing` | `develop` | `test(qa): complete T-01..T-12 suites, security docs and traceability matrices` | Integrada en `develop` (`--no-ff`) | Rama publicada en `origin` |
 | PR-15 | `release/v1.0.0` | `main` | `chore(release): prepare StockPilot SaaS v1.0.0 release documentation` | Integrada en `main` (`PR #3` / `PR #5`) | Mergeado en GitHub (`d8be73d` / `b764161`) |
-| PR-16 | `fix/restore-original-logos` | `develop` | `fix(brand): restore original StockPilot logos without redesign` | Integrada en `feature/qa-production-readiness` | PR #4 `OPEN` en GitHub |
-| PR-17 | `feature/qa-production-readiness` | `develop` | `feat(qa): StockPilot v1.1 QA stabilization, MySQL 9.3.0 validation and production readiness` | Lista para revisión hacia `develop` | PR abierto en GitHub (sin auto-merge; `main` intacta) |
+| PR-16 | `fix/restore-original-logos` | `develop` | `fix(branding): restore original StockPilot logos` | Integrada en `develop` | **PR #4 `MERGED` en GitHub** (5/5 checks PASS) |
+| PR-17 | `feature/qa-production-readiness` | `develop` | `feat(qa): StockPilot v1.1 QA stabilization, MySQL 9.3.0 validation and production readiness` | Integrada en `develop` (`75468dc`) | **PR #6 `MERGED` en GitHub** (5/5 checks PASS) |
+| PR-18 | `perf/vite-bundle-optimization` | `develop` | `perf(frontend): add React.lazy route splitting, dynamic xlsx import and vendor code-splitting` | Integrada en `develop` (`50b9ccc`) | Sincronizada en `origin/develop` |
+| PR-19 | `release/v1.1.0` | `main` | `release(v1.1.0): StockPilot QA stabilization, performance optimization & production readiness` | Conservada intacta | **PR #7 `OPEN` en GitHub** (5/5 checks PASS; sin auto-merge) |
+| PR-20 | `feature/deepseek-live-integration` | `develop` | `feat(ai): integrate live DeepSeek provider across 8 agents with safety controls` | Lista para revisión hacia `develop` | **PR abierto en GitHub (pendiente revisión; sin auto-merge)** |

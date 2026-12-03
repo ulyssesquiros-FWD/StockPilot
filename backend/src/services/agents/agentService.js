@@ -3,7 +3,7 @@ const AppError = require('../../utils/AppError');
 const catalogService = require('../inventory/catalogService');
 const movementService = require('../inventory/movementService');
 const operationsService = require('../operationsService');
-const { getAiRuntimeConfig, invokeModel, redactPII } = require('./aiProviderAdapter');
+const { getAiRuntimeConfig, getPublicAiStatus, invokeModel, redactPII } = require('./aiProviderAdapter');
 
 const AGENT_DEFINITIONS = [
   {
@@ -92,6 +92,10 @@ function getAgentDefinition(code) {
   return AGENT_DEFINITIONS.find(a => a.code === String(code || '').toUpperCase()) || null;
 }
 
+function getAiProviderPublicStatus() {
+  return getPublicAiStatus();
+}
+
 function listAgentsForUser(user) {
   const aiCfg = getAiRuntimeConfig();
   return AGENT_DEFINITIONS.map(agent => ({
@@ -101,6 +105,8 @@ function listAgentsForUser(user) {
     authorized: agent.allowedRoles.includes(user.role),
     aiEnabled: aiCfg.enabled,
     generativeConfigured: aiCfg.generativeConfigured,
+    provider: aiCfg.generativeConfigured ? aiCfg.provider : 'rules_engine_demo',
+    model: aiCfg.generativeConfigured ? aiCfg.model : 'deterministic-rules-engine',
     executionMode: aiCfg.generativeConfigured ? 'provider' : 'rules_engine'
   }));
 }
@@ -381,11 +387,23 @@ async function runAgent(businessId, user, agentCode, prompt) {
   const { contextData, fallbackText, recordsUsed, requiresApproval, proposedItems } =
     await buildDeterministicContextAndFallback(agent, businessId, user, cleanPrompt);
 
+  const agentSpecificGuard = {
+    'AG-01': 'Usa exclusivamente las existencias y saldos oficiales del JSON proveniente de MySQL.',
+    'AG-02': 'Explica tendencias, periodos y limitaciones usando únicamente las métricas calculadas por el backend.',
+    'AG-03': 'Recomienda reposición priorizada; aclara que ninguna orden se crea ni aprueba sin confirmación humana.',
+    'AG-04': 'Sugiere categoría, unidad y atributos sin sobrescribir datos del catálogo hasta confirmación humana.',
+    'AG-05': 'Compara solo datos registrados de proveedores; no inventes precios, cotizaciones ni plazos.',
+    'AG-06': 'Explica las señales de anomalía con evidencia del historial; nunca acuses personas ni alteres existencias.',
+    'AG-07': 'Distingue explícitamente eventos simulados (origin=simulation) de hardware físico pendiente; nunca alteres stock.',
+    'AG-08': 'Orienta usando las versiones vigentes de documentos; aclara que no sustituye asesoría legal ni ejecuta eliminaciones.'
+  }[agent.code] || '';
+
   const systemPrompt = [
     `Eres ${agent.code} (${agent.name}) de StockPilot.`,
     `Objetivo: ${agent.summary}`,
     `Política estricta: ${agent.actionsPolicy}.`,
-    'No inventes saldos, precios ni fechas. Indica siempre el periodo, los registros consultados y las limitaciones.'
+    agentSpecificGuard,
+    'Responde en español claro y conciso. No inventes saldos, precios, proveedores ni fechas. Indica periodo, registros consultados y limitaciones.'
   ].join(' ');
 
   const llmResult = await invokeModel({
@@ -425,9 +443,14 @@ async function runAgent(businessId, user, agentCode, prompt) {
     usedExternalLlm: llmResult.usedExternalLlm,
     provider: llmResult.provider,
     model: llmResult.model,
+    resolvedModel: llmResult.resolvedModel ?? null,
     status: llmResult.status,
+    providerErrorCode: llmResult.providerErrorCode ?? null,
+    attempts: llmResult.attempts ?? 0,
     latencyMs: llmResult.latencyMs,
     tokensUsed: llmResult.tokensUsed,
+    promptTokens: llmResult.promptTokens ?? null,
+    completionTokens: llmResult.completionTokens ?? null,
     recordsUsed,
     requiresHumanApproval: requiresApproval,
     proposedItems: proposedItems || [],
@@ -475,6 +498,7 @@ async function listAgentRuns(businessId, user, agentCode = null) {
 
 module.exports = {
   AGENT_DEFINITIONS,
+  getAiProviderPublicStatus,
   listAgentsForUser,
   runAgent,
   listAgentRuns
