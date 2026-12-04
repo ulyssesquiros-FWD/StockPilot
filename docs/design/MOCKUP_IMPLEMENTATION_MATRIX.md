@@ -49,3 +49,49 @@
 | 42 | `42_movil_dashboard.png` | Móvil (`375px`) | `/dashboard` | `DashboardLayout` + `DashboardPage` | Implementado | `@media (max-width: 768px/390px)` | Barra superior Navy, KPIs 2x2 y barra inferior 4 pestañas |
 | 43 | `43_movil_catalogo.png` | Móvil (`375px`) | `/productos` | `ProductsListPage` | Implementado | `.mobile-card-list` | Tarjetas móviles con SKU, stock y estado |
 | 44 | `44_movil_escaneo.png` | Móvil (`375px`) | `/escanear` | `ScannerPage` | Implementado | Apilado táctil móvil | Visor oscuro móvil + fallback manual + confirmar |
+
+---
+
+## Auditoría de Cobertura Móvil y Huecos de Mockups (2026-12-04)
+
+> Revisión estricta de la matriz anterior frente a `frontend/src/routes/AppRoutes.jsx`, `frontend/src/styles/responsive.css` y `frontend/src/components/layout/MobileNavigation.jsx`. **No se generaron imágenes nuevas.**
+
+### 1. Pantallas que SÍ tienen versión móvil dedicada (3 de 44 mockups)
+
+| # Mockup | Archivo oficial | Ruta React | Implementación móvil verificada en código |
+|---|---|---|---|
+| **42** | `42_movil_dashboard.png` | `/dashboard` | `DashboardLayout` + `DashboardPage` + `MobileNavigation.jsx` (barra inferior fija de 4 pestañas `Inicio`, `Productos`, `Escanear`, `Más` + KPIs 2×2 en `@media (max-width: 768px)` y `390px`). |
+| **43** | `43_movil_catalogo.png` | `/productos` | `ProductsListPage.jsx` + `responsive.css` (oculta `.desktop-table-only` y despliega `.mobile-card-list`). |
+| **44** | `44_movil_escaneo.png` | `/escanear` | `ScannerPage.jsx` + `responsive.css` (apilado vertical táctil con botones `min-height: 44px` y respaldo manual). |
+
+### 2. Huecos: pantallas de la matriz SIN mockup móvil dedicado
+
+Las siguientes pantallas únicamente cuentan con adaptación genérica por CSS (`responsive.css`) pero **carecen de mockup móvil específico (`375px`)** en el catálogo oficial:
+
+| Grupo funcional | Mockups sin versión móvil dedicada | Rutas React afectadas | Hueco detectado |
+|---|---|---|---|
+| **Autenticación** | `#13`, `#14`, `#15` | `/login`, `/register`, `/recuperar-contrasena` | Sin mockup móvil propio (el CSS oculta `.auth-hero-panel` bajo `768px`). |
+| **Dashboards por rol** | `#16`, `#17`, `#18`, `#19` | `/dashboard` (`manager`, `operator`, `purchasing`, `auditor`) | Solo `#42` modela un dashboard móvil general; faltan mockups móviles específicos por rol. |
+| **Catálogo, Inventario y Movimientos** | `#04`, `#05`, `#06`, `#07`, `#20`, `#21` | `/productos/:id`, `/movimientos`, `/alertas`, `/reportes`, `/inventario`, `/categorias` | Sin mockup móvil dedicado; tablas complejas y modales masivos (`BulkMovementsModal`, `ImportMovementsModal`) dependen de scroll horizontal/adaptación CSS. |
+| **Proveedores y Reposición** | `#22`, `#25` | `/proveedores`, `/ordenes-reposicion` | Sin mockup móvil dedicado. |
+| **Bodega Inteligente (IoT)** | `#09`, `#10`, `#11`, `#12` | `/bodega-inteligente`, `/bodega-inteligente/dispositivos`, `/eventos`, `/calibracion` | Sin mockup móvil dedicado para mapa de estantería ni revisión de eventos IoT. |
+| **Integraciones externas** | `#26`, `#27`, `#28` | `/integraciones`, `/integraciones/bccr`, `/integraciones/open-food-facts` | Sin mockup móvil dedicado. |
+| **Centro y Detalle de 8 Agentes IA** | `#08`, `#29`, `#30`–`#37` | `/asistente-ia`, `/agentes-ia`, `/agentes-ia/:code` (`AG-01`..`AG-08`) | Sin mockup móvil dedicado (10 vistas sin diseño móvil específico). |
+| **Administración y Gobernanza** | `#23`, `#24`, `#38`, `#39`, `#40`, `#41` | `/usuarios`, `/configuracion`, `/perfil`, `/privacidad`, `/terminos`, `/eliminar-cuenta` | Sin mockup móvil dedicado (incluyendo la matriz de 5 roles en `/usuarios` y el tracker de 5 etapas en `/eliminar-cuenta`). |
+
+### 3. Huecos adicionales: rutas implementadas en React fuera de los 44 mockups
+
+Las siguientes rutas existen en `frontend/src/routes/AppRoutes.jsx` y **no poseen ni mockup desktop ni mockup móvil** en la matriz de 44 pantallas:
+
+- `/` (`HomePage.jsx` — landing pública)
+- `/productos/nuevo` y `/productos/:id/editar` (`ProductFormPage.jsx`)
+- `/restablecer-contrasena` (`ResetPasswordPage.jsx` — incorporada en remediación de seguridad)
+- `/aceptar-invitacion` (`AcceptInvitationPage.jsx` — incorporada en remediación multiempresa)
+- `/404` / `*` (`NotFoundPage.jsx`)
+
+### 4. Hueco funcional de navegación móvil (`MobileNavigation.jsx`)
+
+- En `frontend/src/components/layout/MobileNavigation.jsx`, la barra inferior muestra 3 accesos directos (`/dashboard`, `/productos`, `/escanear`) más el cajón `"Más"` con 9 módulos (`/inventario`, `/movimientos`, `/alertas`, `/ordenes-reposicion`, `/bodega-inteligente`, `/agentes-ia`, `/integraciones`, `/reportes`, `/perfil`).
+- **Hueco:** no incluye accesos directos desde el cajón móvil a `/categorias`, `/proveedores`, `/usuarios`, `/configuracion`, `/asistente-ia`, `/eliminar-cuenta`, `/privacidad` ni `/terminos`.
+- Adicionalmente, la validación visual en dispositivo/navegador móvil real (`375px` / `390px`) sobre todas estas pantallas continúa **no verificada** en navegador en vivo.
+
