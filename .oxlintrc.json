@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["react", "oxc"],
-  "ignorePatterns": ["dist/**", "node_modules/**", "backend/node_modules/**"],
+  "ignorePatterns": ["dist/**", "frontend/dist/**", "node_modules/**", "frontend/node_modules/**", "backend/node_modules/**"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }]

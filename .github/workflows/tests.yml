@@ -7,7 +7,7 @@ on:
 
 jobs:
   test-suite:
-    name: Full Stack Test Suite
+    name: Full Stack Test Suite (SQLite + Frontend)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,13 +16,14 @@ jobs:
           node-version: '22'
           cache: 'npm'
       - run: npm ci
-      - run: npm --prefix backend install
-      - run: npm test -- --watchAll=false
+      - run: npm --prefix backend ci
+      - run: npm run lint
+      - run: npm run test:frontend
       - run: npm --prefix backend test
         env:
           NODE_ENV: test
           DB_DIALECT: sqlite
           DB_STORAGE: ":memory:"
           AI_ENABLED: 'false'
-          JWT_SECRET: ci_test_jwt_secret_minimum_32_characters_long
-          IOT_SHARED_PEPPER: ci_test_iot_pepper
+          JWT_SECRET: ci_test_jwt_secret_minimum_32_characters_long_entropy
+          IOT_SHARED_PEPPER: ci_test_iot_pepper_minimum_24_chars
