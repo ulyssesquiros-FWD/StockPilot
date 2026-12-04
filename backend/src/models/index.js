@@ -27,6 +27,8 @@ const AuditLog = require('./AuditLog')(sequelize);
 const LegalDocumentVersion = require('./LegalDocumentVersion')(sequelize);
 const ConsentRecord = require('./ConsentRecord')(sequelize);
 const AccountDeletionRequest = require('./AccountDeletionRequest')(sequelize);
+const N8nWebhookEvent = require('./N8nWebhookEvent')(sequelize);
+const UserInvitation = require('./UserInvitation')(sequelize);
 
 // Auth, Roles & Multi-tenant associations
 Business.hasMany(BusinessUserRole, { foreignKey: 'business_id', as: 'memberships' });
@@ -113,11 +115,15 @@ IotDevice.belongsTo(Location, { foreignKey: 'location_id', as: 'location' });
 Product.hasMany(IotDevice, { foreignKey: 'product_id', as: 'iotDevices' });
 IotDevice.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
 
+Business.hasMany(SensorCalibration, { foreignKey: 'business_id', as: 'sensorCalibrations' });
+SensorCalibration.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 IotDevice.hasMany(SensorCalibration, { foreignKey: 'device_id', as: 'calibrations' });
 SensorCalibration.belongsTo(IotDevice, { foreignKey: 'device_id', as: 'device' });
 SensorCalibration.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
 SensorCalibration.belongsTo(User, { foreignKey: 'calibrated_by', as: 'calibrator' });
 
+Business.hasMany(DeviceEvent, { foreignKey: 'business_id', as: 'deviceEvents' });
+DeviceEvent.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 IotDevice.hasMany(DeviceEvent, { foreignKey: 'device_id', as: 'events' });
 DeviceEvent.belongsTo(IotDevice, { foreignKey: 'device_id', as: 'device' });
 DeviceEvent.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
@@ -153,6 +159,13 @@ AccountDeletionRequest.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 Business.hasMany(AccountDeletionRequest, { foreignKey: 'business_id', as: 'deletionRequests' });
 AccountDeletionRequest.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 
+Business.hasMany(UserInvitation, { foreignKey: 'business_id', as: 'invitations' });
+UserInvitation.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+Role.hasMany(UserInvitation, { foreignKey: 'role_id', as: 'invitations' });
+UserInvitation.belongsTo(Role, { foreignKey: 'role_id', as: 'role' });
+User.hasMany(UserInvitation, { foreignKey: 'invited_by', as: 'sentInvitations' });
+UserInvitation.belongsTo(User, { foreignKey: 'invited_by', as: 'inviter' });
+
 module.exports = {
   sequelize,
   Sequelize,
@@ -182,5 +195,7 @@ module.exports = {
   AuditLog,
   LegalDocumentVersion,
   ConsentRecord,
-  AccountDeletionRequest
+  AccountDeletionRequest,
+  N8nWebhookEvent,
+  UserInvitation
 };

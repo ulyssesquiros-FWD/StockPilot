@@ -66,10 +66,24 @@ const exchangeRateLimiter = rateLimit({
   }
 });
 
+const n8nWebhookRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => env.isTest && process.env.FORCE_N8N_RATE_LIMIT !== 'true',
+  message: {
+    success: false,
+    code: 'N8N_WEBHOOK_RATE_LIMIT',
+    message: 'Límite de solicitudes al webhook n8n excedido temporalmente.'
+  }
+});
+
 module.exports = {
   apiRateLimiter,
   authRateLimiter,
   iotRateLimiter,
   aiRateLimiter,
-  exchangeRateLimiter
+  exchangeRateLimiter,
+  n8nWebhookRateLimiter
 };

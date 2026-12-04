@@ -15,6 +15,7 @@ const deletionRequestSchema = z.object({
     errorMap: () => ({ message: 'Debe confirmar que comprende la retención legal de registros operativos.' })
   }),
   notifyOnCompletion: z.boolean().optional(),
+  scope: z.enum(['tenant', 'global']).optional(),
   reason: z.string().trim().max(255).optional()
 });
 

@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const models = require('../models');
 const AppError = require('../utils/AppError');
+const { withTransactionRetry } = require('../utils/withTransactionRetry');
 const { recordAudit } = require('./auditService');
 const { seedLegalDocuments } = require('../seeders/seedDemoData');
 
@@ -108,6 +109,8 @@ async function listDeletionRequests(businessId, user) {
     userEmail: r.user?.email || '',
     status: r.status,
     currentStep: r.current_step,
+    scope: r.scope || 'tenant',
+    resolutionType: r.resolution_type || null,
     reason: r.reason || '',
     identityVerifiedAt: r.identity_verified_at,
     retentionReason: r.retention_reason || '',
@@ -141,8 +144,9 @@ async function createDeletionRequest(businessId, actorUser, payload) {
     where: { business_id: businessId, user_id: actorUser.id }
   });
 
+  const requestedScope = payload.scope === 'global' ? 'global' : 'tenant';
   const retentionReason = movementsCount > 0
-    ? `Conservación contable/auditable de ${movementsCount} movimiento(s) en Kardex mediante anonimización de datos personales.`
+    ? `Conservación contable/auditable de ${movementsCount} movimiento(s) en Kardex mediante desvinculación o anonimización conforme a alcance '${requestedScope}'.`
     : 'Sin movimientos contables retenibles; elegible para supresión/anonimización directa.';
 
   const reqRecord = await models.AccountDeletionRequest.create({
@@ -150,6 +154,7 @@ async function createDeletionRequest(businessId, actorUser, payload) {
     business_id: businessId,
     status: 'retention_review',
     current_step: 3,
+    scope: requestedScope,
     reason: payload.reason || 'Solicitud voluntaria conforme a Ley N.° 8968',
     identity_verified_at: new Date(),
     retention_reason: retentionReason
@@ -161,68 +166,151 @@ async function createDeletionRequest(businessId, actorUser, payload) {
     action: 'REQUEST_ACCOUNT_DELETION',
     entityType: 'account_deletion_request',
     entityId: reqRecord.id,
-    afterData: { status: reqRecord.status, retentionReason }
+    afterData: { status: reqRecord.status, scope: requestedScope, retentionReason }
   });
 
   return (await listDeletionRequests(businessId, actorUser)).find(r => r.id === reqRecord.id);
 }
 
 async function processDeletionRequest(businessId, requestId, adminUser) {
-  const reqRecord = await models.AccountDeletionRequest.findOne({
-    where: { id: requestId, business_id: businessId }
-  });
-  if (!reqRecord) throw AppError.notFound('Solicitud de eliminación no encontrada.');
-  if (reqRecord.status === 'completed') {
-    throw AppError.conflict('La solicitud ya fue completada.');
-  }
+  const isMysql = models.sequelize.getDialect() === 'mysql';
+  let resultId = null;
 
-  const targetUser = await models.User.findByPk(reqRecord.user_id);
-  if (!targetUser) throw AppError.notFound('Usuario asociado no encontrado.');
+  await withTransactionRetry(async (transaction) => {
+    const lockOpt = isMysql ? { lock: transaction.LOCK.UPDATE } : {};
 
-  // Protect last active admin of the business
-  const adminRole = await models.Role.findOne({ where: { code: 'admin' } });
-  const targetMembership = await models.BusinessUserRole.findOne({
-    where: { business_id: businessId, user_id: targetUser.id }
-  });
-  if (targetMembership && adminRole && targetMembership.role_id === adminRole.id) {
-    const activeAdmins = await models.BusinessUserRole.count({
-      where: { business_id: businessId, role_id: adminRole.id, status: 'active' }
+    const reqRecord = await models.AccountDeletionRequest.findOne({
+      where: { id: requestId, business_id: businessId },
+      ...lockOpt,
+      transaction
     });
-    if (activeAdmins <= 1) {
-      throw AppError.conflict('No se puede anonimizar al único administrador activo de la empresa.');
+    if (!reqRecord) throw AppError.notFound('Solicitud de eliminación no encontrada.');
+    if (reqRecord.status === 'completed') {
+      throw AppError.conflict('La solicitud ya fue completada.');
     }
-  }
 
-  await models.sequelize.transaction(async (transaction) => {
-    const anonymizedEmail = `deleted-${targetUser.id}-${Date.now()}@anonymized.stockpilot.local`;
+    const targetUser = await models.User.findByPk(reqRecord.user_id, {
+      ...lockOpt,
+      transaction
+    });
+    if (!targetUser) throw AppError.notFound('Usuario asociado no encontrado.');
 
-    await targetUser.update(
-      {
-        full_name: `Usuario Anonimizado #${targetUser.id}`,
-        email: anonymizedEmail,
-        phone: null,
-        avatar_url: null,
-        status: 'anonymized',
-        anonymized_at: new Date()
-      },
-      { transaction }
+    const adminRole = await models.Role.findOne({ where: { code: 'admin' }, transaction });
+    const allMemberships = await models.BusinessUserRole.findAll({
+      where: { user_id: targetUser.id },
+      ...lockOpt,
+      transaction
+    });
+
+    const targetMembership = allMemberships.find(m => Number(m.business_id) === Number(businessId));
+    if (targetMembership && adminRole && Number(targetMembership.role_id) === Number(adminRole.id)) {
+      const activeAdmins = await models.BusinessUserRole.count({
+        where: { business_id: businessId, role_id: adminRole.id, status: 'active' },
+        transaction
+      });
+      if (activeAdmins <= 1) {
+        throw AppError.conflict('No se puede eliminar al único administrador activo de la empresa.');
+      }
+    }
+
+    const otherActiveMemberships = allMemberships.filter(
+      m => Number(m.business_id) !== Number(businessId) && m.status === 'active'
     );
 
+    // Protect cross-tenant memberships when explicit global deletion is requested
+    if (reqRecord.scope === 'global' && otherActiveMemberships.length > 0) {
+      throw AppError.conflict(
+        'La cuenta posee membresías activas en otras empresas. Revoque las demás membresías antes de ejecutar una anonimización global.',
+        { activeOtherBusinesses: otherActiveMemberships.length },
+        'ACTIVE_OTHER_MEMBERSHIPS'
+      );
+    }
+
+    const resolvedAt = new Date();
+    let resolutionType = 'membership_revoked';
+    let auditAction = 'EXECUTE_TENANT_MEMBERSHIP_REMOVAL';
+
+    // Always deactivate only this tenant's membership & revoke this tenant's sessions first
     await models.BusinessUserRole.update(
-      { status: 'inactive' },
+      {
+        status: 'inactive',
+        member_display_name: null,
+        member_phone: null
+      },
       { where: { user_id: targetUser.id, business_id: businessId }, transaction }
     );
 
     await models.UserSession.update(
-      { revoked_at: new Date() },
-      { where: { user_id: targetUser.id, revoked_at: null }, transaction }
+      {
+        revoked_at: resolvedAt,
+        revoked_reason: 'tenant_membership_deleted'
+      },
+      {
+        where: {
+          user_id: targetUser.id,
+          business_id: businessId,
+          revoked_at: null
+        },
+        transaction
+      }
     );
+
+    if (models.UserInvitation) {
+      await models.UserInvitation.update(
+        {
+          status: 'revoked',
+          revoked_at: resolvedAt
+        },
+        {
+          where: {
+            business_id: businessId,
+            email: targetUser.email,
+            status: 'pending'
+          },
+          transaction
+        }
+      );
+    }
+
+    if (otherActiveMemberships.length === 0) {
+      // Scenario B: No remaining active memberships across any business -> safe global anonymization
+      const anonymizedEmail = `deleted-${targetUser.id}-${Date.now()}@anonymized.stockpilot.local`;
+
+      await targetUser.update(
+        {
+          full_name: `Usuario Anonimizado #${targetUser.id}`,
+          email: anonymizedEmail,
+          phone: null,
+          avatar_url: null,
+          status: 'anonymized',
+          anonymized_at: resolvedAt
+        },
+        { transaction }
+      );
+
+      await models.UserSession.update(
+        {
+          revoked_at: resolvedAt,
+          revoked_reason: 'global_account_anonymized'
+        },
+        { where: { user_id: targetUser.id, revoked_at: null }, transaction }
+      );
+
+      await models.PasswordResetToken.update(
+        { used_at: resolvedAt },
+        { where: { user_id: targetUser.id, used_at: null }, transaction }
+      );
+
+      resolutionType = 'global_anonymized';
+      auditAction = 'EXECUTE_ACCOUNT_ANONYMIZATION';
+    }
 
     await reqRecord.update(
       {
         status: 'completed',
         current_step: 5,
-        resolved_at: new Date()
+        resolution_type: resolutionType,
+        resolved_at: resolvedAt
       },
       { transaction }
     );
@@ -230,19 +318,23 @@ async function processDeletionRequest(businessId, requestId, adminUser) {
     await recordAudit({
       businessId,
       userId: adminUser.id,
-      action: 'EXECUTE_ACCOUNT_ANONYMIZATION',
+      action: auditAction,
       entityType: 'account_deletion_request',
       entityId: reqRecord.id,
       afterData: {
         targetUserId: targetUser.id,
+        resolutionType,
+        preservedOtherMemberships: otherActiveMemberships.length,
         retentionReason: reqRecord.retention_reason,
         notified: true
       },
       transaction
     });
+
+    resultId = reqRecord.id;
   });
 
-  return (await listDeletionRequests(businessId, adminUser)).find(r => r.id === reqRecord.id);
+  return (await listDeletionRequests(businessId, adminUser)).find(r => r.id === resultId);
 }
 
 async function listAuditLogs(businessId, query = {}) {

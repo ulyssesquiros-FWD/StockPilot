@@ -64,7 +64,45 @@ const env = {
     timeoutMs: parseIntOr(process.env.OFF_TIMEOUT_MS, 8000)
   },
   iotSharedPepper: process.env.IOT_SHARED_PEPPER || 'stockpilot_dev_iot_pepper',
-  n8nWebhookSecret: process.env.N8N_WEBHOOK_SECRET || ''
+  n8nWebhookSecret: (process.env.N8N_WEBHOOK_SECRET || '').trim(),
+  n8n: {
+    enabled: process.env.N8N_WEBHOOK_ENABLED === 'true',
+    requireHmac: process.env.N8N_REQUIRE_HMAC === 'true',
+    replayWindowSeconds: parseIntOr(process.env.N8N_REPLAY_WINDOW_SECONDS, 300)
+  }
+};
+
+env.getN8nConfig = function getN8nConfig(runtimeEnv = process.env) {
+  const rawSecret = runtimeEnv.N8N_WEBHOOK_SECRET !== undefined
+    ? runtimeEnv.N8N_WEBHOOK_SECRET
+    : env.n8nWebhookSecret;
+  const webhookSecret = String(rawSecret || '').trim();
+
+  const rawEnabled = runtimeEnv.N8N_WEBHOOK_ENABLED;
+  let enabled = false;
+  if (rawEnabled === 'false') {
+    enabled = false;
+  } else if (rawEnabled === 'true') {
+    enabled = true;
+  } else {
+    // Explicit fail-closed default: disabled unless explicitly enabled or secret is non-empty >= 16 chars
+    enabled = webhookSecret.length >= 16;
+  }
+
+  const requireHmac = runtimeEnv.N8N_REQUIRE_HMAC !== undefined
+    ? runtimeEnv.N8N_REQUIRE_HMAC === 'true'
+    : env.n8n.requireHmac;
+
+  const replayWindowSeconds = runtimeEnv.N8N_REPLAY_WINDOW_SECONDS !== undefined
+    ? parseIntOr(runtimeEnv.N8N_REPLAY_WINDOW_SECONDS, 300)
+    : env.n8n.replayWindowSeconds;
+
+  return {
+    enabled,
+    webhookSecret,
+    requireHmac,
+    replayWindowSeconds: Math.max(30, replayWindowSeconds || 300)
+  };
 };
 
 env.assertProductionSecurity = function assertProductionSecurity(runtimeEnv = process.env) {
