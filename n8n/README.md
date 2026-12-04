@@ -15,8 +15,15 @@ Este directorio contiene los 3 workflows oficiales exportables de n8n (`WF-01`, 
 ## Variables de entorno requeridas en n8n (sin secretos quemados)
 
 - `STOCKPILOT_API_URL` (ej. `http://localhost:4000`)
-- `STOCKPILOT_API_TOKEN` (JWT de servicio o administrador con alcance mínimo requerido)
-- `N8N_WEBHOOK_SECRET` (coincidente con `N8N_WEBHOOK_SECRET` en `backend/.env`)
+- `STOCKPILOT_SERVICE_API_KEY`: clave de larga duración de la cuenta de servicio. Va en la cabecera `x-stockpilot-service-key`. Coincide con `N8N_SERVICE_API_KEY` en `backend/.env` (mínimo 32 caracteres). No expira como un JWT de usuario; se rota cambiando ambos valores.
+- `N8N_WEBHOOK_SECRET` (coincidente con `N8N_WEBHOOK_SECRET` en `backend/.env`; mínimo 16 caracteres). WF-03 rechaza cualquier llamada sin este secreto.
 - `ALERT_SENDER_EMAIL` y `ALERT_RECIPIENT_EMAIL`
+
+### Configuración en el backend (`backend/.env`)
+
+- `N8N_SERVICE_API_KEY`, `N8N_SERVICE_USER_ID` y `N8N_SERVICE_BUSINESS_ID`: identifican la cuenta de servicio. El usuario debe ser una cuenta dedicada con un rol de mínimo privilegio (alertas, integraciones y `governance:manage` solo si usas WF-03).
+- `N8N_DELETION_WEBHOOK_URL` (opcional, desactivado por defecto): URL del webhook de WF-03. Si se configura, el backend notifica a n8n cada vez que se crea una solicitud de eliminación.
+
+> **Advertencia:** con `N8N_DELETION_WEBHOOK_URL` configurado, WF-03 procesa la anonimización automáticamente al crear la solicitud, sin revisión manual del administrador. Actívalo solo si esa es la política que quieres.
 
 Para documentación detallada, ver [`docs/n8n/WORKFLOWS.md`](../docs/n8n/WORKFLOWS.md).

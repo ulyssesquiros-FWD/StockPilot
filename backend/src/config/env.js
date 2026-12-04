@@ -8,6 +8,10 @@ const parseIntOr = (value, fallback) => {
   return Number.isNaN(parsed) ? fallback : parsed;
 };
 
+// Solo NODE_ENV explícitamente 'development' o 'test' relaja los secretos por defecto.
+// Cualquier otro valor (incluido no definido) aplica las validaciones estrictas.
+const isDevOrTestEnv = (value) => value === 'development' || value === 'test';
+
 const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
@@ -23,7 +27,8 @@ const env = {
     storage: process.env.DB_STORAGE || ':memory:'
   },
   jwt: {
-    secret: process.env.JWT_SECRET || 'stockpilot_dev_secret_key_change_in_production_32chars',
+    // Fallback solo para desarrollo/pruebas explícitos. Sin NODE_ENV definido, JWT_SECRET es obligatorio.
+    secret: process.env.JWT_SECRET || (isDevOrTestEnv(process.env.NODE_ENV) ? 'stockpilot_dev_secret_key_change_in_production_32chars' : ''),
     expiresIn: process.env.JWT_EXPIRES_IN || '8h',
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
     issuer: process.env.JWT_ISSUER || 'stockpilot-api',
@@ -118,8 +123,26 @@ env.getN8nConfig = function getN8nConfig(runtimeEnv = process.env) {
   };
 };
 
+// Cuenta de servicio para workflows de n8n: clave de larga duración (no JWT de usuario que expira).
+// Se activa solo con una clave de al menos 32 caracteres y un usuario/empresa de servicio explícitos.
+env.getServiceAccountConfig = function getServiceAccountConfig(runtimeEnv = process.env) {
+  const apiKey = String(runtimeEnv.N8N_SERVICE_API_KEY || '').trim();
+  const userId = Number.parseInt(runtimeEnv.N8N_SERVICE_USER_ID || '', 10);
+  const businessId = Number.parseInt(runtimeEnv.N8N_SERVICE_BUSINESS_ID || '', 10);
+  const configured = apiKey.length > 0;
+  const valid = apiKey.length >= 32 && Number.isInteger(userId) && userId > 0 && Number.isInteger(businessId) && businessId > 0;
+  return { configured, valid, enabled: valid, apiKey, userId, businessId };
+};
+
+// Webhook de n8n para el flujo de eliminación de cuenta (WF-03). Opt-in: vacío = deshabilitado.
+env.getDeletionWorkflowConfig = function getDeletionWorkflowConfig(runtimeEnv = process.env) {
+  const url = String(runtimeEnv.N8N_DELETION_WEBHOOK_URL || '').trim();
+  const secret = String(runtimeEnv.N8N_WEBHOOK_SECRET || '').trim();
+  return { url, secret, enabled: Boolean(url) && secret.length >= 16 };
+};
+
 env.assertProductionSecurity = function assertProductionSecurity(runtimeEnv = process.env) {
-  if ((runtimeEnv.NODE_ENV || env.nodeEnv) !== 'production') return true;
+  if (isDevOrTestEnv(runtimeEnv.NODE_ENV)) return true;
 
   const issues = [];
   const jwtSecret = String(runtimeEnv.JWT_SECRET || '');
@@ -171,6 +194,14 @@ env.assertProductionSecurity = function assertProductionSecurity(runtimeEnv = pr
   const n8nCfg = env.getN8nConfig(runtimeEnv);
   if (runtimeEnv.N8N_WEBHOOK_ENABLED === 'true' && (!n8nCfg.webhookSecret || n8nCfg.webhookSecret.length < 24)) {
     issues.push('N8N_WEBHOOK_SECRET (mín. 24 caracteres) es obligatorio cuando N8N_WEBHOOK_ENABLED=true.');
+  }
+
+  const serviceCfg = env.getServiceAccountConfig(runtimeEnv);
+  if (serviceCfg.configured && !serviceCfg.valid) {
+    issues.push('N8N_SERVICE_API_KEY (mín. 32 caracteres), N8N_SERVICE_USER_ID y N8N_SERVICE_BUSINESS_ID deben configurarse juntos.');
+  }
+  if (String(runtimeEnv.N8N_DELETION_WEBHOOK_URL || '').trim() && !env.getDeletionWorkflowConfig(runtimeEnv).enabled) {
+    issues.push('N8N_DELETION_WEBHOOK_URL requiere N8N_WEBHOOK_SECRET (mín. 16 caracteres).');
   }
 
   if (runtimeEnv.AI_ENABLED === 'true' && (!String(runtimeEnv.AI_API_KEY || '').trim() || !String(runtimeEnv.AI_MODEL || '').trim())) {
