@@ -380,6 +380,17 @@ async function buildDeterministicContextAndFallback(agent, businessId, user, pro
   return { contextData, fallbackText, recordsUsed: docs.length + userConsents.length, requiresApproval: false };
 }
 
+// La etiqueta de simulación la pone el backend, no el modelo: así no depende de la redacción del LLM.
+function hasSimulatedEvents(contextData) {
+  return Array.isArray(contextData?.pendingEvents)
+    && contextData.pendingEvents.some(e => e.origin === 'simulation');
+}
+
+function ensureSimulationTag(text) {
+  if (/\[simulation\]/.test(text)) return text;
+  return `> **[simulation]** Eventos con origen simulado: no se actualiza stock.\n\n${text}`;
+}
+
 async function runAgent(businessId, user, agentCode, prompt) {
   const agent = getAgentDefinition(agentCode);
   if (!agent) {
@@ -427,7 +438,10 @@ async function runAgent(businessId, user, agentCode, prompt) {
     fallbackText
   });
 
-  const safeContent = sanitizeAiOutput(llmResult.content);
+  const sanitizedContent = sanitizeAiOutput(llmResult.content);
+  const safeContent = agent.code === 'AG-07' && hasSimulatedEvents(contextData)
+    ? ensureSimulationTag(sanitizedContent)
+    : sanitizedContent;
 
   const runRecord = await models.AiAgentRun.create({
     business_id: businessId,

@@ -1,7 +1,27 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
 const models = require('../models');
 const AppError = require('../utils/AppError');
+
+const SERVICE_KEY_HEADER = 'x-stockpilot-service-key';
+
+// Compara por hash SHA-256 para que timingSafeEqual reciba longitudes iguales.
+function secretsMatch(provided, expected) {
+  const a = crypto.createHash('sha256').update(String(provided)).digest();
+  const b = crypto.createHash('sha256').update(String(expected)).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+// Resuelve la identidad de la cuenta de servicio (n8n) por clave de larga duración.
+// La cuenta sigue sujeta a estado de usuario y membresía activa; solo omite la sesión por JWT.
+function resolveServiceAccountPayload(providedKey) {
+  const cfg = env.getServiceAccountConfig(process.env);
+  if (!cfg.enabled || !secretsMatch(providedKey, cfg.apiKey)) {
+    throw AppError.unauthorized('Clave de servicio inválida.', 'SERVICE_KEY_INVALID');
+  }
+  return { sub: cfg.userId, businessId: cfg.businessId, jti: null, serviceAccount: true };
+}
 
 function parseCookieHeader(cookieHeader = '') {
   const cookies = {};
@@ -60,26 +80,33 @@ async function authenticate(req, res, next) {
       }
     }
 
-    if (!token) {
-      throw AppError.unauthorized('Token de autenticación requerido.');
-    }
+    const serviceKey = req.headers[SERVICE_KEY_HEADER];
+    let payload;
 
-    if (authViaCookie) {
-      validateCsrfForCookieAuth(req);
-    }
+    if (serviceKey !== undefined && !token) {
+      payload = resolveServiceAccountPayload(String(serviceKey));
+    } else {
+      if (!token) {
+        throw AppError.unauthorized('Token de autenticación requerido.');
+      }
 
-    const payload = jwt.verify(token, env.jwt.secret, {
-      algorithms: ['HS256'],
-      issuer: env.jwt.issuer,
-      audience: env.jwt.audience
-    });
+      if (authViaCookie) {
+        validateCsrfForCookieAuth(req);
+      }
 
-    const session = await models.UserSession.findOne({
-      where: { token_jti: payload.jti }
-    });
+      payload = jwt.verify(token, env.jwt.secret, {
+        algorithms: ['HS256'],
+        issuer: env.jwt.issuer,
+        audience: env.jwt.audience
+      });
 
-    if (!session || session.revoked_at || new Date(session.expires_at) <= new Date()) {
-      throw AppError.unauthorized('La sesión ha expirado o fue cerrada.');
+      const session = await models.UserSession.findOne({
+        where: { token_jti: payload.jti }
+      });
+
+      if (!session || session.revoked_at || new Date(session.expires_at) <= new Date()) {
+        throw AppError.unauthorized('La sesión ha expirado o fue cerrada.');
+      }
     }
 
     const user = await models.User.findByPk(payload.sub);

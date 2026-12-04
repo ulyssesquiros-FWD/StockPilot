@@ -26,8 +26,8 @@
         "headerParameters": {
           "parameters": [
             {
-              "name": "Authorization",
-              "value": "={{ 'Bearer ' + $env.STOCKPILOT_API_TOKEN }}"
+              "name": "x-stockpilot-service-key",
+              "value": "={{ $env.STOCKPILOT_SERVICE_API_KEY }}"
             }
           ]
         },

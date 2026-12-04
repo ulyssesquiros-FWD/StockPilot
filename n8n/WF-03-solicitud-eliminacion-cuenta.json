@@ -15,7 +15,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst requestId = body.requestId;\nconst verified = Boolean(body.identityVerifiedAt);\nconst businessId = body.businessId || null;\nreturn [{\n  json: {\n    requestId,\n    businessId,\n    verified,\n    retentionReason: body.retentionReason || 'Pendiente de revisión',\n    readyToProcess: Boolean(requestId && verified)\n  }\n}];"
+        "jsCode": "const input = $input.first().json;\nconst body = input.body || input;\nconst headers = input.headers || {};\nconst expectedSecret = String($env.N8N_WEBHOOK_SECRET || '');\nconst providedSecret = String(headers['x-n8n-secret'] || '');\n// Fail closed: sin secreto configurado (>=16 caracteres) o con secreto distinto, nunca se procesa.\nconst authorized = expectedSecret.length >= 16 && providedSecret === expectedSecret;\nconst requestId = body.requestId;\nconst verified = Boolean(body.identityVerifiedAt);\nconst businessId = body.businessId || null;\nreturn [{\n  json: {\n    requestId,\n    businessId,\n    verified,\n    authorized,\n    retentionReason: body.retentionReason || 'Pendiente de revisión',\n    readyToProcess: Boolean(authorized && requestId && verified)\n  }\n}];"
       },
       "id": "wf03-verify-payload",
       "name": "Verify Identity & Retention Metadata",
@@ -48,8 +48,8 @@
         "headerParameters": {
           "parameters": [
             {
-              "name": "Authorization",
-              "value": "={{ 'Bearer ' + $env.STOCKPILOT_API_TOKEN }}"
+              "name": "x-stockpilot-service-key",
+              "value": "={{ $env.STOCKPILOT_SERVICE_API_KEY }}"
             }
           ]
         },
