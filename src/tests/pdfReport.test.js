@@ -1,4 +1,4 @@
-import { buildPdfReportHtml } from '../utils/pdfReportGenerator';
+import { buildPdfReportHtml, escapeHtml, printStockPilotReport } from '../utils/pdfReportGenerator';
 
 describe('PDF Report Generator Unit Suite', () => {
   const mockProducts = [
@@ -147,5 +147,63 @@ describe('PDF Report Generator Unit Suite', () => {
     expect(html).toContain('Despacho Obra Central');
     // Should NOT include entry on Sep 20
     expect(html).not.toContain('Compra a Proveedor TechSupply');
+  });
+
+  test('SEC-02: escapes HTML/SVG/event XSS payloads and injects strict CSP meta header', () => {
+    const xssPayload = '<script>alert(1)</script><svg onload="alert(2)">" onfocus="javascript:alert(3)';
+    expect(escapeHtml(xssPayload)).not.toContain('<script>');
+    expect(escapeHtml(xssPayload)).toContain('&lt;script&gt;');
+
+    const html = buildPdfReportHtml({
+      products: [
+        {
+          id: 99,
+          name: `<img src=x onerror=alert(1)> ${xssPayload}`,
+          sku: 'XSS-001<script>bad()</script>',
+          barcode: '<b>744</b>',
+          categoryId: 1,
+          stock: 5,
+          minimumStock: 1,
+          purchasePrice: 10,
+          salePrice: 20,
+          brand: '<svg onload=evil()>'
+        }
+      ],
+      movements: [
+        {
+          id: 500,
+          productId: 99,
+          productName: xssPayload,
+          sku: 'XSS-001',
+          type: 'ENTRY',
+          quantity: 5,
+          date: '2026-10-01T10:00:00.000Z',
+          reason: '<script>stealCookie()</script>',
+          notes: '<iframe src="javascript:alert(4)"></iframe>',
+          userName: '"><script>alert(5)</script>'
+        }
+      ],
+      categories: [{ id: 1, name: '<script>catXss()</script>' }],
+      currentUser: { fullName: '<svg onload=alert(6)>', role: 'admin' }
+    });
+
+    expect(html).toContain('http-equiv="Content-Security-Policy"');
+    expect(html).toContain("default-src 'none'");
+    expect(html).not.toContain('<script>');
+    expect(html).not.toContain('<img src=x');
+    expect(html).not.toContain('<svg onload=');
+    expect(html).not.toContain('<iframe src=');
+  });
+
+  test('SEC-02: printStockPilotReport uses sandboxed iframe instead of window.document.write', () => {
+    const appendSpy = jest.spyOn(document.body, 'appendChild');
+    printStockPilotReport('<!DOCTYPE html><html><body>OK</body></html>');
+
+    const iframe = document.body.querySelector('iframe[sandbox="allow-modals"]');
+    expect(iframe).not.toBeNull();
+    expect(iframe.getAttribute('srcdoc')).toContain('OK');
+
+    if (iframe?.parentNode) iframe.parentNode.removeChild(iframe);
+    appendSpy.mockRestore();
   });
 });

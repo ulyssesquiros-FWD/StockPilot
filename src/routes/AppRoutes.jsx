@@ -14,6 +14,8 @@ const HomePage = lazy(() => import('../pages/home/HomePage'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const RegisterPage = lazy(() => import('../pages/auth/RegisterPage'));
 const ForgotPasswordPage = lazy(() => import('../pages/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('../pages/auth/ResetPasswordPage'));
+const AcceptInvitationPage = lazy(() => import('../pages/auth/AcceptInvitationPage'));
 
 // Core SaaS Pages
 const DashboardPage = lazy(() => import('../pages/dashboard/DashboardPage'));
@@ -66,6 +68,8 @@ export default function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/recuperar-contrasena" element={<ForgotPasswordPage />} />
+        <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
+        <Route path="/aceptar-invitacion" element={<AcceptInvitationPage />} />
       </Route>
 
       {/* Dual Public/Private Legal Pages (Mockups 39, 40) */}

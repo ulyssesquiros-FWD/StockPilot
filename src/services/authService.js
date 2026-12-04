@@ -1,11 +1,41 @@
-import apiClient from './api';
+import apiClient, {
+  setInMemoryToken,
+  getInMemoryToken,
+  clearInMemoryToken
+} from './api';
 
 const SESSION_KEY = 'stockpilot_session';
+let localTokenFallback = null;
+
+function setSafeToken(token) {
+  localTokenFallback = token || null;
+  if (typeof setInMemoryToken === 'function') {
+    setInMemoryToken(token);
+  }
+}
+
+function getSafeToken() {
+  if (typeof getInMemoryToken === 'function') {
+    return getInMemoryToken() ?? localTokenFallback;
+  }
+  return localTokenFallback;
+}
+
+function clearSafeToken() {
+  localTokenFallback = null;
+  if (typeof clearInMemoryToken === 'function') {
+    clearInMemoryToken();
+  }
+}
 
 function buildSessionPayload(authResponse) {
   const user = authResponse?.user || {};
-  const sessionData = {
-    ...user,
+  if (authResponse?.token !== undefined) {
+    setSafeToken(authResponse.token);
+  }
+
+  // Non-sensitive session metadata ONLY (never store JWT or refresh tokens in localStorage)
+  const sessionMetadata = {
     id: user.id,
     name: user.fullName || user.name || 'Usuario',
     fullName: user.fullName || user.name || 'Usuario',
@@ -23,12 +53,14 @@ function buildSessionPayload(authResponse) {
     phone: user.phone || '',
     language: user.language || 'es',
     status: user.status || 'active',
-    token: authResponse?.token,
+    mustChangePassword: Boolean(user.mustChangePassword),
     expiresAt: authResponse?.expiresAt || null
   };
 
-  localStorage.setItem(SESSION_KEY, JSON.stringify(sessionData));
-  return sessionData;
+  localStorage.setItem(SESSION_KEY, JSON.stringify(sessionMetadata));
+
+  const inMemoryToken = getSafeToken();
+  return inMemoryToken ? { ...sessionMetadata, token: inMemoryToken } : sessionMetadata;
 }
 
 export const authService = {
@@ -76,11 +108,9 @@ export const authService = {
   async refreshMe() {
     const user = await apiClient.get('/auth/me');
     const current = this.getCurrentSession();
-    if (!current) return null;
     return buildSessionPayload({
-      token: current.token,
-      expiresAt: current.expiresAt,
-      user: { ...current, ...user }
+      expiresAt: current?.expiresAt || null,
+      user: { ...(current || {}), ...user }
     });
   },
 
@@ -90,14 +120,12 @@ export const authService = {
   },
 
   async logout() {
-    const session = this.getCurrentSession();
-    if (session?.token) {
-      try {
-        await apiClient.post('/auth/logout', {});
-      } catch {
-        // Ignore network errors while clearing local session
-      }
+    try {
+      await apiClient.post('/auth/logout', {});
+    } catch {
+      // Ignore network errors while clearing local session
     }
+    clearSafeToken();
     localStorage.removeItem(SESSION_KEY);
   },
 
@@ -117,7 +145,6 @@ export const authService = {
     const current = this.getCurrentSession();
     if (current) {
       return buildSessionPayload({
-        token: current.token,
         expiresAt: current.expiresAt,
         user: { ...current, ...updatedUser }
       });
@@ -133,12 +160,36 @@ export const authService = {
     return await apiClient.post('/auth/forgot-password', { email: email?.trim().toLowerCase() });
   },
 
+  async validateResetToken(token) {
+    return await apiClient.get('/auth/validate-reset-token', { token: token?.trim() });
+  },
+
   async resetPassword({ token, newPassword }) {
     return await apiClient.post('/auth/reset-password', { token: token?.trim(), newPassword });
   },
 
   async getSessions() {
     return await apiClient.get('/auth/sessions');
+  },
+
+  async revokeSession(sessionId) {
+    return await apiClient.delete(`/auth/sessions/${encodeURIComponent(sessionId)}`);
+  },
+
+  async revokeAllSessions() {
+    return await apiClient.post('/auth/sessions/revoke-all', {});
+  },
+
+  async validateInvitation(token) {
+    return await apiClient.get('/auth/invitations/validate', { token: token?.trim() });
+  },
+
+  async acceptInvitation({ token, password, fullName }) {
+    return await apiClient.post('/auth/invitations/accept', {
+      token: token?.trim(),
+      ...(password ? { password } : {}),
+      ...(fullName ? { fullName: fullName.trim() } : {})
+    });
   }
 };
 

@@ -8,6 +8,7 @@ module.exports = {
   transform: {
     '^.+\\.[jt]sx?$': 'babel-jest'
   },
+  transformIgnorePatterns: ['/node_modules/(?!(read-excel-file|write-excel-file|fflate)/)'],
   testPathIgnorePatterns: ['/node_modules/', '/backend/'],
   testMatch: [
     '<rootDir>/src/**/__tests__/**/*.{js,jsx}',

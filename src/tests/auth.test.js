@@ -1,5 +1,14 @@
+let mockToken = null;
+
 jest.mock('../services/api', () => ({
   __esModule: true,
+  setInMemoryToken: jest.fn((t) => {
+    mockToken = t || null;
+  }),
+  getInMemoryToken: jest.fn(() => mockToken),
+  clearInMemoryToken: jest.fn(() => {
+    mockToken = null;
+  }),
   default: {
     get: jest.fn().mockResolvedValue([]),
     post: jest.fn().mockResolvedValue({}),
@@ -57,6 +66,9 @@ describe('Auth Service & JWT Session Persistence Suite (T-01 Frontend)', () => {
     });
     expect(session.token).toBe('jwt-real-token');
     expect(authService.getCurrentSession().role).toBe('manager');
+    // SEC-02: Never persist JWT inside localStorage
+    const stored = JSON.parse(localStorage.getItem('stockpilot_session'));
+    expect(stored.token).toBeUndefined();
   });
 
   test('register forwards acceptTerms to POST /auth/register', async () => {

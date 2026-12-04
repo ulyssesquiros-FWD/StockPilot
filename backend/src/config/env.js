@@ -24,7 +24,20 @@ const env = {
   },
   jwt: {
     secret: process.env.JWT_SECRET || 'stockpilot_dev_secret_key_change_in_production_32chars',
-    expiresIn: process.env.JWT_EXPIRES_IN || '8h'
+    expiresIn: process.env.JWT_EXPIRES_IN || '8h',
+    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+    issuer: process.env.JWT_ISSUER || 'stockpilot-api',
+    audience: process.env.JWT_AUDIENCE || 'stockpilot-client'
+  },
+  email: {
+    host: (process.env.SMTP_HOST || '').trim(),
+    port: parseIntOr(process.env.SMTP_PORT, 587),
+    secure: process.env.SMTP_SECURE === 'true',
+    user: (process.env.SMTP_USER || '').trim(),
+    password: (process.env.SMTP_PASSWORD || '').trim(),
+    from: (process.env.EMAIL_FROM || '').trim(),
+    appUrl: (process.env.APP_URL || 'http://localhost:5173').trim(),
+    passwordResetTtlMinutes: parseIntOr(process.env.PASSWORD_RESET_TTL_MINUTES, 15)
   },
   corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:5173')
     .split(',')
@@ -109,18 +122,76 @@ env.assertProductionSecurity = function assertProductionSecurity(runtimeEnv = pr
   if ((runtimeEnv.NODE_ENV || env.nodeEnv) !== 'production') return true;
 
   const issues = [];
-  const jwtSecret = runtimeEnv.JWT_SECRET || '';
-  const iotPepper = runtimeEnv.IOT_SHARED_PEPPER || '';
-  const corsRaw = runtimeEnv.CORS_ORIGINS || '';
+  const jwtSecret = String(runtimeEnv.JWT_SECRET || '');
+  const iotPepper = String(runtimeEnv.IOT_SHARED_PEPPER || '');
+  const corsRaw = String(runtimeEnv.CORS_ORIGINS || '');
+  const appUrl = String(runtimeEnv.APP_URL || '').trim();
+  const dbDialect = String(runtimeEnv.DB_DIALECT || env.db.dialect || 'mysql').trim().toLowerCase();
+  const dbUser = String(runtimeEnv.DB_USER || '').trim();
+  const dbPassword = String(runtimeEnv.DB_PASSWORD || '');
+  const dbSsl = String(runtimeEnv.DB_SSL || '').trim().toLowerCase();
+  const dbSslRejectUnauth = String(runtimeEnv.DB_SSL_REJECT_UNAUTHORIZED ?? 'true').trim().toLowerCase();
 
-  if (!jwtSecret || jwtSecret.length < 32 || jwtSecret.includes('change_me') || jwtSecret.includes('dev_secret')) {
-    issues.push('JWT_SECRET debe ser una clave segura de al menos 32 caracteres en producción.');
+  if (
+    !jwtSecret ||
+    jwtSecret.length < 32 ||
+    jwtSecret.includes('change_me') ||
+    jwtSecret.includes('dev_secret') ||
+    new Set(jwtSecret).size < 10
+  ) {
+    issues.push('JWT_SECRET debe ser una clave aleatoria de alta entropía con al menos 32 caracteres en producción.');
   }
-  if (!iotPepper || iotPepper.includes('change_me') || iotPepper.includes('dev_iot')) {
-    issues.push('IOT_SHARED_PEPPER debe configurarse con un secreto único en producción.');
+  if (!iotPepper || iotPepper.length < 24 || iotPepper.includes('change_me') || iotPepper.includes('dev_iot')) {
+    issues.push('IOT_SHARED_PEPPER debe configurarse con un secreto único de al menos 24 caracteres en producción.');
   }
   if (!corsRaw || corsRaw.includes('*')) {
-    issues.push('CORS_ORIGINS debe restringirse a orígenes explícitos (sin comodín "*") en producción.');
+    issues.push('CORS_ORIGINS debe restringirse a orígenes HTTPS explícitos (sin comodín "*") en producción.');
+  } else {
+    const origins = corsRaw.split(',').map(o => o.trim()).filter(Boolean);
+    if (origins.length === 0 || origins.some(o => !/^https:\/\//i.test(o))) {
+      issues.push('Todos los orígenes en CORS_ORIGINS deben usar HTTPS en producción.');
+    }
+  }
+  if (!appUrl || !/^https:\/\//i.test(appUrl)) {
+    issues.push('APP_URL debe configurarse con esquema HTTPS en producción.');
+  }
+  if (dbDialect !== 'mysql') {
+    issues.push('DB_DIALECT debe ser mysql en producción.');
+  }
+  if (!dbUser || dbUser.toLowerCase() === 'root') {
+    issues.push('DB_USER en producción debe ser una cuenta dedicada de mínimo privilegio (prohibido root).');
+  }
+  if (!dbPassword || dbPassword.length < 12) {
+    issues.push('DB_PASSWORD debe configurarse con al menos 12 caracteres en producción.');
+  }
+  if (dbSsl !== 'true' || dbSslRejectUnauth === 'false') {
+    issues.push('DB_SSL=true con verificación de certificado habilitada es obligatorio en producción.');
+  }
+
+  const n8nCfg = env.getN8nConfig(runtimeEnv);
+  if (runtimeEnv.N8N_WEBHOOK_ENABLED === 'true' && (!n8nCfg.webhookSecret || n8nCfg.webhookSecret.length < 24)) {
+    issues.push('N8N_WEBHOOK_SECRET (mín. 24 caracteres) es obligatorio cuando N8N_WEBHOOK_ENABLED=true.');
+  }
+
+  if (runtimeEnv.AI_ENABLED === 'true' && (!String(runtimeEnv.AI_API_KEY || '').trim() || !String(runtimeEnv.AI_MODEL || '').trim())) {
+    issues.push('AI_API_KEY y AI_MODEL son obligatorios cuando AI_ENABLED=true en producción.');
+  }
+
+  if (String(runtimeEnv.EXCHANGE_RATE_PROVIDER || '').toLowerCase() === 'bccr') {
+    if (!String(runtimeEnv.BCCR_EMAIL || '').trim() || !String(runtimeEnv.BCCR_TOKEN || '').trim()) {
+      issues.push('BCCR_EMAIL y BCCR_TOKEN son obligatorios cuando EXCHANGE_RATE_PROVIDER=bccr.');
+    }
+  }
+
+  if (runtimeEnv.SMTP_ENABLED === 'true' || String(runtimeEnv.SMTP_HOST || '').trim()) {
+    if (!String(runtimeEnv.SMTP_HOST || '').trim() || !String(runtimeEnv.EMAIL_FROM || '').trim()) {
+      issues.push('SMTP_HOST y EMAIL_FROM son obligatorios cuando SMTP está habilitado.');
+    }
+  }
+
+  const rateMax = Number.parseInt(runtimeEnv.RATE_LIMIT_MAX || String(env.rateLimit.max), 10);
+  if (!Number.isFinite(rateMax) || rateMax <= 0) {
+    issues.push('RATE_LIMIT_MAX debe ser un entero positivo en producción.');
   }
 
   if (issues.length > 0) {

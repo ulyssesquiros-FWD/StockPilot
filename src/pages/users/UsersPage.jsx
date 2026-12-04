@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Users, Plus, Edit2, ShieldCheck } from 'lucide-react';
+import { Users, Plus, Edit2, ShieldCheck, Mail, XCircle } from 'lucide-react';
 import { useNotification } from '../../context/NotificationContext';
 import { ROLE_LABELS } from '../../utils/permissions';
 import userService from '../../services/userService';
@@ -14,6 +14,7 @@ export default function UsersPage() {
   const { notifySuccess, notifyError } = useNotification();
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
+  const [invitations, setInvitations] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -31,12 +32,14 @@ export default function UsersPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [uList, rList] = await Promise.all([
+      const [uList, rList, invList] = await Promise.all([
         userService.getAll(),
-        userService.getRoles().catch(() => [])
+        userService.getRoles().catch(() => []),
+        userService.getInvitations().catch(() => [])
       ]);
       setUsers(uList);
       setRoles(rList);
+      setInvitations(invList);
     } catch (err) {
       notifyError(err.message || 'Error al cargar usuarios.');
     } finally {
@@ -78,8 +81,12 @@ export default function UsersPage() {
         });
         notifySuccess('Usuario actualizado.');
       } else {
-        await userService.create(form);
-        notifySuccess('Usuario incorporado a la empresa.');
+        const res = await userService.create(form);
+        if (res?.invited || res?.invitation) {
+          notifySuccess('Se envió una invitación por correo al usuario para unirse a la empresa.');
+        } else {
+          notifySuccess('Usuario incorporado a la empresa.');
+        }
       }
       setModalOpen(false);
       await loadData();
@@ -87,6 +94,16 @@ export default function UsersPage() {
       notifyError(err.message || 'No se pudo guardar el usuario.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleRevokeInvitation = async (invitationId) => {
+    try {
+      await userService.revokeInvitation(invitationId);
+      setInvitations((prev) => prev.filter((inv) => inv.id !== invitationId));
+      notifySuccess('Invitación revocada.');
+    } catch (err) {
+      notifyError(err.message || 'No se pudo revocar la invitación.');
     }
   };
 
@@ -155,6 +172,37 @@ export default function UsersPage() {
               </div>
             ))}
           </div>
+
+          {invitations.length > 0 && (
+            <div style={{ marginTop: '18px', borderTop: '1px solid var(--border-subtle)', paddingTop: '14px' }}>
+              <h4 style={{ fontSize: '14px', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px' }}>
+                <Mail size={15} /> Invitaciones pendientes ({invitations.length})
+              </h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {invitations.map((inv) => (
+                  <div key={inv.id} style={{ padding: '8px 10px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '13px' }}>{inv.email}</div>
+                      <div className="text-secondary" style={{ fontSize: '12px' }}>
+                        Rol: {ROLE_LABELS[inv.role] || inv.role} · Estado: {inv.status}
+                      </div>
+                    </div>
+                    {inv.status === 'pending' && (
+                      <button
+                        type="button"
+                        className="btn-icon btn-ghost"
+                        onClick={() => handleRevokeInvitation(inv.id)}
+                        title="Revocar invitación"
+                        aria-label={`Revocar invitación de ${inv.email}`}
+                      >
+                        <XCircle size={15} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

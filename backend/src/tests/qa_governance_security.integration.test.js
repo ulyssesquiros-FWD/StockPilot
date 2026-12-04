@@ -191,9 +191,32 @@ describe('QA v1.1 — Ley 8968 Governance, Anonymization, Audit & Security Contr
         NODE_ENV: 'production',
         JWT_SECRET: 'a_very_strong_random_production_secret_key_64_chars_minimum_ok',
         IOT_SHARED_PEPPER: 'unique_prod_pepper_value_2026_stockpilot',
-        CORS_ORIGINS: 'https://app.stockpilot.cr'
+        CORS_ORIGINS: 'https://app.stockpilot.cr',
+        APP_URL: 'https://app.stockpilot.cr',
+        DB_DIALECT: 'mysql',
+        DB_USER: 'stockpilot_app',
+        DB_PASSWORD: 'StrongProdDbPassword#2026!',
+        DB_SSL: 'true',
+        N8N_WEBHOOK_ENABLED: 'false',
+        AI_ENABLED: 'false'
       })
     ).toBe(true);
+
+    expect(() =>
+      env.assertProductionSecurity({
+        NODE_ENV: 'production',
+        JWT_SECRET: 'a_very_strong_random_production_secret_key_64_chars_minimum_ok',
+        IOT_SHARED_PEPPER: 'unique_prod_pepper_value_2026_stockpilot',
+        CORS_ORIGINS: 'https://app.stockpilot.cr',
+        APP_URL: 'https://app.stockpilot.cr',
+        DB_DIALECT: 'mysql',
+        DB_USER: 'root',
+        DB_PASSWORD: 'StrongProdDbPassword#2026!',
+        DB_SSL: 'false',
+        N8N_WEBHOOK_ENABLED: 'true',
+        N8N_WEBHOOK_SECRET: 'short'
+      })
+    ).toThrow(/DB_USER|DB_SSL|N8N_WEBHOOK_SECRET/i);
 
     // Production demo seeder guard blocks accidental seeding
     const prevEnv = process.env.NODE_ENV;

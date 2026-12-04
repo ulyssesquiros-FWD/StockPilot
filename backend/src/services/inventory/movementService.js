@@ -2,19 +2,10 @@ const crypto = require('crypto');
 const { Op } = require('sequelize');
 const models = require('../../models');
 const AppError = require('../../utils/AppError');
+const { withTransactionRetry } = require('../../utils/withTransactionRetry');
+const tenantRepo = require('../../repositories/tenantRepository');
 const { recordAudit } = require('../auditService');
 const { evaluateProductAlerts } = require('./alertEvaluator');
-
-let sqliteTxQueue = Promise.resolve();
-
-function runSerializedForSqlite(fn) {
-  if (models.sequelize.getDialect() !== 'sqlite') {
-    return models.sequelize.transaction(fn);
-  }
-  const run = sqliteTxQueue.then(() => models.sequelize.transaction(fn));
-  sqliteTxQueue = run.catch(() => {});
-  return run;
-}
 
 function computeNextStock(currentStock, type, quantity) {
   const current = Number(currentStock || 0);
@@ -169,7 +160,7 @@ async function createMovement(businessId, actorUser, payload, externalTx = null)
         transaction
       });
       if (existingBalance) {
-        location = await models.Location.findByPk(existingBalance.location_id, { transaction });
+        location = await tenantRepo.findLocationById(businessId, existingBalance.location_id, { transaction });
       } else {
         location = await models.Location.findOne({
           where: { business_id: businessId, status: 'active' },
@@ -185,9 +176,8 @@ async function createMovement(businessId, actorUser, payload, externalTx = null)
 
     // 3. Lock balance row (pessimistic lock in MySQL, optimistic version guard in all dialects)
     const isMysql = models.sequelize.getDialect() === 'mysql';
-    let balance = await models.InventoryBalance.findOne({
-      where: { product_id: product.id, location_id: location.id },
-      ...(isMysql ? { lock: transaction.LOCK.UPDATE } : {}),
+    let balance = await tenantRepo.findBalance(businessId, product.id, location.id, {
+      lock: isMysql ? transaction.LOCK.UPDATE : null,
       transaction
     });
 
@@ -282,7 +272,7 @@ async function createMovement(businessId, actorUser, payload, externalTx = null)
   if (externalTx) {
     return await runInsideTransaction(externalTx);
   }
-  return await runSerializedForSqlite(runInsideTransaction);
+  return await withTransactionRetry(runInsideTransaction);
 }
 
 async function createBatchMovements(businessId, actorUser, movementsArray) {

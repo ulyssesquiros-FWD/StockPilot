@@ -4,11 +4,21 @@
  * financial valuations, and chronological timeline of entries and exits.
  */
 
+export function escapeHtml(value) {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/`/g, '&#96;');
+}
+
 export function buildPdfReportHtml({
   products = [],
   movements = [],
   categories = [],
-  suppliers = [],
   currentUser = null,
   filters = {},
   crcExchangeRate = 515.0
@@ -20,7 +30,6 @@ export function buildPdfReportHtml({
   }).format(now);
 
   const catMap = Object.fromEntries((categories || []).map(c => [c.id, c.name]));
-  const supMap = Object.fromEntries((suppliers || []).map(s => [s.id, s.name]));
   const prodMap = Object.fromEntries((products || []).map(p => [p.id, p]));
 
   // 1. Filter Products
@@ -88,9 +97,6 @@ export function buildPdfReportHtml({
   const totalExits = filteredMovements
     .filter(m => m.type === 'EXIT')
     .reduce((acc, m) => acc + (Number(m.quantity) || 0), 0);
-  const totalAdjustments = filteredMovements
-    .filter(m => m.type === 'ADJUSTMENT' || m.type === 'RETURN')
-    .reduce((acc, m) => acc + (Number(m.quantity) || 0), 0);
 
   // Helper Formatters
   const fmtUsd = (num) =>
@@ -115,6 +121,7 @@ export function buildPdfReportHtml({
 <html lang="es">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:;">
   <title>StockPilot - Informe Ejecutivo de Inventario y Trazabilidad</title>
   <style>
     @page {
@@ -361,8 +368,8 @@ export function buildPdfReportHtml({
       </div>
     </div>
     <div class="meta-box">
-      <div><strong>Emisión:</strong> ${formattedDate}</div>
-      <div><strong>Generado por:</strong> ${currentUser?.name || 'Administrador'} (${currentUser?.role || 'admin'})</div>
+      <div><strong>Emisión:</strong> ${escapeHtml(formattedDate)}</div>
+      <div><strong>Generado por:</strong> ${escapeHtml(currentUser?.fullName || currentUser?.name || 'Administrador')} (${escapeHtml(currentUser?.role || 'admin')})</div>
       <div><strong>Tipo de Cambio Ref.:</strong> 1 USD = ₡${Number(crcExchangeRate).toFixed(2)} CRC</div>
     </div>
   </div>
@@ -437,14 +444,14 @@ export function buildPdfReportHtml({
                 return `
               <tr>
                 <td>
-                  <div class="sku-code">${p.sku || 'SIN-SKU'}</div>
-                  ${p.barcode ? `<div style="font-size: 8.5px; color: #64748b;">${p.barcode}</div>` : ''}
+                  <div class="sku-code">${escapeHtml(p.sku || 'SIN-SKU')}</div>
+                  ${p.barcode ? `<div style="font-size: 8.5px; color: #64748b;">${escapeHtml(p.barcode)}</div>` : ''}
                 </td>
                 <td>
-                  <strong style="color: #0f172a;">${p.name}</strong>
-                  ${p.brand ? `<div style="font-size: 9px; color: #64748b;">Marca: ${p.brand}</div>` : ''}
+                  <strong style="color: #0f172a;">${escapeHtml(p.name)}</strong>
+                  ${p.brand ? `<div style="font-size: 9px; color: #64748b;">Marca: ${escapeHtml(p.brand)}</div>` : ''}
                 </td>
-                <td>${catMap[p.categoryId] || 'General'}</td>
+                <td>${escapeHtml(catMap[p.categoryId] || 'General')}</td>
                 <td class="text-center">
                   <strong>${stock}</strong> <span style="font-size: 8.5px; color: #64748b;">(Mín: ${min})</span>
                 </td>
@@ -517,22 +524,22 @@ export function buildPdfReportHtml({
 
                 return `
               <tr>
-                <td>${fmtDateTime(m.date)}</td>
+                <td>${escapeHtml(fmtDateTime(m.date))}</td>
                 <td class="text-center">
-                  <span class="badge ${badgeClass}">${typeLabel}</span>
+                  <span class="badge ${badgeClass}">${escapeHtml(typeLabel)}</span>
                 </td>
-                <td class="sku-code">${prod.sku || m.sku || '-'}</td>
+                <td class="sku-code">${escapeHtml(prod.sku || m.sku || '-')}</td>
                 <td>
-                  <strong style="color: #0f172a;">${prod.name || m.productName || `Producto #${m.productId}`}</strong>
+                  <strong style="color: #0f172a;">${escapeHtml(prod.name || m.productName || `Producto #${m.productId}`)}</strong>
                 </td>
                 <td class="text-center">
-                  <strong style="color: ${qtyColor}; font-size: 11px;">${qtySign} uds</strong>
+                  <strong style="color: ${qtyColor}; font-size: 11px;">${escapeHtml(qtySign)} uds</strong>
                 </td>
                 <td>
-                  <div>${m.reason || 'Movimiento estándar'}</div>
-                  ${m.notes ? `<div style="font-size: 8.5px; color: #64748b; font-style: italic;">${m.notes}</div>` : ''}
+                  <div>${escapeHtml(m.reason || 'Movimiento estándar')}</div>
+                  ${m.notes ? `<div style="font-size: 8.5px; color: #64748b; font-style: italic;">${escapeHtml(m.notes)}</div>` : ''}
                 </td>
-                <td>${m.userName || m.userId || 'Sistema'}</td>
+                <td>${escapeHtml(m.userName || m.userId || 'Sistema')}</td>
               </tr>
             `;
               })
@@ -569,47 +576,46 @@ export function buildPdfReportHtml({
 }
 
 /**
- * Triggers native browser print-to-PDF with clean formatting
+ * Triggers native browser print-to-PDF inside a sandboxed iframe (`allow-modals` only,
+ * no scripts allowed) with a safe Blob URL fallback (`noopener,noreferrer`).
  */
 export function printStockPilotReport(htmlContent) {
-  const printWindow = window.open('', '_blank', 'width=900,height=700');
-  if (!printWindow) {
-    // If popups blocked, use hidden iframe fallback
+  try {
     const iframe = document.createElement('iframe');
+    iframe.setAttribute('sandbox', 'allow-modals');
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
     iframe.style.bottom = '0';
     iframe.style.width = '0';
     iframe.style.height = '0';
     iframe.style.border = '0';
+    iframe.srcdoc = htmlContent;
+
+    iframe.onload = () => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } finally {
+        setTimeout(() => {
+          if (iframe.parentNode) {
+            iframe.parentNode.removeChild(iframe);
+          }
+        }, 2000);
+      }
+    };
+
     document.body.appendChild(iframe);
-
-    const doc = iframe.contentWindow.document;
-    doc.open();
-    doc.write(htmlContent);
-    doc.close();
-
-    setTimeout(() => {
-      iframe.contentWindow.focus();
-      iframe.contentWindow.print();
-      setTimeout(() => document.body.removeChild(iframe), 2000);
-    }, 400);
     return;
+  } catch {
+    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
-
-  printWindow.document.open();
-  printWindow.document.write(htmlContent);
-  printWindow.document.close();
-
-  printWindow.onload = () => {
-    printWindow.focus();
-    setTimeout(() => {
-      printWindow.print();
-    }, 250);
-  };
 }
 
 export default {
+  escapeHtml,
   buildPdfReportHtml,
   printStockPilotReport
 };

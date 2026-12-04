@@ -1,4 +1,5 @@
 import apiClient from './api';
+import { buildSafeCsvContent, exportMultiSheetXlsx } from '../utils/spreadsheetSafeEngine';
 
 export const reportService = {
   async getAnalytics() {
@@ -24,37 +25,39 @@ export const reportService = {
   },
 
   async exportToExcel(analytics) {
-    const XLSX = await import('xlsx');
     const products = analytics?.products || [];
     const movements = analytics?.movements || [];
 
-    const wb = XLSX.utils.book_new();
-    const productRows = products.map(p => ({
+    const productRows = products.map((p) => ({
       SKU: p.sku,
       Producto: p.name,
       Categoria: p.categoryName,
-      Stock_Actual: p.stock,
-      Stock_Minimo: p.minimumStock,
+      Stock_Actual: Number(p.stock) || 0,
+      Stock_Minimo: Number(p.minimumStock) || 0,
       Estado: p.stockStatus,
-      Costo_Unitario: p.cost,
-      Valor_Inventario: Number((p.stock * p.cost).toFixed(2))
+      Costo_Unitario: Number(p.cost) || 0,
+      Valor_Inventario: Number(((Number(p.stock) || 0) * (Number(p.cost) || 0)).toFixed(2))
     }));
-    const movementRows = movements.map(m => ({
+    const movementRows = movements.map((m) => ({
       Fecha: m.createdAt,
       SKU: m.sku,
       Producto: m.productName,
       Tipo: m.type,
-      Cantidad: m.quantity,
-      Stock_Anterior: m.stockBefore,
-      Stock_Resultante: m.stockAfter,
+      Cantidad: Number(m.quantity) || 0,
+      Stock_Anterior: Number(m.stockBefore) || 0,
+      Stock_Resultante: Number(m.stockAfter) || 0,
       Ubicacion: m.locationCode,
       Usuario: m.userName,
       Origen: m.source
     }));
 
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(productRows), 'Inventario');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(movementRows), 'Movimientos_Kardex');
-    XLSX.writeFile(wb, `stockpilot_reporte_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    await exportMultiSheetXlsx(
+      [
+        { name: 'Inventario', rows: productRows },
+        { name: 'Movimientos_Kardex', rows: movementRows }
+      ],
+      `stockpilot_reporte_${new Date().toISOString().slice(0, 10)}.xlsx`
+    );
   },
 
   exportToCSV(filename, rows, headers) {
@@ -62,24 +65,7 @@ export const reportService = {
       return false;
     }
 
-    const headerKeys = Object.keys(headers);
-    const headerLabels = Object.values(headers);
-
-    const csvContent = [
-      headerLabels.join(','),
-      ...rows.map(row =>
-        headerKeys
-          .map(k => {
-            let val = row[k] ?? '';
-            if (typeof val === 'string') {
-              val = `"${val.replace(/"/g, '""')}"`;
-            }
-            return val;
-          })
-          .join(',')
-      )
-    ].join('\r\n');
-
+    const csvContent = buildSafeCsvContent(rows, headers);
     const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

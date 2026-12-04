@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { Op } = require('sequelize');
 const models = require('../../models');
 const AppError = require('../../utils/AppError');
+const tenantRepo = require('../../repositories/tenantRepository');
 const { hashDeviceKey } = require('../../seeders/seedDemoData');
 const { recordAudit } = require('../auditService');
 const movementService = require('../inventory/movementService');
@@ -385,7 +386,11 @@ async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload })
   }
 
   if (!unknownCode && !matchedProduct && (activeCalibration?.product_id || device.product_id)) {
-    matchedProduct = await models.Product.findByPk(activeCalibration?.product_id || device.product_id);
+    matchedProduct = await tenantRepo.findProductById(
+      businessId,
+      activeCalibration?.product_id || device.product_id,
+      { activeOnly: true }
+    );
   }
 
   let estimatedUnits = null;

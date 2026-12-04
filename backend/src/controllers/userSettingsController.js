@@ -12,7 +12,26 @@ async function getUsers(req, res, next) {
 async function createUser(req, res, next) {
   try {
     const created = await userManagementService.createOrInviteUser(req.tenantId, req.user, req.body);
-    res.status(201).json({ success: true, data: created });
+    const statusCode = created?.invited ? 202 : 201;
+    res.status(statusCode).json({ success: true, data: created });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getInvitations(req, res, next) {
+  try {
+    const items = await userManagementService.listInvitations(req.tenantId);
+    res.status(200).json({ success: true, data: items });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function revokeInvitation(req, res, next) {
+  try {
+    const result = await userManagementService.revokeInvitation(req.tenantId, req.params.id, req.user);
+    res.status(200).json({ success: true, data: result });
   } catch (err) {
     next(err);
   }
@@ -62,6 +81,8 @@ async function updateSettings(req, res, next) {
 module.exports = {
   getUsers,
   createUser,
+  getInvitations,
+  revokeInvitation,
   updateUser,
   getRoles,
   getSettings,

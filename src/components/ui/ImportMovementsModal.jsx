@@ -1,8 +1,11 @@
 import React, { useState, useRef, useMemo } from 'react';
-import * as XLSX from 'xlsx';
 import Modal from './Modal';
 import Button from './Button';
 import { calculateMovementImpact, MOVEMENT_TYPES } from '../../utils/inventoryCalculations';
+import {
+  validateAndParseSpreadsheetFile,
+  exportMultiSheetXlsx
+} from '../../utils/spreadsheetSafeEngine';
 import {
   FileSpreadsheet,
   Upload,
@@ -55,48 +58,41 @@ export default function ImportMovementsModal({
     return null;
   };
 
-  const parseUploadedFile = (uploadedFile) => {
+  const parseUploadedFile = async (uploadedFile) => {
     setErrorMsg('');
-    const reader = new FileReader();
+    try {
+      const rawJson = await validateAndParseSpreadsheetFile(uploadedFile);
 
-    reader.onload = (e) => {
-      try {
-        const data = new Uint8Array(e.target.result);
-        const workbook = XLSX.read(data, { type: 'array' });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const rawJson = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+      if (!rawJson || rawJson.length === 0) {
+        setErrorMsg('El archivo está vacío o no contiene filas de datos.');
+        setParsedRows([]);
+        return;
+      }
 
-        if (!rawJson || rawJson.length === 0) {
-          setErrorMsg('El archivo está vacío o no contiene filas de datos.');
-          setParsedRows([]);
-          return;
-        }
+      // Map and validate rows
+      const validated = rawJson.map((row, idx) => {
+        // Find SKU or Product
+        const rawSku =
+          row['SKU'] ||
+          row['sku'] ||
+          row['Sku'] ||
+          row['Codigo'] ||
+          row['Código'] ||
+          row['CODIGO'] ||
+          row['Producto'] ||
+          row['producto'] ||
+          '';
 
-        // Map and validate rows
-        const validated = rawJson.map((row, idx) => {
-          // Find SKU or Product
-          const rawSku =
-            row['SKU'] ||
-            row['sku'] ||
-            row['Sku'] ||
-            row['Codigo'] ||
-            row['Código'] ||
-            row['CODIGO'] ||
-            row['Producto'] ||
-            row['producto'] ||
-            '';
-
-          const rawType =
-            row['Tipo'] ||
-            row['tipo'] ||
-            row['Tipo_Movimiento'] ||
-            row['Tipo Movimiento'] ||
-            row['Type'] ||
-            row['type'] ||
-            row['Operacion'] ||
-            row['Operación'] ||
-            'ENTRY';
+        const rawType =
+          row['Tipo'] ||
+          row['tipo'] ||
+          row['Tipo_Movimiento'] ||
+          row['Tipo Movimiento'] ||
+          row['Type'] ||
+          row['type'] ||
+          row['Operacion'] ||
+          row['Operación'] ||
+          'ENTRY';
 
           const rawQty =
             row['Cantidad'] ||
@@ -163,13 +159,11 @@ export default function ImportMovementsModal({
           };
         });
 
-        setParsedRows(validated);
-      } catch (err) {
-        setErrorMsg('Error al procesar el archivo Excel/CSV. Verifique el formato.');
-      }
-    };
-
-    reader.readAsArrayBuffer(uploadedFile);
+      setParsedRows(validated);
+    } catch (err) {
+      setErrorMsg(err?.message || 'Error al procesar el archivo Excel/CSV. Verifique el formato.');
+      setParsedRows([]);
+    }
   };
 
   const handleFileChange = (e) => {
@@ -191,7 +185,7 @@ export default function ImportMovementsModal({
   };
 
   // Download official Excel template
-  const handleDownloadTemplate = () => {
+  const handleDownloadTemplate = async () => {
     const templateRows = [
       {
         SKU: products[0]?.sku || 'TECH-001',
@@ -216,21 +210,19 @@ export default function ImportMovementsModal({
       }
     ];
 
-    const catalogReference = products.map(p => ({
+    const catalogReference = products.map((p) => ({
       SKU_Valido: p.sku,
       Nombre_Producto: p.name,
-      Stock_Actual: p.stock
+      Stock_Actual: Number(p.stock) || 0
     }));
 
-    const wb = XLSX.utils.book_new();
-
-    const wsTemplate = XLSX.utils.json_to_sheet(templateRows);
-    XLSX.utils.book_append_sheet(wb, wsTemplate, 'Movimientos_Nuevos');
-
-    const wsCatalog = XLSX.utils.json_to_sheet(catalogReference);
-    XLSX.utils.book_append_sheet(wb, wsCatalog, 'Catalogo_SKU_Referencia');
-
-    XLSX.writeFile(wb, `plantilla_movimientos_stockpilot_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    await exportMultiSheetXlsx(
+      [
+        { name: 'Movimientos_Nuevos', rows: templateRows },
+        { name: 'Catalogo_SKU_Referencia', rows: catalogReference }
+      ],
+      `plantilla_movimientos_stockpilot_${new Date().toISOString().slice(0, 10)}.xlsx`
+    );
   };
 
   const validRows = useMemo(() => parsedRows.filter(r => r.isValid), [parsedRows]);
@@ -355,7 +347,7 @@ export default function ImportMovementsModal({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".xlsx, .xls, .csv"
+              accept=".xlsx, .csv"
               style={{ display: 'none' }}
               onChange={handleFileChange}
             />
@@ -364,7 +356,7 @@ export default function ImportMovementsModal({
             </div>
             <div>
               <div style={{ fontWeight: 700, fontSize: '15px' }}>
-                Arrastra tu archivo Excel (.xlsx, .xls) o CSV aquí
+                Arrastra tu archivo Excel (.xlsx) o CSV aquí
               </div>
               <div className="text-secondary" style={{ fontSize: '12px', marginTop: '4px' }}>
                 o haz clic para explorar tus documentos

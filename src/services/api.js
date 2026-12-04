@@ -11,6 +11,20 @@ const API_BASE_URL =
   '/api/v1';
 
 const SESSION_KEY = 'stockpilot_session';
+let inMemoryAccessToken = null;
+let pendingRefreshPromise = null;
+
+export function setInMemoryToken(token) {
+  inMemoryAccessToken = token || null;
+}
+
+export function getInMemoryToken() {
+  return inMemoryAccessToken;
+}
+
+export function clearInMemoryToken() {
+  inMemoryAccessToken = null;
+}
 
 export class ApiError extends Error {
   constructor(message, status = 500, data = null, code = null) {
@@ -22,21 +36,22 @@ export class ApiError extends Error {
   }
 }
 
+function getCookieValue(name) {
+  if (typeof document === 'undefined' || !document.cookie) return null;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = document.cookie.match(new RegExp(`(?:^|; )${escaped}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 function getAuthToken() {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parsed?.token || null;
-  } catch {
-    return null;
-  }
+  return inMemoryAccessToken;
 }
 
 function isCredentialCheckEndpoint(endpoint) {
   return (
     endpoint.includes('/auth/login') ||
     endpoint.includes('/auth/register') ||
+    endpoint.includes('/auth/refresh') ||
     endpoint.includes('/auth/change-password') ||
     endpoint.includes('/governance/deletion-requests')
   );
@@ -64,6 +79,7 @@ async function handleResponse(response, endpoint = '') {
 
     if (response.status === 401 && !isCredentialCheckEndpoint(endpoint)) {
       try {
+        clearInMemoryToken();
         localStorage.removeItem(SESSION_KEY);
         window.dispatchEvent(new CustomEvent('stockpilot:unauthorized'));
       } catch {
@@ -146,21 +162,57 @@ async function handleResponse(response, endpoint = '') {
   return jsonBody;
 }
 
-async function request(endpoint, options = {}, timeoutMs = 15000) {
+async function tryRefreshAccessToken() {
+  if (pendingRefreshPromise) return pendingRefreshPromise;
+  pendingRefreshPromise = (async () => {
+    try {
+      const csrfToken = getCookieValue('sp_csrf_token');
+      const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-Requested-With': 'StockPilotHttpClient',
+          ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {})
+        },
+        body: JSON.stringify({})
+      });
+      if (!res.ok) return false;
+      const body = await res.json().catch(() => null);
+      const nextToken = body?.data?.token || body?.token || null;
+      if (nextToken) {
+        setInMemoryToken(nextToken);
+      }
+      return true;
+    } catch {
+      return false;
+    } finally {
+      pendingRefreshPromise = null;
+    }
+  })();
+  return pendingRefreshPromise;
+}
+
+async function request(endpoint, options = {}, timeoutMs = 15000, allowRefreshRetry = true) {
   const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   const token = getAuthToken();
+  const csrfToken = getCookieValue('sp_csrf_token');
   const defaultHeaders = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
+    'X-Requested-With': 'StockPilotHttpClient',
+    ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {})
   };
 
   try {
     const response = await fetch(url, {
+      credentials: 'include',
       ...options,
       headers: {
         ...defaultHeaders,
@@ -168,6 +220,19 @@ async function request(endpoint, options = {}, timeoutMs = 15000) {
       },
       signal: controller.signal
     });
+
+    if (
+      response.status === 401 &&
+      allowRefreshRetry &&
+      !isCredentialCheckEndpoint(endpoint)
+    ) {
+      const refreshed = await tryRefreshAccessToken();
+      if (refreshed) {
+        clearTimeout(timeoutId);
+        return await request(endpoint, options, timeoutMs, false);
+      }
+    }
+
     return await handleResponse(response, endpoint);
   } catch (error) {
     if (error.name === 'AbortError') {

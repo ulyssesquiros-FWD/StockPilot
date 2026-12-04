@@ -14,8 +14,8 @@ export default defineConfig({
               priority: 30
             },
             {
-              name: 'xlsx-vendor',
-              test: /[\\/]node_modules[\\/]xlsx[\\/]/,
+              name: 'excel-vendor',
+              test: /[\\/]node_modules[\\/](read-excel-file|write-excel-file|fflate)[\\/]/,
               priority: 25
             },
             {

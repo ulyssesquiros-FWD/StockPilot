@@ -32,6 +32,15 @@ export const userService = {
     return Array.isArray(items) ? items : [];
   },
 
+  async getInvitations() {
+    const items = await apiClient.get('/users/invitations');
+    return Array.isArray(items) ? items : [];
+  },
+
+  async revokeInvitation(id) {
+    return await apiClient.delete(`/users/invitations/${encodeURIComponent(id)}`);
+  },
+
   async getSettings() {
     return await apiClient.get('/settings');
   },

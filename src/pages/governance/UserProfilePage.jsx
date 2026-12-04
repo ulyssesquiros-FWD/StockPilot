@@ -8,7 +8,8 @@ import { ROLE_LABELS, normalizeRole } from '../../utils/permissions';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import Avatar from '../../components/ui/Avatar';
-import { UserCheck, Lock, ShieldCheck, Trash2, Laptop } from 'lucide-react';
+import PasswordStrengthIndicator from '../../components/forms/PasswordStrengthIndicator';
+import { UserCheck, Lock, ShieldCheck, Trash2, Laptop, LogOut } from 'lucide-react';
 
 export default function UserProfilePage() {
   const { user, updateProfile } = useAuth();
@@ -62,11 +63,34 @@ export default function UserProfilePage() {
       await authService.changePassword({ currentPassword, newPassword });
       setCurrentPassword('');
       setNewPassword('');
-      notifySuccess('Contraseña actualizada con éxito.');
+      const refreshedSessions = await authService.getSessions().catch(() => []);
+      setSessions(Array.isArray(refreshedSessions) ? refreshedSessions : []);
+      notifySuccess('Contraseña actualizada con éxito. Otras sesiones activas fueron cerradas.');
     } catch (err) {
       notifyError(err.message || 'Error al cambiar la contraseña.');
     } finally {
       setSavingPassword(false);
+    }
+  };
+
+  const handleRevokeSession = async (sessionId) => {
+    try {
+      await authService.revokeSession(sessionId);
+      setSessions((prev) => prev.filter((item) => item.id !== sessionId));
+      notifySuccess('Sesión revocada.');
+    } catch (err) {
+      notifyError(err.message || 'No se pudo revocar la sesión.');
+    }
+  };
+
+  const handleRevokeOtherSessions = async () => {
+    try {
+      await authService.revokeAllSessions();
+      const refreshedSessions = await authService.getSessions().catch(() => []);
+      setSessions(Array.isArray(refreshedSessions) ? refreshedSessions : []);
+      notifySuccess('Todas las demás sesiones fueron cerradas.');
+    } catch (err) {
+      notifyError(err.message || 'No se pudieron cerrar las otras sesiones.');
     }
   };
 
@@ -159,6 +183,7 @@ export default function UserProfilePage() {
                   required
                 />
               </div>
+              <PasswordStrengthIndicator password={newPassword} />
               <Button type="submit" variant="secondary" loading={savingPassword}>
                 Actualizar contraseña
               </Button>
@@ -168,23 +193,44 @@ export default function UserProfilePage() {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div className="sp-card">
-            <div className="sp-card-header">
+            <div className="sp-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
               <h3 style={{ fontSize: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Laptop size={16} /> Sesiones JWT recientes
+                <Laptop size={16} /> Sesiones activas
               </h3>
+              {sessions.length > 1 && (
+                <Button type="button" variant="secondary" size="sm" icon={<LogOut size={13} />} onClick={handleRevokeOtherSessions}>
+                  Cerrar otras
+                </Button>
+              )}
             </div>
             {sessions.length === 0 ? (
               <p className="text-secondary">Sesión activa actual verificada.</p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {sessions.slice(0, 4).map((s) => (
-                  <div key={s.id} style={{ padding: '8px 10px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)', fontSize: '12px' }}>
-                    <div style={{ fontWeight: 600 }}>Token JTI: {String(s.jti || s.id).slice(0, 12)}...</div>
-                    <div className="text-secondary">
-                      Expira: {s.expires_at ? new Date(s.expires_at).toLocaleString('es-CR') : 'Vigente'}
+                {sessions.slice(0, 6).map((s) => {
+                  const expiresAt = s.expiresAt || s.expires_at;
+                  const lastActive = s.lastActiveAt || s.last_active_at || s.createdAt;
+                  return (
+                    <div key={s.id} style={{ padding: '10px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)', fontSize: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <div>
+                        <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span>{s.userAgent ? String(s.userAgent).slice(0, 38) : `Token ${String(s.jti || s.id).slice(0, 10)}...`}</span>
+                          {s.isCurrent && <span className="badge badge-success">Actual</span>}
+                        </div>
+                        <div className="text-secondary">
+                          {s.ipAddress ? `IP: ${s.ipAddress} · ` : ''}
+                          {lastActive ? `Actividad: ${new Date(lastActive).toLocaleString('es-CR')} · ` : ''}
+                          Expira: {expiresAt ? new Date(expiresAt).toLocaleString('es-CR') : 'Vigente'}
+                        </div>
+                      </div>
+                      {!s.isCurrent && (
+                        <Button type="button" variant="secondary" size="sm" onClick={() => handleRevokeSession(s.id)}>
+                          Revocar
+                        </Button>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

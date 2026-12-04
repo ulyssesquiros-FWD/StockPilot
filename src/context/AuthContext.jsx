@@ -8,10 +8,25 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let mounted = true;
     try {
       const session = authService.getCurrentSession();
       if (session) {
         setUser(session);
+        const isTestMode =
+          typeof process !== 'undefined' &&
+          process.env &&
+          process.env.NODE_ENV === 'test';
+        if (!isTestMode) {
+          authService
+            .refreshMe()
+            .then((fresh) => {
+              if (mounted && fresh) setUser(fresh);
+            })
+            .catch(() => {
+              // 401 handler clears session via stockpilot:unauthorized event
+            });
+        }
       }
     } catch (e) {
       console.error('Error recovering session:', e);
@@ -20,10 +35,13 @@ export function AuthProvider({ children }) {
     }
 
     const onUnauthorized = () => {
-      setUser(null);
+      if (mounted) setUser(null);
     };
     window.addEventListener('stockpilot:unauthorized', onUnauthorized);
-    return () => window.removeEventListener('stockpilot:unauthorized', onUnauthorized);
+    return () => {
+      mounted = false;
+      window.removeEventListener('stockpilot:unauthorized', onUnauthorized);
+    };
   }, []);
 
   const login = useCallback(async (email, password, businessId) => {
