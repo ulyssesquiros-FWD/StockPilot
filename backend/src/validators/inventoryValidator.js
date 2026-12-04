@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const { isSafeMediaUrl } = require('../utils/safeUrl');
 
 const categorySchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -33,7 +34,12 @@ const productSchema = z.object({
   minimumStock: z.coerce.number().min(0).optional(),
   initialStock: z.coerce.number().min(0).optional(),
   locationId: z.coerce.number().int().positive().nullable().optional(),
-  imageUrl: z.string().max(500000).nullable().optional(),
+  imageUrl: z
+    .string()
+    .max(500000)
+    .nullable()
+    .optional()
+    .refine((v) => isSafeMediaUrl(v), 'La URL de imagen debe usar https://, http:// o imagen raster segura.'),
   externalSource: z.string().max(60).nullable().optional()
 });
 

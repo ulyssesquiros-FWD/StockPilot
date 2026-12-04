@@ -156,3 +156,40 @@ export function hasPermission(user, action, resource) {
       return false;
   }
 }
+
+export const CANONICAL_PERMISSIONS = [
+  'products:create',
+  'products:update',
+  'products:delete',
+  'categories:manage',
+  'inventory:read',
+  'inventory:adjust',
+  'inventory:transfer',
+  'movements:read',
+  'movements:create',
+  'suppliers:manage',
+  'orders:manage',
+  'alerts:read',
+  'alerts:resolve',
+  'reports:read',
+  'reports:export',
+  'iot:read',
+  'iot:manage',
+  'agents:execute',
+  'integrations:read',
+  'users:manage',
+  'company:manage',
+  'governance:manage'
+];
+
+export function hasGranularPermission(user, permissionCode) {
+  const role = normalizeRole(user?.role);
+  if (!role) return false;
+  if (role === ROLES.ADMIN) return true;
+  if (Array.isArray(user?.permissions) && user.permissions.includes(permissionCode)) {
+    return true;
+  }
+  const [resource, action] = String(permissionCode || '').split(':');
+  if (!resource || !action) return false;
+  return hasPermission(user, action, resource);
+}

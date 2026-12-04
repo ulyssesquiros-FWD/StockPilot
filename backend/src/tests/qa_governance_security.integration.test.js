@@ -149,7 +149,7 @@ describe('QA v1.1 — Ley 8968 Governance, Anonymization, Audit & Security Contr
   test('verifies Helmet headers, parameterized SQLi resilience, log secret redaction, and production security guards', async () => {
     const health = await request(app).get('/api/v1/health');
     expect(health.headers['x-content-type-options']).toBe('nosniff');
-    expect(health.headers['x-frame-options']).toBe('SAMEORIGIN');
+    expect(health.headers['x-frame-options']).toBe('DENY');
     expect(health.headers['x-request-id']).toBeTruthy();
 
     // SQL injection payload in search query must be safely parameterized

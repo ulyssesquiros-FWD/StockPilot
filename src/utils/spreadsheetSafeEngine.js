@@ -51,9 +51,12 @@ export function buildSafeCsvContent(rows = [], headers = {}) {
 }
 
 function sanitizeHeaderName(raw, colIndex) {
-  const cleaned = String(raw ?? '')
-    .trim()
-    .replace(/[\u0000-\u001F\u007F]/g, '');
+  const cleaned = [...String(raw ?? '').trim()]
+    .filter((ch) => {
+      const code = ch.charCodeAt(0);
+      return code >= 32 && code !== 127;
+    })
+    .join('');
   if (!cleaned || FORBIDDEN_HEADER_KEYS.has(cleaned.toLowerCase()) || FORBIDDEN_HEADER_KEYS.has(cleaned)) {
     return `col_${colIndex + 1}`;
   }

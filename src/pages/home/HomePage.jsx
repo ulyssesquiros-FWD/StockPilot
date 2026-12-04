@@ -23,8 +23,6 @@ import {
   Moon,
   Menu,
   X,
-  Copy,
-  Check,
   ArrowLeftRight,
   Laptop,
   Hammer,
@@ -42,16 +40,9 @@ export default function HomePage() {
 
   // Interactive State
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [copiedRole, setCopiedRole] = useState(null);
   const [activeAiDemo, setActiveAiDemo] = useState(0);
 
   const isDark = theme === 'dark';
-
-  const copyCredentials = (email, pass, roleKey) => {
-    navigator.clipboard?.writeText(`${email} | ${pass}`);
-    setCopiedRole(roleKey);
-    setTimeout(() => setCopiedRole(null), 2000);
-  };
 
   const aiDemoConversations = [
     {
@@ -1348,7 +1339,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {/* Quick Copy Demo Credentials */}
+          {/* Enterprise Role Coverage Overview (No plaintext passwords embedded) */}
           <div
             style={{
               padding: '18px 20px',
@@ -1365,71 +1356,21 @@ export default function HomePage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--lp-text)' }}>
-                🔑 Cuentas Demo para Evaluación Académica:
+                Acceso Empresarial Multiempresa y Control RBAC:
               </span>
-              <span style={{ fontSize: '11px', color: 'var(--lp-text-muted)' }}>Haz clic para copiar</span>
+              <span style={{ fontSize: '11px', color: 'var(--lp-text-muted)' }}>Aislamiento estricto por empresa</span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px' }}>
-              <button
-                type="button"
-                onClick={() => copyCredentials('admin@stockpilot.com', 'Admin123!', 'admin')}
-                style={{
-                  padding: '8px 12px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--lp-border)',
-                  backgroundColor: 'var(--lp-surface)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                  color: 'var(--lp-text)',
-                  fontSize: '11.5px'
-                }}
-              >
-                <span><strong>Admin:</strong> admin@...</span>
-                {copiedRole === 'admin' ? <Check size={14} style={{ color: '#10B981' }} /> : <Copy size={14} style={{ color: 'var(--lp-text-muted)' }} />}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => copyCredentials('manager@stockpilot.com', 'Manager123!', 'manager')}
-                style={{
-                  padding: '8px 12px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--lp-border)',
-                  backgroundColor: 'var(--lp-surface)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                  color: 'var(--lp-text)',
-                  fontSize: '11.5px'
-                }}
-              >
-                <span><strong>Gerente:</strong> manager@...</span>
-                {copiedRole === 'manager' ? <Check size={14} style={{ color: '#10B981' }} /> : <Copy size={14} style={{ color: 'var(--lp-text-muted)' }} />}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => copyCredentials('employee@stockpilot.com', 'Employee123!', 'employee')}
-                style={{
-                  padding: '8px 12px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--lp-border)',
-                  backgroundColor: 'var(--lp-surface)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                  color: 'var(--lp-text)',
-                  fontSize: '11.5px'
-                }}
-              >
-                <span><strong>Operador:</strong> employee@...</span>
-                {copiedRole === 'employee' ? <Check size={14} style={{ color: '#10B981' }} /> : <Copy size={14} style={{ color: 'var(--lp-text-muted)' }} />}
-              </button>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px', fontSize: '11.5px', color: 'var(--lp-text)' }}>
+              <div style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--lp-border)', backgroundColor: 'var(--lp-surface)' }}>
+                <strong>Administrador:</strong> Gobernanza, usuarios y empresa
+              </div>
+              <div style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--lp-border)', backgroundColor: 'var(--lp-surface)' }}>
+                <strong>Encargado:</strong> Inventario, traslados e IoT
+              </div>
+              <div style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--lp-border)', backgroundColor: 'var(--lp-surface)' }}>
+                <strong>Operador / Auditor:</strong> Escaneo, kardex y auditoría
+              </div>
             </div>
           </div>
         </div>

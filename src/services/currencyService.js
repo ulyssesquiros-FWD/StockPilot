@@ -143,6 +143,14 @@ export const currencyService = {
       maximumFractionDigits: 2
     });
     return `${symbol} ${formattedNumber} ${currencyCode}`;
+  },
+
+  formatTenantCurrency(amount, userOrCurrency = null) {
+    const code =
+      typeof userOrCurrency === 'string'
+        ? userOrCurrency
+        : userOrCurrency?.currency || 'USD';
+    return this.format(amount, code);
   }
 };
 

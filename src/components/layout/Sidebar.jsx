@@ -198,7 +198,7 @@ export default function Sidebar({ isOpen, onClose, alertCount = 0 }) {
               >
                 {businesses.map((b) => (
                   <option key={b.businessId} value={b.businessId}>
-                    {b.businessName} ({b.role})
+                    {b.businessName || b.name || `Empresa #${b.businessId}`} ({b.role})
                   </option>
                 ))}
               </select>

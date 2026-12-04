@@ -2,6 +2,8 @@ import React, { Suspense, lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import RoleRoute from './RoleRoute';
+import PublicOnlyRoute from './PublicOnlyRoute';
+import CompanyProtectedRoute from './CompanyProtectedRoute';
 import { useAuth } from '../context/AuthContext';
 import LoadingState from '../components/ui/LoadingState';
 
@@ -65,9 +67,9 @@ export default function AppRoutes() {
 
       {/* Public Split Auth Layout (Mockups 13, 14, 15) */}
       <Route element={<AuthLayout />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/recuperar-contrasena" element={<ForgotPasswordPage />} />
+        <Route path="/login" element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
+        <Route path="/register" element={<PublicOnlyRoute><RegisterPage /></PublicOnlyRoute>} />
+        <Route path="/recuperar-contrasena" element={<PublicOnlyRoute><ForgotPasswordPage /></PublicOnlyRoute>} />
         <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
         <Route path="/aceptar-invitacion" element={<AcceptInvitationPage />} />
       </Route>
@@ -84,7 +86,9 @@ export default function AppRoutes() {
       <Route
         element={
           <ProtectedRoute>
-            <DashboardLayout />
+            <CompanyProtectedRoute>
+              <DashboardLayout />
+            </CompanyProtectedRoute>
           </ProtectedRoute>
         }
       >

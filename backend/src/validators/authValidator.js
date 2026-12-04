@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const { isSafeMediaUrl } = require('../utils/safeUrl');
 
 const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'El nombre completo debe tener al menos 2 caracteres.').max(120),
@@ -39,7 +40,11 @@ const updateProfileSchema = z.object({
   fullName: z.string().trim().min(2).max(120).optional(),
   phone: z.string().trim().max(40).optional(),
   language: z.enum(['es', 'en']).optional(),
-  avatarUrl: z.string().max(500000).optional()
+  avatarUrl: z
+    .string()
+    .max(500000)
+    .refine(isSafeMediaUrl, 'La URL de avatar debe usar un esquema seguro (https:// o http://).')
+    .optional()
 });
 
 const switchBusinessSchema = z.object({

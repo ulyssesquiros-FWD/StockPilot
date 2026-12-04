@@ -6,17 +6,18 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { LogIn, AlertCircle, Shield } from 'lucide-react';
 
-const SHOW_DEMO_ACCOUNTS =
-  !(typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PROD) ||
-  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_ENABLE_DEMO_SWITCHER === 'true');
+// Only email suggestions may be surfaced when explicitly opted into in non-production builds;
+// plaintext passwords are NEVER embedded in frontend bundles.
+const SHOW_DEMO_HINTS =
+  typeof process !== 'undefined' &&
+  process.env?.VITE_ENABLE_DEMO_HINTS === 'true';
 
-const DEMO_ACCOUNTS = [
-  { label: 'Admin', email: 'admin@stockpilot.com', pass: 'Admin123!' },
-  { label: 'Encargado', email: 'manager@stockpilot.com', pass: 'Manager123!' },
-  { label: 'Operador', email: 'operator@stockpilot.com', pass: 'Operator123!' },
-  { label: 'Compras', email: 'compras@stockpilot.com', pass: 'Compras123!' },
-  { label: 'Auditor', email: 'auditor@stockpilot.com', pass: 'Auditor123!' },
-  { label: 'El Roble (T2)', email: 'admin@elroble.cr', pass: 'Roble123!' }
+const DEMO_ROLE_HINTS = [
+  { label: 'Admin', email: 'admin@stockpilot.com' },
+  { label: 'Encargado', email: 'manager@stockpilot.com' },
+  { label: 'Operador', email: 'operator@stockpilot.com' },
+  { label: 'Compras', email: 'compras@stockpilot.com' },
+  { label: 'Auditor', email: 'auditor@stockpilot.com' }
 ];
 
 export default function LoginPage() {
@@ -138,8 +139,7 @@ export default function LoginPage() {
         </Link>
       </div>
 
-      {/* Academic Demo Role Switcher Helper (hidden automatically in production builds) */}
-      {SHOW_DEMO_ACCOUNTS && (
+      {SHOW_DEMO_HINTS && (
         <div
           style={{
             marginTop: '18px',
@@ -151,16 +151,15 @@ export default function LoginPage() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 700, color: 'var(--sp-ink)', marginBottom: '8px' }}>
             <Shield size={13} color="#2563EB" />
-            <span>Cuentas de prueba por rol (Base semilla · Solo desarrollo)</span>
+            <span>Roles de demostración configurables</span>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            {DEMO_ACCOUNTS.map((acc) => (
+            {DEMO_ROLE_HINTS.map((acc) => (
               <button
                 key={acc.email}
                 type="button"
                 onClick={() => {
                   setEmail(acc.email);
-                  setPassword(acc.pass);
                   setError('');
                 }}
                 style={{
@@ -172,7 +171,7 @@ export default function LoginPage() {
                   fontSize: '11px',
                   fontWeight: 600
                 }}
-                title={`${acc.email} / ${acc.pass}`}
+                title={acc.email}
               >
                 {acc.label}
               </button>
