@@ -10,7 +10,7 @@ module.exports = (sequelize) => {
     model: { type: DataTypes.STRING(80), allowNull: false },
     input_summary: { type: DataTypes.TEXT, allowNull: false },
     output_summary: { type: DataTypes.TEXT, allowNull: false },
-    status: { type: DataTypes.STRING(25), allowNull: false, defaultValue: 'completed' },
+    status: { type: DataTypes.STRING(40), allowNull: false, defaultValue: 'completed' },
     latency_ms: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
     tokens_used: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true }
   }, {

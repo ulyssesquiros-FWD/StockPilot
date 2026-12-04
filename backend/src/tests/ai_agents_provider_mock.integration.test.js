@@ -26,6 +26,24 @@ const EXPECTED_FALLBACK_PATTERNS = {
 };
 
 describe('Agentes de IA (AG-01..AG-08) — mock de proveedor invokeModel y respaldo determinista', () => {
+
+  test('la columna ai_agent_runs.status admite el estado de respaldo más largo', () => {
+    const FALLBACK_STATUSES = [
+      'fallback_auth_error',
+      'fallback_concurrency_limit',
+      'fallback_invalid_request',
+      'fallback_provider_unavailable',
+      'fallback_quota_exceeded',
+      'fallback_rate_limited',
+      'fallback_unconfigured',
+      'demo_rules_disabled'
+    ];
+    const maxLength = models.AiAgentRun.rawAttributes.status.type.options.length;
+    for (const status of FALLBACK_STATUSES) {
+      expect(status.length).toBeLessThanOrEqual(maxLength);
+    }
+  });
+
   let businessId;
   let adminUser;
 
