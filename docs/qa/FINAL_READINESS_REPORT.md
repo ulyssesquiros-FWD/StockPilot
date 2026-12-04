@@ -63,3 +63,18 @@
 - Inspección visual directa en Google Chrome (desktop y móvil `375px`; bloqueada localmente por ausencia de `DevToolsActivePort`).
 - Revisión legal de borradores de Política de Privacidad y Términos (Ley N.° 8968).
 - Aprovisionamiento de servidor/dominio, certificados TLS/HTTPS, usuario MySQL de mínimo privilegio y monitoreo en producción.
+
+---
+
+## 5. Actualización de Remediación de Seguridad y Refactor Modular (2026-12-04)
+
+- **Rama de remediación:** `feature/security-p0-remediation` (base `develop`, sin tocar `main` ni `docs/audit/`).
+- **Verificación ejecutada tras el último cambio de código:**
+  - `oxlint`: **0 errores**, 63 avisos preexistentes (`287` archivos).
+  - **Frontend Jest + RTL (`frontend/`):** **12/12 suites · 81/81 pruebas aprobadas** (incluyendo `visualQaAndLogos.test.jsx`, `spreadsheetSafe.test.js`, `pdfReport.test.js` XSS+CSP y `auth.test.js` sin JWT en `localStorage`).
+  - **Vite 8 Build (`frontend/dist/`):** exitoso en `1.36 s`.
+  - **Backend SQLite (`AI_ENABLED=false`):** **20/20 suites · 71/71 pruebas aprobadas** (`78.18 s`).
+  - **Backend MySQL 9.3.0 (`stockpilot_test_db`, `AI_ENABLED=false`):** **20/20 suites · 71/71 pruebas aprobadas** (`138.98 s`).
+  - **`npm audit --omit=dev`:** **0 vulnerabilidades** en raíz/frontend tras sustituir `xlsx`; **0 críticas / 0 altas** en backend (2 `moderate` transitivas en `uuid` dentro de `sequelize`).
+  - **Migración MySQL aditiva en `stockpilot_db`:** `202612040001` y `202612040002` aplicadas con **0 pérdida de datos** (33 tablas totales).
+- **Detalle completo:** [`REMEDIATION_VERIFICATION_REPORT.md`](./REMEDIATION_VERIFICATION_REPORT.md) y [`PRODUCTION_HARDENING_CHECKLIST.md`](../deployment/PRODUCTION_HARDENING_CHECKLIST.md).
