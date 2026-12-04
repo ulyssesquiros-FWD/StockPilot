@@ -8,7 +8,7 @@ on:
 
 jobs:
   frontend:
-    name: Frontend Lint, Test & Build
+    name: Frontend Lint, Security Audit, Test & Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -20,14 +20,17 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      - name: Install frontend dependencies
+      - name: Install workspace dependencies
         run: npm ci
+
+      - name: Run DevSecOps dependency audit (frontend production deps)
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Run linter (oxlint)
         run: npm run lint
 
       - name: Run frontend unit & component tests
-        run: npm test -- --watchAll=false
+        run: npm run test:frontend
 
       - name: Build production bundle
         run: npm run build
@@ -35,11 +38,11 @@ jobs:
           VITE_API_URL: /api/v1
 
   backend:
-    name: Backend MySQL Migrate, Seed & Integration Tests
+    name: Backend Audit, MySQL Migrate, Seed & Integration Tests
     runs-on: ubuntu-latest
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:8.4
         env:
           MYSQL_ROOT_PASSWORD: stockpilot_ci_password
           MYSQL_DATABASE: stockpilot_test_db
@@ -58,7 +61,10 @@ jobs:
           cache-dependency-path: backend/package-lock.json
 
       - name: Install backend dependencies
-        run: npm --prefix backend install
+        run: npm --prefix backend ci
+
+      - name: Run DevSecOps dependency audit (backend high/critical)
+        run: npm --prefix backend audit --omit=dev --audit-level=high
 
       - name: Run MySQL migrations
         run: npm --prefix backend run db:migrate
@@ -94,5 +100,5 @@ jobs:
           DB_USER: root
           DB_PASSWORD: stockpilot_ci_password
           AI_ENABLED: 'false'
-          JWT_SECRET: ci_test_jwt_secret_minimum_32_characters_long
-          IOT_SHARED_PEPPER: ci_test_iot_pepper
+          JWT_SECRET: ci_test_jwt_secret_minimum_32_characters_long_entropy
+          IOT_SHARED_PEPPER: ci_test_iot_pepper_minimum_24_chars

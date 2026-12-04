@@ -5,6 +5,7 @@ module.exports = (sequelize) => {
     id: { type: DataTypes.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true },
     business_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
     product_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+    device_event_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
     alert_type: { type: DataTypes.STRING(35), allowNull: false },
     severity: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'warning' },
     status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'active' },

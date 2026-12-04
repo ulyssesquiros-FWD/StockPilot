@@ -6,10 +6,10 @@ Plataforma SaaS multiempresa para gestión inteligente de inventarios diseñada 
 
 ## Arquitectura General
 
-- **Frontend (`src/`)**: React 19 + Vite + CSS Brand System (`#0B1F3A`, `#2563EB`, `#10B981`, `#EAF2FF`, `#17263C`, `#64748B`, `#D99122`, `#D94848`), diseño responsive (`375px`, `768px`, `1280px+`), 44 pantallas implementadas según catálogo oficial.
-- **Backend (`backend/`)**: API REST `/api/v1/*` por capas (rutas, validadores `Zod`, controladores, servicios transaccionales, 28 tablas MySQL 3FN, migraciones y seeders MySQL).
-- **Seguridad y Gobernanza**: Autenticación JWT con revocación `jti`, contraseñas con `bcryptjs`, RBAC de 5 roles (`admin`, `manager`, `operator`, `purchasing`, `auditor`), aislamiento estricto por empresa (`req.tenantId`), protección anti-negativos y concurrencia (`LOCK.UPDATE` + `version` + `idempotencyKey`), bitácora `audit_logs` y flujo de eliminación de cuenta en 5 pasos (Ley N.° 8968 CR).
-- **IA, Integraciones & IoT**: 8 agentes (`AG-01`..`AG-08`) con redacción PII y fallback SQL determinista; arquitectura multi-proveedor de tipo de cambio USD/CRC (`PaginasWeb` compra/venta + respaldo MySQL `exchange_rates` + `Frankfurter v2` solo referencial + adaptador `BCCR` preservado) y Open Food Facts v2 sin secretos en navegador; piloto ESP32 + HX711 + firmware `.ino` con revisión humana (`pending_review`).
+- **Frontend (`frontend/src/`)**: React 19 + Vite 8 + CSS Brand System (`#0B1F3A`, `#2563EB`, `#10B981`, `#EAF2FF`, `#17263C`, `#64748B`, `#D99122`, `#D94848`), diseño responsive (`375px`, `768px`, `1280px+`), 44 pantallas implementadas + `/restablecer-contrasena` y `/aceptar-invitacion`, logos originales preservados (`frontend/src/assets/brand/`).
+- **Backend (`backend/`)**: API REST `/api/v1/*` modular (`controllers`, `services`, `repositories`, `policies`, `events`, `jobs`, `validators`, `middlewares`, `models`), 33 tablas MySQL (`stockpilot_db`) con Sequelize.
+- **Seguridad y Gobernanza**: Cookies `HttpOnly` (`sp_access_token`, `sp_refresh_token` rotado con detección de reuso, `sp_csrf_token`), sin JWT en `localStorage`, bloqueo tras 5 fallos (`429 ACCOUNT_LOCKED`), recuperación vía SMTP (`nodemailer`), invitaciones multiempresa con aceptación explícita, RBAC por rol y permisos granulares, eliminación con alcance (`tenant` vs `global`), Helmet (`DENY` + CSP), CORS estricto `403`, validación de URLs (`SEC-10`), `read-excel-file` + `write-excel-file` (sin `xlsx`), escape HTML + iframe `sandbox="allow-modals"` en PDF y neutralización de fórmulas CSV (`SEC-08`).
+- **Inventario, IA, Integraciones & IoT**: Traslados atómicos (`POST /movements/transfer`), reservas (`stock_reservations`), secuencias por empresa (`business_sequences`), claves únicas compuestas por `business_id`, 8 agentes IA con `aiSecurityGuard.js` (anti-inyección y cuota diaria por empresa), webhook `n8n` fail-closed (`N8nWebhookEvent`), tipo de cambio multi-proveedor USD/CRC y firmware ESP32 con TLS (`WiFiClientSecure`) y `boot_cnt` NVS (`iot/firmware/esp32_stockpilot_pilot/`).
 
 ---
 
@@ -22,13 +22,19 @@ npm --prefix backend install
 ```
 
 ### 2. Configurar variables de entorno
-- Copiar `.env.example` a `.env` en la raíz (`VITE_API_URL=/api/v1`).
-- Copiar `backend/.env.example` a `backend/.env` y configurar tus credenciales de MySQL (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`).
+- Copiar `frontend/.env.example` a `frontend/.env` (`VITE_API_URL=/api/v1`).
+- Copiar `backend/.env.example` a `backend/.env` y configurar tus credenciales de MySQL (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `IOT_SHARED_PEPPER`, SMTP y proveedores externos).
 
-### 3. Preparar MySQL y datos semilla
+### 3. Preparar MySQL y datos
 ```bash
 # Crear base de datos en MySQL: CREATE DATABASE stockpilot_db;
 npm run db:migrate
+
+# Producción (solo catálogo base + bootstrap interactivo/env de primer administrador):
+node backend/src/seeders/seedCoreCatalog.js
+node backend/scripts/bootstrap-admin.js
+
+# Desarrollo/QA local (opcional, datos de demostración):
 npm run db:seed
 ```
 
@@ -62,19 +68,19 @@ npm run dev
 ## Pruebas Automatizadas, Lint y Build
 
 ```bash
-# Linting frontend (0 errores)
+# Linting frontend (oxlint: 0 errores)
 npm run lint
 
-# Pruebas unitarias y componentes React (11 suites / 75 tests)
-npm test -- --watchAll=false
+# Pruebas unitarias y componentes React (12 suites / 81 pruebas)
+npm run test:frontend
 
-# Pruebas de integración backend (16 suites / 53 tests contra MySQL 9.3.0)
-npm --prefix backend test
+# Pruebas de integración backend (20 suites / 71 pruebas en SQLite y MySQL 9.3.0)
+npm run test:backend
 
 # Suite completa (Frontend + Backend)
 npm run test:all
 
-# Build de producción Vite
+# Build de producción Vite (frontend/dist/)
 npm run build
 ```
 

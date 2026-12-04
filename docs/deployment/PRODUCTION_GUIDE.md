@@ -8,17 +8,18 @@
 
 ## 2. Variables de Entorno (`backend/.env`)
 Configurar a partir de [`backend/.env.example`](../../backend/.env.example):
-- `NODE_ENV=production`
+- `NODE_ENV=production` y `APP_URL=https://app.tudominio.com`
 - `PORT=4000`
-- `DB_DIALECT=mysql`
-- `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
-- `JWT_SECRET` (clave aleatoria criptográfica ≥ 32 bytes) y `JWT_EXPIRES_IN=8h`
-- `CORS_ORIGINS=https://app.tudominio.com`
-- `BCCR_EMAIL`, `BCCR_TOKEN` (opcional; fallback automático ante indisponibilidad)
-- `AI_PROVIDER=deepseek`, `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` (opcional; fallback SQL determinista ante indisponibilidad)
-- `N8N_WEBHOOK_SECRET` (opcional para autenticar `/api/v1/integrations/n8n-log`)
+- `DB_DIALECT=mysql`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` (usuario dedicado, **nunca `root`**), `DB_PASSWORD` (≥ 12 caracteres), `DB_SSL=true`, `DB_SSL_REJECT_UNAUTHORIZED=true`
+- `JWT_SECRET` (clave aleatoria ≥ 32 caracteres), `JWT_EXPIRES_IN=8h`, `JWT_REFRESH_EXPIRES_IN=7d`
+- `IOT_SHARED_PEPPER` (≥ 24 caracteres únicos)
+- `CORS_ORIGINS=https://app.tudominio.com` (HTTPS obligatorio, sin `*`)
+- `SMTP_HOST`, `SMTP_PORT`, `EMAIL_FROM` (requeridos para recuperación de contraseña e invitaciones)
+- `N8N_WEBHOOK_ENABLED=false` (o `true` con `N8N_WEBHOOK_SECRET` ≥ 24 caracteres)
+- `AI_PROVIDER=deepseek`, `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_DAILY_TENANT_QUOTA=100`
+- Verificar arranque con [`infrastructure/deployment/deploy-checklist.sh`](../../infrastructure/deployment/deploy-checklist.sh) y lista [`PRODUCTION_HARDENING_CHECKLIST.md`](./PRODUCTION_HARDENING_CHECKLIST.md).
 
-## 3. Build Frontend y Migraciones MySQL
+## 3. Build Frontend, Migraciones MySQL y Bootstrap Inicial
 1. Instalar dependencias:
    ```bash
    npm ci
@@ -28,14 +29,16 @@ Configurar a partir de [`backend/.env.example`](../../backend/.env.example):
    ```bash
    npm run db:migrate
    ```
-3. (Solo ambientes demo/QA) Cargar datos semilla iniciales:
+3. Inicializar catálogo base y primer administrador de producción (**no usar `db:seed` demo en producción**):
    ```bash
-   npm run db:seed
+   node backend/src/seeders/seedCoreCatalog.js
+   node backend/scripts/bootstrap-admin.js
    ```
-4. Generar bundle estático de producción del frontend React/Vite (`dist/`):
+4. Generar bundle estático de producción del frontend React/Vite (`frontend/dist/`):
    ```bash
    npm run build
    ```
+5. Sondeo de salud en despliegue (`GET /api/v1/health/live` y `GET /api/v1/health/ready`): [`infrastructure/monitoring/healthcheck-probe.sh`](../../infrastructure/monitoring/healthcheck-probe.sh).
 
 ## 4. Respaldos, Restauración y Rollback MySQL
 - **Respaldo diario automatizado (`mysqldump`)**:

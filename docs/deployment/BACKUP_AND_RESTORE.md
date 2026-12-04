@@ -92,4 +92,7 @@ El **2026-12-01** se ejecut처 una prueba real completa de respaldo y restauraci�
   - `mysqldump.exe`: **`256 ms`**, **`71,946 bytes`**.
   - Restauraci처n `mysql.exe`: **`1,675 ms`**.
   - Coincidencia verificada: **`27 / 27` tablas** (`allCountsMatch: true`: `businesses=2`, `users=7`, `roles=5`, `products=9`, `inventory_balances=9`, `inventory_movements=5`, `alerts=5`, `iot_devices=3`, `device_events=2`, `audit_logs=17`, `sequelizemeta=4`).
-  - Base temporal eliminada y archivo `.sql` borrado fuera del repositorio Git; `stockpilot_db` intacta.
+### 4.2 Verificaci처n post-migraci처n aditiva v1.4 (2026-12-04)
+- Tras verificar previamente las 20 suites contra MySQL 9.3.0 (`stockpilot_test_db`), se ejecutaron de forma aditiva `202612040001-security-multitenancy-auth-hardening.js` (`0.721 s`) y `202612040002-inventory-transfers-reservations-concurrence.js` (`0.591 s`) directamente sobre `stockpilot_db`:
+  - **`33` tablas activas** en `SHOW TABLES` (incorporando `n8n_webhook_events`, `user_invitations`, `business_sequences`, `inventory_transfers` y `stock_reservations`).
+  - Integridad exacta **pre y post migraci처n (`0` filas perdidas):** `businesses=2`, `users=7`, `products=9`, `inventory_movements=5`, `device_events=2`, `ai_agent_runs=6`.

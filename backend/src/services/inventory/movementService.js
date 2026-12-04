@@ -2,22 +2,17 @@ const crypto = require('crypto');
 const { Op } = require('sequelize');
 const models = require('../../models');
 const AppError = require('../../utils/AppError');
+const { withTransactionRetry } = require('../../utils/withTransactionRetry');
+const tenantRepo = require('../../repositories/tenantRepository');
 const { recordAudit } = require('../auditService');
 const { evaluateProductAlerts } = require('./alertEvaluator');
+const { nextBusinessSequence } = require('./sequenceService');
+const { getOrCreateLockedBalance } = require('./reservationService');
 
-let sqliteTxQueue = Promise.resolve();
-
-function runSerializedForSqlite(fn) {
-  if (models.sequelize.getDialect() !== 'sqlite') {
-    return models.sequelize.transaction(fn);
-  }
-  const run = sqliteTxQueue.then(() => models.sequelize.transaction(fn));
-  sqliteTxQueue = run.catch(() => {});
-  return run;
-}
-
-function computeNextStock(currentStock, type, quantity) {
+function computeNextStock(currentStock, reservedQty, type, quantity) {
   const current = Number(currentStock || 0);
+  const reserved = Number(reservedQty || 0);
+  const available = Math.max(0, current - reserved);
   const qty = Number(quantity);
 
   if (type === 'ENTRY' || type === 'RETURN') {
@@ -26,23 +21,24 @@ function computeNextStock(currentStock, type, quantity) {
   }
   if (type === 'EXIT') {
     if (qty <= 0) throw AppError.badRequest('La cantidad de salida debe ser mayor a cero.');
-    const next = current - qty;
-    if (next < 0) {
+    if (available < qty) {
+      const code = reserved > 0 && current >= qty ? 'INSUFFICIENT_AVAILABLE_STOCK' : 'INSUFFICIENT_STOCK';
       throw AppError.conflict(
-        `Stock insuficiente. Disponible: ${current}, solicitado: ${qty}. No se permiten saldos negativos.`,
-        { available: current, requested: qty },
-        'INSUFFICIENT_STOCK'
+        `Stock disponible insuficiente. Disponible libre: ${available} (físico: ${current}, reservado: ${reserved}), solicitado: ${qty}.`,
+        { available, physical: current, reserved, requested: qty },
+        code
       );
     }
-    return next;
+    return current - qty;
   }
   if (type === 'ADJUSTMENT') {
     const next = current + qty;
-    if (next < 0) {
+    if (next < reserved) {
+      const code = reserved > 0 && next >= 0 ? 'INSUFFICIENT_AVAILABLE_STOCK' : 'INSUFFICIENT_STOCK';
       throw AppError.conflict(
-        `El ajuste resultaría en saldo negativo (${next}). Disponible: ${current}.`,
-        { available: current, delta: qty },
-        'INSUFFICIENT_STOCK'
+        `El ajuste resultaría por debajo del stock reservado (${reserved}). Físico actual: ${current}.`,
+        { available, physical: current, reserved, delta: qty },
+        code
       );
     }
     return next;
@@ -169,7 +165,7 @@ async function createMovement(businessId, actorUser, payload, externalTx = null)
         transaction
       });
       if (existingBalance) {
-        location = await models.Location.findByPk(existingBalance.location_id, { transaction });
+        location = await tenantRepo.findLocationById(businessId, existingBalance.location_id, { transaction });
       } else {
         location = await models.Location.findOne({
           where: { business_id: businessId, status: 'active' },
@@ -183,29 +179,12 @@ async function createMovement(businessId, actorUser, payload, externalTx = null)
       throw AppError.badRequest('Debe existir o especificar una ubicación válida de la empresa.');
     }
 
-    // 3. Lock balance row (pessimistic lock in MySQL, optimistic version guard in all dialects)
-    const isMysql = models.sequelize.getDialect() === 'mysql';
-    let balance = await models.InventoryBalance.findOne({
-      where: { product_id: product.id, location_id: location.id },
-      ...(isMysql ? { lock: transaction.LOCK.UPDATE } : {}),
-      transaction
-    });
-
-    if (!balance) {
-      balance = await models.InventoryBalance.create(
-        {
-          business_id: businessId,
-          product_id: product.id,
-          location_id: location.id,
-          quantity: 0,
-          version: 0
-        },
-        { transaction }
-      );
-    }
+    // 3. Race-free lock & balance row (pessimistic lock in MySQL, optimistic version guard in all dialects)
+    const balance = await getOrCreateLockedBalance(businessId, product.id, location.id, transaction);
 
     const stockBefore = Number(balance.quantity || 0);
-    const stockAfter = computeNextStock(stockBefore, payload.type, payload.quantity);
+    const reservedQty = Number(balance.reserved_qty || 0);
+    const stockAfter = computeNextStock(stockBefore, reservedQty, payload.type, payload.quantity);
     const currentVersion = Number(balance.version || 0);
 
     // 4. Optimistic concurrency check (T-05)
@@ -282,7 +261,7 @@ async function createMovement(businessId, actorUser, payload, externalTx = null)
   if (externalTx) {
     return await runInsideTransaction(externalTx);
   }
-  return await runSerializedForSqlite(runInsideTransaction);
+  return await withTransactionRetry(runInsideTransaction);
 }
 
 async function createBatchMovements(businessId, actorUser, movementsArray) {
@@ -311,8 +290,225 @@ async function createBatchMovements(businessId, actorUser, movementsArray) {
   };
 }
 
+async function listTransfers(businessId, query = {}) {
+  const where = { business_id: businessId };
+  if (query.productId) where.product_id = Number(query.productId);
+
+  const transfers = await models.InventoryTransfer.findAll({
+    where,
+    include: [
+      { model: models.Product, as: 'product', attributes: ['id', 'sku', 'name'] },
+      { model: models.Location, as: 'originLocation', attributes: ['id', 'code', 'name'] },
+      { model: models.Location, as: 'destinationLocation', attributes: ['id', 'code', 'name'] },
+      { model: models.User, as: 'creator', attributes: ['id', 'full_name'] }
+    ],
+    order: [['id', 'DESC']],
+    limit: Math.min(200, Number(query.limit) || 100)
+  });
+
+  return transfers.map((t) => ({
+    id: t.id,
+    transferNumber: t.transfer_number,
+    productId: t.product_id,
+    productSku: t.product?.sku || '',
+    productName: t.product?.name || '',
+    originLocationId: t.origin_location_id,
+    originLocationCode: t.originLocation?.code || '',
+    destinationLocationId: t.destination_location_id,
+    destinationLocationCode: t.destinationLocation?.code || '',
+    quantity: Number(t.quantity),
+    status: t.status,
+    reason: t.reason || '',
+    createdBy: t.creator?.full_name || 'Sistema',
+    createdAt: t.createdAt || t.created_at
+  }));
+}
+
+async function transferStock(businessId, actorUser, payload) {
+  const originLocationId = Number(payload.originLocationId);
+  const destinationLocationId = Number(payload.destinationLocationId);
+  const qty = Number(payload.quantity);
+
+  if (originLocationId === destinationLocationId) {
+    throw AppError.badRequest('La ubicación de origen y destino no pueden ser iguales.');
+  }
+  if (!Number.isFinite(qty) || qty <= 0) {
+    throw AppError.badRequest('La cantidad a transferir debe ser mayor a cero.');
+  }
+
+  const baseIdemKey = payload.idempotencyKey || `trf-${businessId}-${crypto.randomUUID()}`;
+  const outKey = `${baseIdemKey}:OUT`;
+  const inKey = `${baseIdemKey}:IN`;
+
+  return await withTransactionRetry(async (transaction) => {
+    const existingOut = await models.InventoryMovement.findOne({
+      where: { business_id: businessId, idempotency_key: outKey },
+      transaction
+    });
+    if (existingOut && existingOut.transfer_id) {
+      const existingTransfer = await models.InventoryTransfer.findOne({
+        where: { id: existingOut.transfer_id, business_id: businessId },
+        transaction
+      });
+      return {
+        idempotentReplay: true,
+        transfer: {
+          id: existingTransfer.id,
+          transferNumber: existingTransfer.transfer_number,
+          quantity: Number(existingTransfer.quantity),
+          status: existingTransfer.status
+        }
+      };
+    }
+
+    const product = await tenantRepo.findProductById(businessId, payload.productId, {
+      activeOnly: true,
+      transaction
+    });
+    if (!product) throw AppError.notFound('Producto no encontrado en la empresa.');
+
+    const originLocation = await tenantRepo.findLocationById(businessId, originLocationId, { transaction });
+    const destinationLocation = await tenantRepo.findLocationById(businessId, destinationLocationId, { transaction });
+    if (!originLocation || !destinationLocation) {
+      throw AppError.notFound('Ubicación de origen o destino no encontrada en la empresa.');
+    }
+
+    // Lock balances in ascending location_id order to prevent cross-location deadlocks
+    const orderedIds = [originLocationId, destinationLocationId].sort((a, b) => a - b);
+    const balMap = {};
+    for (const locId of orderedIds) {
+      balMap[locId] = await getOrCreateLockedBalance(businessId, product.id, locId, transaction);
+    }
+
+    const originBal = balMap[originLocationId];
+    const destBal = balMap[destinationLocationId];
+
+    const originOnHand = Number(originBal.quantity || 0);
+    const originReserved = Number(originBal.reserved_qty || 0);
+    const originAvailable = Math.max(0, originOnHand - originReserved);
+    if (originAvailable < qty) {
+      throw AppError.conflict(
+        `Stock disponible insuficiente en '${originLocation.code}'. Disponible libre: ${originAvailable} (físico: ${originOnHand}, reservado: ${originReserved}).`,
+        { available: originAvailable, physical: originOnHand, reserved: originReserved, requested: qty },
+        'INSUFFICIENT_AVAILABLE_STOCK'
+      );
+    }
+
+    const originAfter = Number((originOnHand - qty).toFixed(3));
+    const destBefore = Number(destBal.quantity || 0);
+    const destAfter = Number((destBefore + qty).toFixed(3));
+
+    const [originUpdated] = await models.InventoryBalance.update(
+      { quantity: originAfter, version: Number(originBal.version || 0) + 1 },
+      { where: { id: originBal.id, version: Number(originBal.version || 0) }, transaction }
+    );
+    const [destUpdated] = await models.InventoryBalance.update(
+      { quantity: destAfter, version: Number(destBal.version || 0) + 1 },
+      { where: { id: destBal.id, version: Number(destBal.version || 0) }, transaction }
+    );
+    if (originUpdated === 0 || destUpdated === 0) {
+      throw AppError.conflict('Conflicto de concurrencia durante traslado. Reintente.', 'CONCURRENCY_CONFLICT');
+    }
+
+    const transferNumber = await nextBusinessSequence(businessId, 'TRANSFER', 'TRF', transaction);
+    const transfer = await models.InventoryTransfer.create(
+      {
+        business_id: businessId,
+        transfer_number: transferNumber,
+        product_id: product.id,
+        origin_location_id: originLocationId,
+        destination_location_id: destinationLocationId,
+        quantity: qty,
+        status: 'completed',
+        reason: payload.reason || `Traslado ${originLocation.code} -> ${destinationLocation.code}`,
+        notes: payload.notes || null,
+        created_by: actorUser.id
+      },
+      { transaction }
+    );
+
+    await models.InventoryMovement.create(
+      {
+        business_id: businessId,
+        product_id: product.id,
+        location_id: originLocationId,
+        user_id: actorUser.id,
+        transfer_id: transfer.id,
+        movement_type: 'TRANSFER_OUT',
+        quantity: qty,
+        stock_before: originOnHand,
+        stock_after: originAfter,
+        source: 'manual',
+        reason: transfer.reason,
+        reference_code: transferNumber,
+        notes: payload.notes || null,
+        idempotency_key: outKey
+      },
+      { transaction }
+    );
+
+    await models.InventoryMovement.create(
+      {
+        business_id: businessId,
+        product_id: product.id,
+        location_id: destinationLocationId,
+        user_id: actorUser.id,
+        transfer_id: transfer.id,
+        movement_type: 'TRANSFER_IN',
+        quantity: qty,
+        stock_before: destBefore,
+        stock_after: destAfter,
+        source: 'manual',
+        reason: transfer.reason,
+        reference_code: transferNumber,
+        notes: payload.notes || null,
+        idempotency_key: inKey
+      },
+      { transaction }
+    );
+
+    await evaluateProductAlerts(businessId, product.id, transaction);
+    await recordAudit({
+      businessId,
+      userId: actorUser.id,
+      action: 'INVENTORY_TRANSFER',
+      entityType: 'inventory_transfer',
+      entityId: transfer.id,
+      afterData: {
+        transferNumber,
+        productId: product.id,
+        originLocationId,
+        destinationLocationId,
+        quantity: qty,
+        originAfter,
+        destAfter
+      },
+      transaction
+    });
+
+    return {
+      idempotentReplay: false,
+      transfer: {
+        id: transfer.id,
+        transferNumber,
+        productId: product.id,
+        originLocationId,
+        destinationLocationId,
+        quantity: qty,
+        originStockBefore: originOnHand,
+        originStockAfter: originAfter,
+        destinationStockBefore: destBefore,
+        destinationStockAfter: destAfter,
+        status: 'completed'
+      }
+    };
+  });
+}
+
 module.exports = {
   listMovements,
   createMovement,
-  createBatchMovements
+  createBatchMovements,
+  listTransfers,
+  transferStock
 };

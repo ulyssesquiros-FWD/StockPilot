@@ -265,17 +265,31 @@ async function rejectReplenishmentOrder(businessId, orderId, actorUser) {
 }
 
 async function receiveReplenishmentOrder(businessId, orderId, actorUser, payload = {}) {
-  const order = await models.ReplenishmentOrder.findOne({
-    where: { id: orderId, business_id: businessId },
-    include: [{ model: models.ReplenishmentOrderItem, as: 'items' }]
-  });
-  if (!order) throw AppError.notFound('Orden de reposición no encontrada.');
-  if (order.status !== 'approved') {
-    throw AppError.conflict('Solo se pueden recibir órdenes previamente aprobadas por un usuario autorizado.');
-  }
+  const { withTransactionRetry } = require('../utils/withTransactionRetry');
+  const isMysql = models.sequelize.getDialect() === 'mysql';
 
-  await models.sequelize.transaction(async (transaction) => {
-    for (const item of order.items || []) {
+  await withTransactionRetry(async (transaction) => {
+    const lockOpt = isMysql ? { lock: transaction.LOCK.UPDATE } : {};
+    const order = await models.ReplenishmentOrder.findOne({
+      where: { id: orderId, business_id: businessId },
+      ...lockOpt,
+      transaction
+    });
+    if (!order) throw AppError.notFound('Orden de reposición no encontrada.');
+    if (order.status !== 'approved') {
+      throw AppError.conflict(
+        `Solo se pueden recibir órdenes previamente aprobadas (estado actual: '${order.status}').`,
+        null,
+        'ORDER_NOT_RECEIVABLE'
+      );
+    }
+
+    const orderItems = await models.ReplenishmentOrderItem.findAll({
+      where: { order_id: order.id },
+      transaction
+    });
+
+    for (const item of orderItems) {
       await movementService.createMovement(
         businessId,
         actorUser,
@@ -306,7 +320,7 @@ async function receiveReplenishmentOrder(businessId, orderId, actorUser, payload
     });
   });
 
-  return (await listReplenishmentOrders(businessId)).find(o => o.id === order.id);
+  return (await listReplenishmentOrders(businessId)).find(o => o.id === Number(orderId));
 }
 
 async function listAlerts(businessId, query = {}) {

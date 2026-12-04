@@ -15,8 +15,16 @@ module.exports = (sequelize) => {
     reason: { type: DataTypes.STRING(255), allowNull: true },
     reference_code: { type: DataTypes.STRING(80), allowNull: true },
     notes: { type: DataTypes.TEXT, allowNull: true },
-    idempotency_key: { type: DataTypes.STRING(100), allowNull: false, unique: true }
+    transfer_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+    idempotency_key: { type: DataTypes.STRING(100), allowNull: false }
   }, {
-    tableName: 'inventory_movements'
+    tableName: 'inventory_movements',
+    indexes: [
+      {
+        unique: true,
+        fields: ['business_id', 'idempotency_key'],
+        name: 'uq_inventory_movements_business_idempotency'
+      }
+    ]
   });
 };

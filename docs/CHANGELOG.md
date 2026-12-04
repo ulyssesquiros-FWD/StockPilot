@@ -1,5 +1,7 @@
 # Changelog — StockPilot
 
+> Nota: El historial actualizado y completo por versión se mantiene en [`CHANGELOG.md`](../CHANGELOG.md), incluyendo la remediación integral de seguridad, multiempresa y arquitectura modular **`[1.4.0-security]` (2026-12-04)**. Ver también [`docs/qa/REMEDIATION_VERIFICATION_REPORT.md`](./qa/REMEDIATION_VERIFICATION_REPORT.md).
+
 ## [1.0.0] — Reconstrucción Integral SaaS Full Stack
 
 ### Agregado

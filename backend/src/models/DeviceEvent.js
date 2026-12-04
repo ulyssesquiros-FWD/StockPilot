@@ -7,7 +7,7 @@ module.exports = (sequelize) => {
     device_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
     product_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
     event_code: { type: DataTypes.STRING(40), allowNull: false },
-    event_key: { type: DataTypes.STRING(100), allowNull: false, unique: true },
+    event_key: { type: DataTypes.STRING(100), allowNull: false },
     weight_before_kg: { type: DataTypes.DECIMAL(12, 3), allowNull: true },
     weight_value_kg: { type: DataTypes.DECIMAL(12, 3), allowNull: false },
     weight_delta_kg: { type: DataTypes.DECIMAL(12, 3), allowNull: true },
@@ -24,6 +24,13 @@ module.exports = (sequelize) => {
     reviewed_at: { type: DataTypes.DATE, allowNull: true },
     movement_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true }
   }, {
-    tableName: 'device_events'
+    tableName: 'device_events',
+    indexes: [
+      {
+        unique: true,
+        fields: ['business_id', 'event_key'],
+        name: 'uq_device_events_business_event_key'
+      }
+    ]
   });
 };

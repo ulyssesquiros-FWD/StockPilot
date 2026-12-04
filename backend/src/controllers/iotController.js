@@ -62,7 +62,8 @@ async function ingestEvent(req, res, next) {
     if (deviceKey) {
       const data = await smartWarehouseService.ingestDeviceEvent({
         deviceKey,
-        payload: req.body
+        payload: req.body,
+        forcedOrigin: 'device_http'
       });
       return res.status(data.idempotentReplay ? 200 : 201).json({ success: true, data });
     }
@@ -79,10 +80,8 @@ async function ingestEvent(req, res, next) {
       try {
         const data = await smartWarehouseService.ingestDeviceEvent({
           tenantId: req.tenantId,
-          payload: {
-            ...req.body,
-            origin: 'simulation'
-          }
+          payload: req.body,
+          forcedOrigin: 'simulation'
         });
         return res.status(data.idempotentReplay ? 200 : 201).json({ success: true, data });
       } catch (err) {

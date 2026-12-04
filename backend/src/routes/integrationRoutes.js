@@ -1,13 +1,13 @@
 const express = require('express');
 const authenticate = require('../middlewares/authenticate');
 const { requirePermission } = require('../middlewares/authorize');
-const { exchangeRateLimiter } = require('../middlewares/rateLimiter');
+const { exchangeRateLimiter, n8nWebhookRateLimiter } = require('../middlewares/rateLimiter');
 const controller = require('../controllers/integrationController');
 
 const router = express.Router();
 
-// Optional webhook log callback for n8n workflows (protected by optional shared secret)
-router.post('/n8n-log', controller.recordN8nWorkflowLog);
+// Fail-closed n8n webhook log callback (requires N8N_WEBHOOK_SECRET + rate limit + replay checks inside controller)
+router.post('/n8n-log', n8nWebhookRateLimiter, controller.recordN8nWorkflowLog);
 
 router.use(authenticate);
 

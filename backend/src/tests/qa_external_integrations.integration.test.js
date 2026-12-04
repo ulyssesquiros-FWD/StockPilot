@@ -251,10 +251,29 @@ describe('QA v1.1 — External Integrations (BCCR, Open Food Facts) & n8n Workfl
       expect(raw).toContain('$env.N8N_WEBHOOK_SECRET');
     }
 
-    // Verify n8n webhook callback logs to external_api_logs
-    const logRes = await request(app)
-      .post('/api/v1/integrations/n8n-log')
-      .send({ workflowCode: 'WF-01', statusCode: 200, outcome: 'success', summary: 'QA test callback' });
-    expect(logRes.statusCode).toBe(201);
+    // Verify n8n webhook callback is fail-closed when secret is missing/unconfigured, and succeeds with valid secret
+    const prevSecret = process.env.N8N_WEBHOOK_SECRET;
+    const prevEnabled = process.env.N8N_WEBHOOK_ENABLED;
+    try {
+      delete process.env.N8N_WEBHOOK_SECRET;
+      delete process.env.N8N_WEBHOOK_ENABLED;
+      const blockedRes = await request(app)
+        .post('/api/v1/integrations/n8n-log')
+        .send({ workflowCode: 'WF-01', statusCode: 200, outcome: 'success', summary: 'QA unauth callback' });
+      expect(blockedRes.statusCode).toBe(503);
+
+      process.env.N8N_WEBHOOK_ENABLED = 'true';
+      process.env.N8N_WEBHOOK_SECRET = 'qa_test_n8n_secret_minimum_32_characters_ok';
+      const logRes = await request(app)
+        .post('/api/v1/integrations/n8n-log')
+        .set('x-n8n-secret', process.env.N8N_WEBHOOK_SECRET)
+        .send({ workflowCode: 'WF-01', statusCode: 200, outcome: 'success', summary: 'QA test callback' });
+      expect(logRes.statusCode).toBe(201);
+    } finally {
+      if (prevSecret === undefined) delete process.env.N8N_WEBHOOK_SECRET;
+      else process.env.N8N_WEBHOOK_SECRET = prevSecret;
+      if (prevEnabled === undefined) delete process.env.N8N_WEBHOOK_ENABLED;
+      else process.env.N8N_WEBHOOK_ENABLED = prevEnabled;
+    }
   });
 });

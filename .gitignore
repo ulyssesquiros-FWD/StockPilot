@@ -38,6 +38,10 @@ coverage
 *.sqlite
 *.sqlite3
 
-# n8n specifics (if applicable)
+# n8n & IoT firmware secrets
 n8n/node_modules/
 n8n/.env
+iot/**/config.h
+frontend/.env
+frontend/.env.*
+!frontend/.env.example

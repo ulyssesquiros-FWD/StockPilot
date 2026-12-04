@@ -27,6 +27,11 @@ const AuditLog = require('./AuditLog')(sequelize);
 const LegalDocumentVersion = require('./LegalDocumentVersion')(sequelize);
 const ConsentRecord = require('./ConsentRecord')(sequelize);
 const AccountDeletionRequest = require('./AccountDeletionRequest')(sequelize);
+const N8nWebhookEvent = require('./N8nWebhookEvent')(sequelize);
+const UserInvitation = require('./UserInvitation')(sequelize);
+const BusinessSequence = require('./BusinessSequence')(sequelize);
+const InventoryTransfer = require('./InventoryTransfer')(sequelize);
+const StockReservation = require('./StockReservation')(sequelize);
 
 // Auth, Roles & Multi-tenant associations
 Business.hasMany(BusinessUserRole, { foreignKey: 'business_id', as: 'memberships' });
@@ -113,11 +118,15 @@ IotDevice.belongsTo(Location, { foreignKey: 'location_id', as: 'location' });
 Product.hasMany(IotDevice, { foreignKey: 'product_id', as: 'iotDevices' });
 IotDevice.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
 
+Business.hasMany(SensorCalibration, { foreignKey: 'business_id', as: 'sensorCalibrations' });
+SensorCalibration.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 IotDevice.hasMany(SensorCalibration, { foreignKey: 'device_id', as: 'calibrations' });
 SensorCalibration.belongsTo(IotDevice, { foreignKey: 'device_id', as: 'device' });
 SensorCalibration.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
 SensorCalibration.belongsTo(User, { foreignKey: 'calibrated_by', as: 'calibrator' });
 
+Business.hasMany(DeviceEvent, { foreignKey: 'business_id', as: 'deviceEvents' });
+DeviceEvent.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 IotDevice.hasMany(DeviceEvent, { foreignKey: 'device_id', as: 'events' });
 DeviceEvent.belongsTo(IotDevice, { foreignKey: 'device_id', as: 'device' });
 DeviceEvent.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
@@ -153,6 +162,35 @@ AccountDeletionRequest.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 Business.hasMany(AccountDeletionRequest, { foreignKey: 'business_id', as: 'deletionRequests' });
 AccountDeletionRequest.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 
+Business.hasMany(UserInvitation, { foreignKey: 'business_id', as: 'invitations' });
+UserInvitation.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+Role.hasMany(UserInvitation, { foreignKey: 'role_id', as: 'invitations' });
+UserInvitation.belongsTo(Role, { foreignKey: 'role_id', as: 'role' });
+User.hasMany(UserInvitation, { foreignKey: 'invited_by', as: 'sentInvitations' });
+UserInvitation.belongsTo(User, { foreignKey: 'invited_by', as: 'inviter' });
+
+// Inventory sequences, transfers & reservations
+Business.hasMany(BusinessSequence, { foreignKey: 'business_id', as: 'sequences' });
+BusinessSequence.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+Business.hasMany(InventoryTransfer, { foreignKey: 'business_id', as: 'transfers' });
+InventoryTransfer.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+InventoryTransfer.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+InventoryTransfer.belongsTo(Location, { foreignKey: 'origin_location_id', as: 'originLocation' });
+InventoryTransfer.belongsTo(Location, { foreignKey: 'destination_location_id', as: 'destinationLocation' });
+InventoryTransfer.belongsTo(User, { foreignKey: 'created_by', as: 'creator' });
+InventoryTransfer.hasMany(InventoryMovement, { foreignKey: 'transfer_id', as: 'movements' });
+InventoryMovement.belongsTo(InventoryTransfer, { foreignKey: 'transfer_id', as: 'transfer' });
+
+Business.hasMany(StockReservation, { foreignKey: 'business_id', as: 'reservations' });
+StockReservation.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+StockReservation.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+StockReservation.belongsTo(Location, { foreignKey: 'location_id', as: 'location' });
+StockReservation.belongsTo(User, { foreignKey: 'created_by', as: 'creator' });
+
+DeviceEvent.hasMany(Alert, { foreignKey: 'device_event_id', as: 'alerts' });
+Alert.belongsTo(DeviceEvent, { foreignKey: 'device_event_id', as: 'deviceEvent' });
+
 module.exports = {
   sequelize,
   Sequelize,
@@ -182,5 +220,10 @@ module.exports = {
   AuditLog,
   LegalDocumentVersion,
   ConsentRecord,
-  AccountDeletionRequest
+  AccountDeletionRequest,
+  N8nWebhookEvent,
+  UserInvitation,
+  BusinessSequence,
+  InventoryTransfer,
+  StockReservation
 };

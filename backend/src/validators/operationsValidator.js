@@ -1,10 +1,18 @@
 const { z } = require('zod');
+const { isSafeHttpUrl } = require('../utils/safeUrl');
 
 const supplierSchema = z.object({
   name: z.string().trim().min(2).max(150),
   company: z.string().trim().max(160).nullable().optional(),
   email: z.string().trim().email().max(180).nullable().optional().or(z.literal('')),
   phone: z.string().trim().max(40).nullable().optional(),
+  website: z
+    .string()
+    .trim()
+    .max(255)
+    .nullable()
+    .optional()
+    .refine((v) => isSafeHttpUrl(v), 'El sitio web debe iniciar con https:// o http://.'),
   address: z.string().trim().max(255).nullable().optional(),
   leadTimeDays: z.coerce.number().int().min(0).max(365).optional(),
   onTimeRate: z.coerce.number().min(0).max(100).optional(),
