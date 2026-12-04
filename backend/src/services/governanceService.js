@@ -4,6 +4,61 @@ const AppError = require('../utils/AppError');
 const { withTransactionRetry } = require('../utils/withTransactionRetry');
 const { recordAudit } = require('./auditService');
 const { seedLegalDocuments } = require('../seeders/seedDemoData');
+const env = require('../config/env');
+const logger = require('../utils/logger');
+const { sendEmail } = require('./email/emailService');
+
+const WORKFLOW_TIMEOUT_MS = 5000;
+
+// Notifica a n8n (WF-03) que hay una solicitud lista para procesar. Opt-in por configuración.
+async function triggerDeletionWorkflow(reqRecord, businessId) {
+  const cfg = env.getDeletionWorkflowConfig(process.env);
+  if (!cfg.enabled) return { triggered: false, reason: 'NOT_CONFIGURED' };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WORKFLOW_TIMEOUT_MS);
+  try {
+    const response = await fetch(cfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-n8n-secret': cfg.secret },
+      body: JSON.stringify({
+        requestId: reqRecord.id,
+        businessId,
+        userId: reqRecord.user_id,
+        scope: reqRecord.scope,
+        retentionReason: reqRecord.retention_reason,
+        identityVerifiedAt: reqRecord.identity_verified_at
+      }),
+      signal: controller.signal
+    });
+    return { triggered: response.ok, status: response.status, reason: response.ok ? null : 'WORKFLOW_HTTP_ERROR' };
+  } catch (err) {
+    logger.warn('Deletion workflow trigger failed', { requestId: reqRecord.id, error: err.message });
+    return { triggered: false, reason: 'WORKFLOW_UNREACHABLE' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function sendDeletionCompletedNotice(email, fullName) {
+  const safeName = String(fullName || '').replace(/[<>&"']/g, '');
+  const subject = 'StockPilot: confirmación de eliminación de tu cuenta';
+  const text = [
+    `Hola ${safeName || ''}.`,
+    '',
+    'Tu solicitud de eliminación de cuenta fue procesada conforme a la Ley N.° 8968.',
+    'Los datos personales fueron eliminados o anonimizados, salvo los que debemos conservar por obligación legal o contable.',
+    '',
+    'Si no reconoces esta acción, comunícate con el administrador de tu empresa.'
+  ].join('\n');
+  const html = `<p>${text.split('\n\n').join('</p><p>').replace(/\n/g, '<br/>')}</p>`;
+  try {
+    return await sendEmail({ to: email, subject, text, html, meta: { template: 'account_deletion_completed' } });
+  } catch (err) {
+    logger.error('Account deletion notice failed', { error: err.message });
+    return { sent: false, reason: 'SMTP_DELIVERY_FAILED' };
+  }
+}
 
 async function getActiveLegalDocument(documentType) {
   let doc = await models.LegalDocumentVersion.findOne({
@@ -169,12 +224,26 @@ async function createDeletionRequest(businessId, actorUser, payload) {
     afterData: { status: reqRecord.status, scope: requestedScope, retentionReason }
   });
 
+  const workflow = await triggerDeletionWorkflow(reqRecord, businessId);
+  if (workflow.triggered || workflow.reason !== 'NOT_CONFIGURED') {
+    await recordAudit({
+      businessId,
+      userId: actorUser.id,
+      action: 'TRIGGER_DELETION_WORKFLOW',
+      entityType: 'account_deletion_request',
+      entityId: reqRecord.id,
+      afterData: { triggered: workflow.triggered, reason: workflow.reason || null, status: workflow.status || null }
+    });
+  }
+
   return (await listDeletionRequests(businessId, actorUser)).find(r => r.id === reqRecord.id);
 }
 
 async function processDeletionRequest(businessId, requestId, adminUser) {
   const isMysql = models.sequelize.getDialect() === 'mysql';
   let resultId = null;
+  let noticeTarget = null;
+  let notice = null;
 
   await withTransactionRetry(async (transaction) => {
     const lockOpt = isMysql ? { lock: transaction.LOCK.UPDATE } : {};
@@ -194,6 +263,8 @@ async function processDeletionRequest(businessId, requestId, adminUser) {
       transaction
     });
     if (!targetUser) throw AppError.notFound('Usuario asociado no encontrado.');
+    // Capturar el correo real antes de cualquier anonimización para poder notificar al titular.
+    noticeTarget = { email: targetUser.email, fullName: targetUser.full_name };
 
     const adminRole = await models.Role.findOne({ where: { code: 'admin' }, transaction });
     const allMemberships = await models.BusinessUserRole.findAll({
@@ -325,13 +396,27 @@ async function processDeletionRequest(businessId, requestId, adminUser) {
         targetUserId: targetUser.id,
         resolutionType,
         preservedOtherMemberships: otherActiveMemberships.length,
-        retentionReason: reqRecord.retention_reason,
-        notified: true
+        retentionReason: reqRecord.retention_reason
       },
       transaction
     });
 
     resultId = reqRecord.id;
+  });
+
+  // Notificación real al titular, fuera de la transacción: solo se registra como enviada si el proveedor confirma.
+  if (noticeTarget?.email) {
+    notice = await sendDeletionCompletedNotice(noticeTarget.email, noticeTarget.fullName);
+  } else {
+    notice = { sent: false, reason: 'NO_RECIPIENT' };
+  }
+  await recordAudit({
+    businessId,
+    userId: adminUser.id,
+    action: 'NOTIFY_ACCOUNT_DELETION',
+    entityType: 'account_deletion_request',
+    entityId: resultId,
+    afterData: { notified: Boolean(notice.sent), reason: notice.reason || null }
   });
 
   return (await listDeletionRequests(businessId, adminUser)).find(r => r.id === resultId);
