@@ -75,5 +75,13 @@ Para evitar confundir elementos visuales de demostración con agentes de IA real
 
 ## 5. Estado de Verificación de IA Real
 
-- **En código y pruebas automatizadas (`AI_ENABLED=false` en CI):** verificada la tubería completa (RBAC por agente, anti-inyección, cuota diaria, redacción PII, persistencia en `AiAgentRun` y respaldo determinista) en `backend/src/tests/qa_ai_agents.integration.test.js`, `qa_deepseek_provider.integration.test.js` y `security_p2_rbac_owasp_ai.integration.test.js`.
-- **En vivo contra proveedor externo:** depende de configurar en el entorno del servidor las variables `AI_ENABLED`, `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY` y `AI_BASE_URL` (ningún valor secreto se expone ni almacena en el repositorio). En el estado actual del entorno de CI (`AI_ENABLED=false`), las ejecuciones operan en modo **motor determinista de reglas** (`origin: "rules_engine"`).
+- **En código y pruebas automatizadas (`AI_ENABLED=false` en CI):** verificada la tubería completa (RBAC por agente, anti-inyección, cuota diaria, redacción PII, persistencia en `AiAgentRun`, mock de proveedor `invokeModel` y respaldo determinista para los 8 agentes) en `backend/src/tests/qa_ai_agents.integration.test.js`, `ai_agents_provider_mock.integration.test.js`, `qa_deepseek_provider.integration.test.js` y `security_p2_rbac_owasp_ai.integration.test.js`.
+- **En vivo contra proveedor externo:** depende de configurar en el entorno del servidor las variables `AI_ENABLED`, `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY` y `AI_BASE_URL` (ningún valor secreto se expone ni almacena en el repositorio). Los pasos de validación en vivo se documentan en [`docs/agents/RUNBOOK_IA_REAL.md`](RUNBOOK_IA_REAL.md) con estado `PENDIENTE DE EJECUCIÓN`.
+
+---
+
+## 6. Decisión Arquitectónica sobre RAG (Retrieval-Augmented Generation)
+
+- **Resultado de auditoría documental:** Tras revisar el catálogo completo de documentación en `docs/` (`docs/ANTEPROYECTO.md`, `docs/requirements/TRACEABILITY_MATRIX.md`, `docs/checklist-rubrica.md`, `docs/ia.md`, `docs/qa/AI_AGENTS_VALIDATION.md` y `docs/security/AI_AGENT_SECURITY.md`), **RAG (bases vectoriales / embeddings) NO está exigido en ningún requerimiento funcional (`RF-01`..`RF-34`), no funcional (`RNF-01`..`RNF-18`) ni rubro de rúbrica.**
+- **Decisión adoptada:** **No implementar RAG ni infraestructura vectorial adicional.** En su lugar, StockPilot mantiene **inyección de contexto estructurado directo desde MySQL por tenant** (`buildDeterministicContextAndFallback()` en `backend/src/services/agents/agentService.js`), encapsulado en etiquetas `<untrusted_tenant_data>` con aislamiento estricto por `business_id`.
+- **Justificación técnica:** En un sistema transaccional de inventarios, las existencias, mínimos, movimientos Kardex y alertas son datos tabulares exactos que cambian en tiempo real; consultarlos directamente en SQL garantiza cifras exactas sin desfase de indexación vectorial ni riesgo de fuga semántica entre empresas.

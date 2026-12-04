@@ -26,4 +26,29 @@ Este directorio contiene los 3 workflows oficiales exportables de n8n (`WF-01`, 
 
 > **Advertencia:** con `N8N_DELETION_WEBHOOK_URL` configurado, WF-03 procesa la anonimización automáticamente al crear la solicitud, sin revisión manual del administrador. Actívalo solo si esa es la política que quieres.
 
-Para documentación detallada, ver [`docs/n8n/WORKFLOWS.md`](../docs/n8n/WORKFLOWS.md).
+## Aprovisionamiento de la Cuenta de Servicio (Idempotente)
+
+StockPilot incluye el seeder [`backend/src/seeders/seedServiceAccount.js`](../backend/src/seeders/seedServiceAccount.js) que crea o sincroniza el rol técnico de mínimo privilegio `service_n8n`:
+
+- **Permisos base (WF-01 y WF-02):** `alerts:read`, `integrations:read`, `integrations:execute`.
+- **Permiso opcional (solo WF-03):** `governance:manage`, concedido únicamente si `N8N_DELETION_WEBHOOK_URL` no está vacío o si `N8N_SERVICE_ENABLE_WF03=true`. Si se desactiva y se vuelve a ejecutar el script, el permiso se revoca automáticamente.
+- **Ejecución:** definir `N8N_SERVICE_API_KEY`, `N8N_SERVICE_USER_ID` y `N8N_SERVICE_BUSINESS_ID` en el entorno del backend y correr:
+  ```bash
+  node backend/src/seeders/seedServiceAccount.js
+  ```
+
+## Procedimiento de Rotación de Credenciales
+
+Se recomienda rotar `N8N_SERVICE_API_KEY` y `N8N_WEBHOOK_SECRET` periódicamente (por ejemplo cada 90 días) o de inmediato ante cualquier sospecha de exposición:
+
+1. **Generar nuevas claves aleatorias de alta entropía** (nunca reutilizar contraseñas humanas ni guardarlas en Git):
+   - `N8N_SERVICE_API_KEY` / `STOCKPILOT_SERVICE_API_KEY`: mínimo 32 caracteres aleatorios (ej. `openssl rand -hex 32`).
+   - `N8N_WEBHOOK_SECRET`: mínimo 24 caracteres aleatorios en producción (mínimo técnico 16; ej. `openssl rand -hex 24`).
+2. **Pausar temporalmente los disparadores programados** (`WF-01`, `WF-02`) en la instancia de n8n para evitar fallos `401` durante la ventana de cambio (ventana estimada < 2 minutos).
+3. **Actualizar el secreto en el backend (`backend/.env` o gestor de secretos):** reemplazar `N8N_SERVICE_API_KEY` y/o `N8N_WEBHOOK_SECRET` y reiniciar el proceso del backend.
+4. **Actualizar el mismo secreto en n8n:** reemplazar `STOCKPILOT_SERVICE_API_KEY` y/o `N8N_WEBHOOK_SECRET` en las variables de entorno del servidor n8n y reiniciar/recargar n8n.
+5. **Verificar conectividad sin exponer valores:** ejecutar manualmente una prueba de `WF-01` y confirmar `HTTP 200` en `GET /api/v1/alerts?status=active` y registro exitoso en `external_api_logs` vía `POST /api/v1/integrations/n8n-log`.
+6. **Confirmar invalidación de la clave anterior:** validar que una solicitud con la clave previa devuelve `HTTP 401` (`SERVICE_KEY_INVALID` o error de secreto webhook) y reactivar los triggers en n8n.
+7. **Revocación de emergencia:** para cortar acceso de inmediato sin esperar rotación, desactivar el usuario `N8N_SERVICE_USER_ID` (`status = 'inactive'`) o vaciar `N8N_SERVICE_API_KEY` en el backend y reiniciar.
+
+Para documentación detallada y pasos de prueba, ver [`docs/n8n/WORKFLOWS.md`](../docs/n8n/WORKFLOWS.md) y [`docs/n8n/RUNBOOK_PRUEBA.md`](../docs/n8n/RUNBOOK_PRUEBA.md).

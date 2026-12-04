@@ -4,6 +4,9 @@ const governanceService = require('../services/governanceService');
 const { getLastTestEmail, clearTestOutbox } = require('../services/email/emailService');
 const { resetAndSeedTestDatabase } = require('./helpers/testDb');
 
+// Fixture sintetico exclusivo de pruebas de integracion; no corresponde a ninguna credencial real.
+const TEST_FIXTURE_PASSWORD = 'Fixture-Deletion-Notice#2026!';
+
 describe('Account Deletion Email Notice Integration (Ley N.° 8968)', () => {
   let adminUser;
   let businessId;
@@ -35,8 +38,7 @@ describe('Account Deletion Email Notice Integration (Ley N.° 8968)', () => {
   test('processDeletionRequest sends confirmation email to ORIGINAL email even after global anonymization and logs NOTIFY_ACCOUNT_DELETION with notified=true', async () => {
     const originalEmail = 'titular.original@empresa-test.cr';
     const originalName = 'Sofía Titular Original';
-    const rawPassword = 'DeletionNotice#2026!';
-    const passwordHash = await bcrypt.hash(rawPassword, 10);
+    const passwordHash = await bcrypt.hash(TEST_FIXTURE_PASSWORD, 10);
 
     const operatorRole = await models.Role.findOne({ where: { code: 'operator' } });
     const createdUser = await models.User.create({
@@ -64,7 +66,7 @@ describe('Account Deletion Email Notice Integration (Ley N.° 8968)', () => {
     };
 
     const deletionReq = await governanceService.createDeletionRequest(businessId, actorUser, {
-      password: rawPassword,
+      password: TEST_FIXTURE_PASSWORD,
       confirmRequest: true,
       understandRetention: true,
       scope: 'global',
