@@ -1,6 +1,7 @@
 const request = require('supertest');
 const createApp = require('../app');
 const models = require('../models');
+const emailService = require('../services/email/emailService');
 const { resetAndSeedTestDatabase } = require('./helpers/testDb');
 
 describe('T-01 Authentication, JWT, bcrypt & Password Recovery', () => {
@@ -88,7 +89,10 @@ describe('T-01 Authentication, JWT, bcrypt & Password Recovery', () => {
       .post('/api/v1/auth/forgot-password')
       .send({ email: 'operator@stockpilot.com' });
     expect(forgotRes.statusCode).toBe(200);
-    const resetToken = forgotRes.body.data.demoResetToken;
+    // SEC-06: token is NEVER leaked in HTTP JSON response
+    expect(forgotRes.body.data.demoResetToken).toBeUndefined();
+    const emailEntry = emailService.getLastTestEmail('operator@stockpilot.com');
+    const resetToken = emailEntry?.meta?.resetToken;
     expect(resetToken).toBeTruthy();
 
     const resetRes = await request(app)

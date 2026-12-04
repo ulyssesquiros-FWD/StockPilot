@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const env = require('../config/env');
 const models = require('../models');
+const { CANONICAL_PERMISSIONS, ROLE_CANONICAL_PERMISSIONS } = require('../constants/permissions');
 
 const ROLES_CATALOG = [
   { code: 'admin', name: 'Administrador', description: 'Acceso total a empresa, usuarios, políticas, agentes y configuración.' },
@@ -11,75 +12,12 @@ const ROLES_CATALOG = [
   { code: 'auditor', name: 'Auditor', description: 'Consulta de solo lectura a bitácoras, trazabilidad IA, integraciones y gobernanza.' }
 ];
 
-const PERMISSIONS_CATALOG = [
-  { code: 'dashboard:read', module: 'dashboard', action: 'read' },
-  { code: 'products:read', module: 'products', action: 'read' },
-  { code: 'products:write', module: 'products', action: 'write' },
-  { code: 'products:delete', module: 'products', action: 'delete' },
-  { code: 'categories:read', module: 'categories', action: 'read' },
-  { code: 'categories:write', module: 'categories', action: 'write' },
-  { code: 'locations:read', module: 'locations', action: 'read' },
-  { code: 'locations:write', module: 'locations', action: 'write' },
-  { code: 'movements:read', module: 'movements', action: 'read' },
-  { code: 'movements:create', module: 'movements', action: 'create' },
-  { code: 'movements:adjust', module: 'movements', action: 'adjust' },
-  { code: 'suppliers:read', module: 'suppliers', action: 'read' },
-  { code: 'suppliers:write', module: 'suppliers', action: 'write' },
-  { code: 'replenishment:read', module: 'replenishment', action: 'read' },
-  { code: 'replenishment:create', module: 'replenishment', action: 'create' },
-  { code: 'replenishment:approve', module: 'replenishment', action: 'approve' },
-  { code: 'alerts:read', module: 'alerts', action: 'read' },
-  { code: 'alerts:resolve', module: 'alerts', action: 'resolve' },
-  { code: 'reports:read', module: 'reports', action: 'read' },
-  { code: 'reports:export', module: 'reports', action: 'export' },
-  { code: 'users:read', module: 'users', action: 'read' },
-  { code: 'users:manage', module: 'users', action: 'manage' },
-  { code: 'settings:read', module: 'settings', action: 'read' },
-  { code: 'settings:write', module: 'settings', action: 'write' },
-  { code: 'integrations:read', module: 'integrations', action: 'read' },
-  { code: 'integrations:execute', module: 'integrations', action: 'execute' },
-  { code: 'agents:read', module: 'agents', action: 'read' },
-  { code: 'agents:run', module: 'agents', action: 'run' },
-  { code: 'iot:read', module: 'iot', action: 'read' },
-  { code: 'iot:manage', module: 'iot', action: 'manage' },
-  { code: 'iot:review', module: 'iot', action: 'review' },
-  { code: 'audit:read', module: 'audit', action: 'read' },
-  { code: 'governance:read', module: 'governance', action: 'read' },
-  { code: 'governance:manage', module: 'governance', action: 'manage' }
-];
+const PERMISSIONS_CATALOG = CANONICAL_PERMISSIONS.map((code) => {
+  const [module, action] = code.split(':');
+  return { code, module, action };
+});
 
-const ROLE_PERMISSION_MAP = {
-  admin: PERMISSIONS_CATALOG.map(p => p.code),
-  manager: [
-    'dashboard:read', 'products:read', 'products:write', 'products:delete',
-    'categories:read', 'categories:write', 'locations:read', 'locations:write',
-    'movements:read', 'movements:create', 'movements:adjust',
-    'suppliers:read', 'suppliers:write', 'replenishment:read', 'replenishment:create',
-    'alerts:read', 'alerts:resolve', 'reports:read', 'reports:export',
-    'settings:read', 'integrations:read', 'integrations:execute',
-    'agents:read', 'agents:run', 'iot:read', 'iot:manage', 'iot:review',
-    'governance:read'
-  ],
-  operator: [
-    'dashboard:read', 'products:read', 'categories:read', 'locations:read',
-    'movements:read', 'movements:create', 'alerts:read',
-    'agents:read', 'agents:run', 'iot:read', 'governance:read'
-  ],
-  purchasing: [
-    'dashboard:read', 'products:read', 'categories:read', 'locations:read',
-    'movements:read', 'suppliers:read', 'suppliers:write',
-    'replenishment:read', 'replenishment:create', 'replenishment:approve',
-    'alerts:read', 'reports:read', 'integrations:read',
-    'agents:read', 'agents:run', 'governance:read'
-  ],
-  auditor: [
-    'dashboard:read', 'products:read', 'categories:read', 'locations:read',
-    'movements:read', 'suppliers:read', 'replenishment:read', 'alerts:read',
-    'reports:read', 'reports:export', 'users:read', 'settings:read',
-    'integrations:read', 'agents:read', 'agents:run', 'iot:read',
-    'audit:read', 'governance:read'
-  ]
-};
+const ROLE_PERMISSION_MAP = ROLE_CANONICAL_PERMISSIONS;
 
 function hashDeviceKey(rawKey) {
   return crypto

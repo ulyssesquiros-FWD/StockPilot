@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const { isSafeMediaUrl } = require('../utils/safeUrl');
 
 const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'El nombre completo debe tener al menos 2 caracteres.').max(120),
@@ -10,8 +11,8 @@ const registerSchema = z.object({
   businessName: z.string().trim().min(2, 'El nombre de la empresa es obligatorio.').max(120),
   industry: z.string().trim().max(80).optional(),
   currency: z.enum(['CRC', 'USD', 'EUR']).optional(),
-  acceptTerms: z.literal(true, {
-    errorMap: () => ({ message: 'Debe aceptar los términos y condiciones y la política de privacidad.' })
+  acceptTerms: z.boolean().refine(v => v === true, {
+    message: 'Debe aceptar los términos y condiciones y la política de privacidad.'
   })
 });
 
@@ -39,19 +40,34 @@ const updateProfileSchema = z.object({
   fullName: z.string().trim().min(2).max(120).optional(),
   phone: z.string().trim().max(40).optional(),
   language: z.enum(['es', 'en']).optional(),
-  avatarUrl: z.string().max(500000).optional()
+  avatarUrl: z
+    .string()
+    .max(500000)
+    .refine(isSafeMediaUrl, 'La URL de avatar debe usar un esquema seguro (https:// o http://).')
+    .optional()
 });
 
 const switchBusinessSchema = z.object({
   businessId: z.coerce.number().int().positive('Debe indicar una empresa válida.')
 });
 
+const refreshSchema = z.object({
+  refreshToken: z.string().trim().min(16).max(256).optional()
+});
+
+const acceptInvitationSchema = z.object({
+  token: z.string().trim().min(16, 'Token de invitación inválido.'),
+  password: z.string().min(1).max(100).optional()
+});
+
 module.exports = {
   registerSchema,
   loginSchema,
+  refreshSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
   changePasswordSchema,
   updateProfileSchema,
-  switchBusinessSchema
+  switchBusinessSchema,
+  acceptInvitationSchema
 };

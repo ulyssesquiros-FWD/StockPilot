@@ -1,5 +1,15 @@
 const env = require('./env');
 
+const sslConfig =
+  env.db.ssl
+    ? {
+        ssl: {
+          minVersion: 'TLSv1.2',
+          rejectUnauthorized: env.db.sslRejectUnauthorized
+        }
+      }
+    : {};
+
 const commonMysqlOptions = {
   dialect: 'mysql',
   host: env.db.host,
@@ -8,7 +18,8 @@ const commonMysqlOptions = {
   password: env.db.password,
   database: env.db.name,
   dialectOptions: {
-    decimalNumbers: true
+    decimalNumbers: true,
+    ...sslConfig
   },
   pool: {
     max: 10,

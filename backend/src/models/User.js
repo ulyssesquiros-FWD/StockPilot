@@ -11,7 +11,11 @@ module.exports = (sequelize) => {
     avatar_url: { type: DataTypes.TEXT, allowNull: true },
     status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'active' },
     last_login_at: { type: DataTypes.DATE, allowNull: true },
-    anonymized_at: { type: DataTypes.DATE, allowNull: true }
+    anonymized_at: { type: DataTypes.DATE, allowNull: true },
+    failed_login_attempts: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+    locked_until: { type: DataTypes.DATE, allowNull: true },
+    must_change_password: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    password_changed_at: { type: DataTypes.DATE, allowNull: true }
   }, {
     tableName: 'users'
   });

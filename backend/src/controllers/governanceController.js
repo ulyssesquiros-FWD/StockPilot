@@ -8,13 +8,14 @@ const consentSchema = z.object({
 
 const deletionRequestSchema = z.object({
   password: z.string().min(1, 'Debe ingresar su contraseña actual para verificar identidad.'),
-  confirmRequest: z.literal(true, {
-    errorMap: () => ({ message: 'Debe confirmar que desea solicitar la eliminación de su cuenta.' })
+  confirmRequest: z.boolean().refine(v => v === true, {
+    message: 'Debe confirmar que desea solicitar la eliminación de su cuenta.'
   }),
-  understandRetention: z.literal(true, {
-    errorMap: () => ({ message: 'Debe confirmar que comprende la retención legal de registros operativos.' })
+  understandRetention: z.boolean().refine(v => v === true, {
+    message: 'Debe confirmar que comprende la retención legal de registros operativos.'
   }),
   notifyOnCompletion: z.boolean().optional(),
+  scope: z.enum(['tenant', 'global']).optional(),
   reason: z.string().trim().max(255).optional()
 });
 

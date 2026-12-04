@@ -21,7 +21,7 @@ const updateSettingsSchema = z.object({
   industry: z.string().trim().max(80).optional(),
   currency: z.enum(['CRC', 'USD', 'EUR']).optional(),
   timezone: z.string().trim().min(3).max(60).optional(),
-  settingsJson: z.record(z.any()).optional()
+  settingsJson: z.record(z.string(), z.unknown()).optional()
 });
 
 module.exports = {

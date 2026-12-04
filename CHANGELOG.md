@@ -4,6 +4,26 @@ Todos los cambios relevantes de StockPilot se documentan en este archivo siguien
 
 ---
 
+## [1.4.0-security] - 2026-12-04 (Remediación Integral de Seguridad, Multiempresa, Concurrencia y Arquitectura Modular)
+
+### Seguridad y Multiempresa (`SEC-01`..`SEC-10`, `MT-01`..`MT-06`)
+- **`SEC-01` Webhook `n8n` fail-closed:** `/api/v1/integrations/n8n-log` exige secreto configurado (≥ 16 caracteres) comparado con `timingSafeEqual`, límite `60 req/15m`, validación Zod, verificación de empresa y tabla anti-replay `n8n_webhook_events` (`409` en duplicados).
+- **`MT-01` Eliminación de cuenta por alcance (`scope: 'tenant' | 'global'`):** La baja empresarial desactiva solo esa membresía y sus sesiones, bloquea `global` (`409`) si quedan otras membresías activas y ejecuta todo con `withTransactionRetry` + `LOCK.UPDATE`.
+- **`MT-02` y `MT-05` Invitaciones y concurrencia de administradores:** Invitar a un correo existente genera `UserInvitation` (72 h, token SHA-256 enviado por correo) con aceptación explícita en `/aceptar-invitacion`; el nombre/teléfono local de empresa vive en `business_user_roles`; `updateBusinessUser` protege con `LOCK.UPDATE` al último administrador activo.
+- **`SEC-02`, `SEC-03`, `SEC-06`, `SEC-07` Sesiones, cookies HttpOnly y recuperación SMTP:** Cookies `sp_access_token`, `sp_refresh_token` (rotación con detección de reuso que revoca todas las sesiones) y `sp_csrf_token`; token de acceso en memoria del cliente (nunca en `localStorage`); bloqueo tras 5 fallos (`429`); recuperación vía `nodemailer` (`/recuperar-contrasena` y `/restablecer-contrasena`) sin exponer tokens en JSON.
+- **`SEC-04`, `SEC-08`, `SEC-10` Planillas, PDF XSS y URLs:** Reemplazo de `xlsx` por `read-excel-file` + `write-excel-file` con `spreadsheetSafeEngine.js` (firma mágica, rechazo `.xls`, máx. 2 MB / 1000 filas, anti-prototype-pollution y neutralización de fórmulas CSV); escape HTML + CSP + `iframe sandbox="allow-modals"` en `pdfReportGenerator.js`; rechazo `422` de esquemas `javascript:`, `data:text/html` y SVG en URLs.
+- **OWASP API y los 8 Agentes IA:** Helmet (`frameguard: deny`, CSP), CORS estricto (`403 CORS_ORIGIN_FORBIDDEN`), `Cache-Control: no-store` en endpoints sensibles y `aiSecurityGuard.js` (bloqueo anti-inyección `400 AI_PROMPT_INJECTION_BLOCKED`, aislamiento XML `<untrusted_*>`, cuota diaria por empresa `429 AI_QUOTA_EXCEEDED`).
+
+### Inventario, IoT y Operaciones (`INV-01..02`, `MT-04`, `IOT-01..02`, `DB-01`, `OPS-01`)
+- Migraciones `202612040001` y `202612040002` aplicadas de forma aditiva en `stockpilot_db` (33 tablas totales, 0 pérdida de datos): `reserved_qty`, `business_sequences`, `inventory_transfers`, `stock_reservations`, índices únicos por empresa `(business_id, idempotency_key)` y `(business_id, event_key)`, `alerts.device_event_id` e `inventory_movements.transfer_id`.
+- Endpoints `POST /api/v1/movements/transfer`, `GET /api/v1/movements/transfers`, `/api/v1/balances/reservations/*`, `/api/v1/health/live` y `/api/v1/health/ready`; `DB_SSL=true` TLS 1.2, arranque fail-fast y apagado limpio `SIGTERM`/`SIGINT`; `eventOrigin` IoT forzado en servidor y `reviewEvent` atómico con `LOCK.UPDATE`; firmware endurecido en `iot/firmware/esp32_stockpilot_pilot/`.
+
+### Refactor Modular, Limpieza y DevSecOps
+- Reorganización en monorepo modular (`frontend/`, `backend/`, `iot/`, `infrastructure/`, `.github/workflows/{ci,tests}.yml`) preservando 100 % el diseño y los logos originales; eliminación de `db.json`, `json-server`, `n8n/legacy/*` y contraseñas demo incrustadas en frontend; incorporación de `seedCoreCatalog.js` y `backend/scripts/bootstrap-admin.js`.
+- Verificación completa: `oxlint` (**0 errores**), frontend (**12 suites / 81 pruebas**), `vite build` (`1.36 s`), backend SQLite (**20 suites / 71 pruebas**) y MySQL 9.3.0 `stockpilot_test_db` (**20 suites / 71 pruebas**).
+
+---
+
 ## [1.3.0-rc] - 2026-12-03 (Arquitectura Multi-Proveedor de Tipo de Cambio USD/CRC)
 
 ### Agregado

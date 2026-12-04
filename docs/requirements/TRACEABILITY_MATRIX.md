@@ -89,4 +89,17 @@
 | HU-14 | Encargado | Completar ficha de producto con Open Food Facts | RF-22, RF-06, RNF-11 | `qa_external_integrations.integration.test.js` + prueba en vivo | 28 | **Validado** |
 | HU-15 | Auditor | Consultar auditoría e historial IA en solo lectura | RF-24, RF-31, RNF-03 | `qa_roles_and_multitenant.integration.test.js`, `qa_governance_security.integration.test.js` | 19 | **Validado** |
 | HU-16 | Usuario | Consultar y aceptar política y términos vigentes | RF-29, RNF-12 | `qa_governance_security.integration.test.js` | 39, 40 | **Validado** |
-| HU-17 | Usuario | Solicitar eliminación de cuenta verificando identidad | RF-30, RF-31, RNF-12 | `qa_governance_security.integration.test.js`, `scannerAndGovernance.test.jsx` | 38, 41 | **Validado** |
+| HU-17 | Usuario | Solicitar eliminación de cuenta verificando identidad | RF-30, RF-31, RNF-12 | `qa_governance_security.integration.test.js`, `scannerAndGovernance.test.jsx`, `security_p0_n8n_and_multitenant_deletion.integration.test.js` | 38, 41 | **Validado** |
+
+---
+
+## 4. Trazabilidad de Remediación de Seguridad y Concurrencia (2026-12-04)
+
+| Hallazgo | Control implementado | Evidencia automatizada | Documento detallado | Estado |
+|---|---|---|---|---|
+| `SEC-01` | Webhook n8n fail-closed, `timingSafeEqual`, Zod y anti-replay `n8n_webhook_events` | `security_p0_n8n_and_multitenant_deletion.integration.test.js` | [`SECURITY_ARCHITECTURE.md`](../security/SECURITY_ARCHITECTURE.md) | **Validado** |
+| `MT-01`, `MT-02`, `MT-05` | Eliminación `tenant`/`global`, invitaciones multiempresa `UserInvitation`, `LOCK.UPDATE` último admin | `security_p0_n8n_and_multitenant_deletion`, `security_p1_auth_sessions_multitenancy` | [`MULTI_TENANCY_ISOLATION.md`](../security/MULTI_TENANCY_ISOLATION.md) | **Validado** |
+| `SEC-02`, `SEC-03`, `SEC-06`, `SEC-07` | Cookies HttpOnly, CSRF, rotación/reuso de refresh token, bloqueo 5 fallos, SMTP reset + XSS PDF | `security_p1_auth_sessions_multitenancy`, `pdfReport.test.js`, `auth.test.js` | [`AUTHENTICATION_AND_SESSIONS.md`](../security/AUTHENTICATION_AND_SESSIONS.md) | **Validado** |
+| `SEC-04`, `SEC-08`, `SEC-10` | Reemplazo `xlsx` -> `read-excel-file`/`write-excel-file`, neutralización CSV, esquema URL seguro | `spreadsheetSafe.test.js`, `security_p2_rbac_owasp_ai` | [`OWASP_CONTROLS_MATRIX.md`](../security/OWASP_CONTROLS_MATRIX.md) | **Validado** |
+| `INV-01..02`, `MT-04`, `IOT-01..02` | Traslados atómicos, reservas, secuencias, claves únicas por empresa, origen y revisión IoT bloqueada | `security_p1_inventory_iot_concurrency.integration.test.js` | [`INVENTORY_CONCURRENCY_AND_TRANSFERS.md`](../architecture/INVENTORY_CONCURRENCY_AND_TRANSFERS.md) | **Validado (hardware ESP32 pendiente)** |
+| RBAC granular, OWASP API, IA | Permisos canónicos `authorize()`, CORS `403`, `DENY`, `no-store`, `aiSecurityGuard.js` (anti-inyección y cuota) | `security_p2_rbac_owasp_ai.integration.test.js` | [`AI_AGENT_SECURITY.md`](../security/AI_AGENT_SECURITY.md) | **Validado (`AI_ENABLED=false`)** |
