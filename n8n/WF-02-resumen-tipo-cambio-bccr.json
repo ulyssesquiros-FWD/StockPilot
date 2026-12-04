@@ -46,7 +46,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const res = $input.first().json?.data || $input.first().json;\nconst buy = Number(res?.buyRate || 0);\nconst sell = Number(res?.sellRate || 0);\nconst valid = buy > 0 && sell > 0;\nreturn [{\n  json: {\n    valid,\n    buyRate: buy,\n    sellRate: sell,\n    source: res?.source || 'BCCR',\n    referenceDate: res?.referenceDate || new Date().toISOString().slice(0, 10),\n    summaryText: valid\n      ? `Tipo de cambio BCCR (${res?.referenceDate || 'hoy'}): Compra ₡${buy.toFixed(2)} | Venta ₡${sell.toFixed(2)} (${res?.source || 'BCCR'}).`\n      : 'Error validando tasas BCCR obtenidas desde backend.'\n  }\n}];"
+        "jsCode": "const res = $input.first().json?.data || $input.first().json;\nconst buy = Number(res?.buyRate || 0);\nconst sell = Number(res?.sellRate || 0);\nconst isReferenceOnly = res?.status === 'reference_only' || res?.usableForCommercialValuation === false;\nconst valid = buy > 0 && sell > 0 && !isReferenceOnly;\nreturn [{\n  json: {\n    valid,\n    isReferenceOnly,\n    buyRate: buy,\n    sellRate: sell,\n    source: res?.source || 'BCCR',\n    referenceDate: res?.referenceDate || new Date().toISOString().slice(0, 10),\n    summaryText: valid\n      ? `Tipo de cambio comercial USD/CRC (${res?.referenceDate || 'hoy'}): Compra ₡${buy.toFixed(2)} | Venta ₡${sell.toFixed(2)} (${res?.source || 'BCCR'}).`\n      : isReferenceOnly\n        ? `Tasa únicamente referencial (${res?.source || 'Frankfurter'}) el ${res?.referenceDate || 'hoy'}: NO apta para valoración comercial oficial.`\n        : 'Error validando tasas USD/CRC obtenidas desde backend.'\n  }\n}];"
       },
       "id": "wf02-validate-rate",
       "name": "Validate Rates & Format Snapshot",

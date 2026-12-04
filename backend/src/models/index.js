@@ -29,6 +29,9 @@ const ConsentRecord = require('./ConsentRecord')(sequelize);
 const AccountDeletionRequest = require('./AccountDeletionRequest')(sequelize);
 const N8nWebhookEvent = require('./N8nWebhookEvent')(sequelize);
 const UserInvitation = require('./UserInvitation')(sequelize);
+const BusinessSequence = require('./BusinessSequence')(sequelize);
+const InventoryTransfer = require('./InventoryTransfer')(sequelize);
+const StockReservation = require('./StockReservation')(sequelize);
 
 // Auth, Roles & Multi-tenant associations
 Business.hasMany(BusinessUserRole, { foreignKey: 'business_id', as: 'memberships' });
@@ -166,6 +169,28 @@ UserInvitation.belongsTo(Role, { foreignKey: 'role_id', as: 'role' });
 User.hasMany(UserInvitation, { foreignKey: 'invited_by', as: 'sentInvitations' });
 UserInvitation.belongsTo(User, { foreignKey: 'invited_by', as: 'inviter' });
 
+// Inventory sequences, transfers & reservations
+Business.hasMany(BusinessSequence, { foreignKey: 'business_id', as: 'sequences' });
+BusinessSequence.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+Business.hasMany(InventoryTransfer, { foreignKey: 'business_id', as: 'transfers' });
+InventoryTransfer.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+InventoryTransfer.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+InventoryTransfer.belongsTo(Location, { foreignKey: 'origin_location_id', as: 'originLocation' });
+InventoryTransfer.belongsTo(Location, { foreignKey: 'destination_location_id', as: 'destinationLocation' });
+InventoryTransfer.belongsTo(User, { foreignKey: 'created_by', as: 'creator' });
+InventoryTransfer.hasMany(InventoryMovement, { foreignKey: 'transfer_id', as: 'movements' });
+InventoryMovement.belongsTo(InventoryTransfer, { foreignKey: 'transfer_id', as: 'transfer' });
+
+Business.hasMany(StockReservation, { foreignKey: 'business_id', as: 'reservations' });
+StockReservation.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+StockReservation.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+StockReservation.belongsTo(Location, { foreignKey: 'location_id', as: 'location' });
+StockReservation.belongsTo(User, { foreignKey: 'created_by', as: 'creator' });
+
+DeviceEvent.hasMany(Alert, { foreignKey: 'device_event_id', as: 'alerts' });
+Alert.belongsTo(DeviceEvent, { foreignKey: 'device_event_id', as: 'deviceEvent' });
+
 module.exports = {
   sequelize,
   Sequelize,
@@ -197,5 +222,8 @@ module.exports = {
   ConsentRecord,
   AccountDeletionRequest,
   N8nWebhookEvent,
-  UserInvitation
+  UserInvitation,
+  BusinessSequence,
+  InventoryTransfer,
+  StockReservation
 };

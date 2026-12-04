@@ -22,7 +22,7 @@ const ingestEventSchema = z.object({
   deviceId: z.coerce.number().int().positive().optional(),
   deviceCode: z.string().trim().max(80).optional(),
   eventKey: z.string().trim().min(4).max(100).optional(),
-  origin: z.enum(['simulation', 'hardware']).optional(),
+  origin: z.enum(['simulation', 'hardware', 'device_http']).optional(),
   simulationScenario: z
     .enum([
       'stable_entry',

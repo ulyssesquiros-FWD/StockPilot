@@ -1,4 +1,5 @@
 const express = require('express');
+const pkg = require('../../package.json');
 const { testDatabaseConnection } = require('../config/database');
 const authRoutes = require('./authRoutes');
 const userRoutes = require('./userRoutes');
@@ -23,7 +24,18 @@ const auditRoutes = require('./auditRoutes');
 
 const router = express.Router();
 
-router.get('/health', async (req, res) => {
+router.get('/health/live', (req, res) => {
+  res.status(200).json({
+    success: true,
+    status: 'alive',
+    service: 'stockpilot-api',
+    version: pkg.version,
+    timestamp: new Date().toISOString(),
+    requestId: req.requestId
+  });
+});
+
+async function handleReadinessCheck(req, res) {
   let dbStatus = { connected: false, dialect: null };
   try {
     dbStatus = await testDatabaseConnection();
@@ -34,13 +46,17 @@ router.get('/health', async (req, res) => {
   const httpStatus = dbStatus.connected ? 200 : 503;
   res.status(httpStatus).json({
     success: dbStatus.connected,
+    status: dbStatus.connected ? 'ready' : 'unavailable',
     service: 'stockpilot-api',
-    version: '1.0.0',
+    version: pkg.version,
     timestamp: new Date().toISOString(),
     database: dbStatus,
     requestId: req.requestId
   });
-});
+}
+
+router.get('/health/ready', handleReadinessCheck);
+router.get('/health', handleReadinessCheck);
 
 router.use('/auth', authRoutes);
 router.use('/users', userRoutes);

@@ -259,7 +259,7 @@ async function listEvents(businessId, query = {}) {
   }));
 }
 
-async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload }) {
+async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload, forcedOrigin = null }) {
   let device = null;
   if (deviceKey) {
     const keyHash = hashDeviceKey(deviceKey);
@@ -284,13 +284,16 @@ async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload })
     }
   }
 
-  const eventOrigin = payload.origin || (deviceKey ? 'hardware' : 'simulation');
-  const scenario = payload.simulationScenario || null;
+  // IOT-01: Origin is strictly server-enforced; client-supplied payload.origin is never trusted
+  const eventOrigin = forcedOrigin || (deviceKey ? 'device_http' : 'simulation');
+  const scenario = eventOrigin === 'simulation' ? (payload.simulationScenario || null) : null;
   const businessId = device.business_id;
   const eventKey = payload.eventKey || `${eventOrigin === 'simulation' ? 'sim' : 'iot'}-${device.id}-${crypto.randomUUID()}`;
 
-  // Idempotency guard
-  const existing = await models.DeviceEvent.findOne({ where: { event_key: eventKey } });
+  // Tenant-scoped idempotency guard (MT-04)
+  const existing = await models.DeviceEvent.findOne({
+    where: { business_id: businessId, event_key: eventKey }
+  });
   if (existing) {
     return {
       idempotentReplay: true,
@@ -331,11 +334,12 @@ async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload })
     await models.Alert.create({
       business_id: businessId,
       product_id: device.product_id || null,
+      device_event_id: offlineEvent.id,
       alert_type: 'iot_review',
       severity: 'warning',
       status: 'active',
       rule_description: 'Dispositivo IoT desconectado (simulación)',
-      message: `Evento IoT ${eventCode} (${device.device_code}) reporta dispositivo fuera de línea [simulation].`
+      message: `Evento IoT ${eventCode} (${device.device_code}) reporta dispositivo fuera de línea [${eventOrigin}].`
     });
 
     return {
@@ -463,6 +467,7 @@ async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload })
   await models.Alert.create({
     business_id: businessId,
     product_id: unknownCode ? null : matchedProduct?.id || null,
+    device_event_id: createdEvent.id,
     alert_type: 'iot_review',
     severity: unknownCode || conflictDetected || !activeCalibration ? 'warning' : 'medium',
     status: 'active',
@@ -492,93 +497,130 @@ async function ingestDeviceEvent({ tenantId = null, deviceKey = null, payload })
 }
 
 async function reviewEvent(businessId, eventId, actorUser, payload) {
-  const event = await models.DeviceEvent.findOne({
-    where: { id: eventId, business_id: businessId },
-    include: [{ model: models.IotDevice, as: 'device' }]
-  });
-  if (!event) throw AppError.notFound('Evento IoT no encontrado.');
-  if (event.status !== 'pending_review') {
-    throw AppError.conflict(`El evento ${event.event_code} ya fue revisado (${event.status}).`);
-  }
+  const { withTransactionRetry } = require('../../utils/withTransactionRetry');
+  const isMysql = models.sequelize.getDialect() === 'mysql';
 
-  if (payload.action === 'reject') {
-    await event.update({
-      status: 'rejected',
-      reviewed_by: actorUser.id,
-      reviewed_at: new Date()
+  const txResult = await withTransactionRetry(async (transaction) => {
+    const lockOpt = isMysql ? { lock: transaction.LOCK.UPDATE } : {};
+    const event = await models.DeviceEvent.findOne({
+      where: { id: eventId, business_id: businessId },
+      ...lockOpt,
+      transaction
     });
+    if (!event) throw AppError.notFound('Evento IoT no encontrado.');
+    if (event.status !== 'pending_review') {
+      throw AppError.conflict(
+        `El evento ${event.event_code} ya fue revisado (${event.status}).`,
+        null,
+        'EVENT_ALREADY_REVIEWED'
+      );
+    }
 
-    await recordAudit({
-      businessId,
-      userId: actorUser.id,
-      action: 'REJECT_IOT_EVENT',
-      entityType: 'device_event',
-      entityId: event.id,
-      afterData: { eventCode: event.event_code, origin: event.event_origin || 'simulation', notes: payload.notes || '' }
-    });
-
-    await models.Alert.update(
-      { status: 'resolved', resolved_by: actorUser.id, resolved_at: new Date() },
-      {
-        where: {
-          business_id: businessId,
-          alert_type: 'iot_review',
-          status: 'active',
-          message: { [Op.like]: `%${event.event_code}%` }
+    const resolveAlertsForEvent = async () => {
+      await models.Alert.update(
+        { status: 'resolved', resolved_by: actorUser.id, resolved_at: new Date() },
+        {
+          where: {
+            business_id: businessId,
+            alert_type: 'iot_review',
+            status: 'active',
+            [models.Sequelize.Op.or]: [
+              { device_event_id: event.id },
+              { message: { [Op.like]: `%${event.event_code}%` } }
+            ]
+          },
+          transaction
         }
-      }
+      );
+    };
+
+    if (payload.action === 'reject') {
+      await event.update(
+        {
+          status: 'rejected',
+          reviewed_by: actorUser.id,
+          reviewed_at: new Date()
+        },
+        { transaction }
+      );
+
+      await recordAudit({
+        businessId,
+        userId: actorUser.id,
+        action: 'REJECT_IOT_EVENT',
+        entityType: 'device_event',
+        entityId: event.id,
+        afterData: {
+          eventCode: event.event_code,
+          origin: event.event_origin || 'simulation',
+          notes: payload.notes || ''
+        },
+        transaction
+      });
+
+      await resolveAlertsForEvent();
+
+      return {
+        stockModified: false,
+        movement: null,
+        eventId: event.id
+      };
+    }
+
+    // Approve -> transactional inventory movement inside same transaction (IOT-02)
+    if (!event.product_id) {
+      throw AppError.badRequest('No se puede aprobar un evento sin producto asociado.');
+    }
+
+    const device = await models.IotDevice.findOne({
+      where: { id: event.device_id, business_id: businessId },
+      transaction
+    });
+
+    const inferredType = Number(event.weight_delta_kg || 0) >= 0 ? 'ENTRY' : 'EXIT';
+    const movementType = payload.movementType || inferredType;
+    const quantity = payload.quantity || Math.max(1, Math.abs(Number(event.estimated_units || 1)));
+
+    const movResult = await movementService.createMovement(
+      businessId,
+      actorUser,
+      {
+        productId: event.product_id,
+        locationId: device?.location_id,
+        type: movementType,
+        quantity,
+        source: 'iot',
+        reason: `Evento IoT ${event.event_code} [${event.event_origin || 'simulation'}] aprobado por ${actorUser.fullName}`,
+        referenceCode: event.event_code,
+        notes: payload.notes || event.camera_evidence_note || '',
+        idempotencyKey: `iot-approve-${event.id}`
+      },
+      transaction
     );
 
+    await event.update(
+      {
+        status: 'approved',
+        reviewed_by: actorUser.id,
+        reviewed_at: new Date(),
+        movement_id: movResult.movement.id
+      },
+      { transaction }
+    );
+
+    await resolveAlertsForEvent();
+
     return {
-      stockModified: false,
-      event: (await listEvents(businessId)).find(e => e.id === event.id)
+      stockModified: true,
+      movement: movResult.movement,
+      eventId: event.id
     };
-  }
-
-  // Approve -> transactional inventory movement
-  if (!event.product_id) {
-    throw AppError.badRequest('No se puede aprobar un evento sin producto asociado.');
-  }
-
-  const inferredType = Number(event.weight_delta_kg || 0) >= 0 ? 'ENTRY' : 'EXIT';
-  const movementType = payload.movementType || inferredType;
-  const quantity = payload.quantity || Math.max(1, Math.abs(Number(event.estimated_units || 1)));
-
-  const movResult = await movementService.createMovement(businessId, actorUser, {
-    productId: event.product_id,
-    locationId: event.device?.location_id,
-    type: movementType,
-    quantity,
-    source: 'iot',
-    reason: `Evento IoT ${event.event_code} [${event.event_origin || 'simulation'}] aprobado por ${actorUser.fullName}`,
-    referenceCode: event.event_code,
-    notes: payload.notes || event.camera_evidence_note || '',
-    idempotencyKey: `iot-approve-${event.id}`
   });
-
-  await event.update({
-    status: 'approved',
-    reviewed_by: actorUser.id,
-    reviewed_at: new Date(),
-    movement_id: movResult.movement.id
-  });
-
-  await models.Alert.update(
-    { status: 'resolved', resolved_by: actorUser.id, resolved_at: new Date() },
-    {
-      where: {
-        business_id: businessId,
-        alert_type: 'iot_review',
-        status: 'active',
-        message: { [Op.like]: `%${event.event_code}%` }
-      }
-    }
-  );
 
   return {
-    stockModified: true,
-    movement: movResult.movement,
-    event: (await listEvents(businessId)).find(e => e.id === event.id)
+    stockModified: txResult.stockModified,
+    ...(txResult.movement ? { movement: txResult.movement } : {}),
+    event: (await listEvents(businessId)).find(e => e.id === txResult.eventId)
   };
 }
 

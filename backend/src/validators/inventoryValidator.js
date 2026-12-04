@@ -57,11 +57,32 @@ const scanResolveSchema = z.object({
   code: z.string().trim().min(1, 'Ingrese un código QR, código de barras o SKU.').max(120)
 });
 
+const transferSchema = z.object({
+  productId: z.coerce.number().int().positive('Producto inválido.'),
+  originLocationId: z.coerce.number().int().positive('Ubicación de origen inválida.'),
+  destinationLocationId: z.coerce.number().int().positive('Ubicación de destino inválida.'),
+  quantity: z.coerce.number().positive('La cantidad a transferir debe ser mayor a cero.'),
+  reason: z.string().trim().max(255).optional(),
+  notes: z.string().trim().max(1000).optional(),
+  idempotencyKey: z.string().trim().min(4).max(80).optional()
+});
+
+const reservationSchema = z.object({
+  productId: z.coerce.number().int().positive('Producto inválido.'),
+  locationId: z.coerce.number().int().positive('Ubicación inválida.'),
+  quantity: z.coerce.number().positive('La cantidad a reservar debe ser mayor a cero.'),
+  referenceType: z.string().trim().max(40).optional(),
+  referenceCode: z.string().trim().max(80).optional(),
+  expiresAt: z.string().optional()
+});
+
 module.exports = {
   categorySchema,
   locationSchema,
   productSchema,
   movementSchema,
   batchMovementSchema,
-  scanResolveSchema
+  scanResolveSchema,
+  transferSchema,
+  reservationSchema
 };

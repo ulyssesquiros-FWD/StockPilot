@@ -29,10 +29,13 @@ async function getStatus(req, res, next) {
     const isBccrPrimary = fxCfg.provider === 'bccr';
     const fxStatus = isBccrPrimary
       ? (bccrConfigured ? 'connected' : 'fallback_reference')
-      : 'connected';
+      : fxCfg.primaryUrl
+        ? 'connected'
+        : 'reference_only';
 
     const aiCfg = getAiRuntimeConfig();
     const aiConfigured = aiCfg.generativeConfigured;
+    const n8nCfg = env.getN8nConfig(process.env);
 
     res.status(200).json({
       success: true,
@@ -46,8 +49,10 @@ async function getStatus(req, res, next) {
             purpose: 'Compra, venta y referencia USD-CRC con persistencia en MySQL',
             security: isBccrPrimary
               ? 'Token y correo en backend/.env'
-              : `Proveedor principal: ${fxCfg.provider} · Respaldo referencial: ${fxCfg.allowReferenceRate ? 'frankfurter' : 'deshabilitado'}`,
+              : `Proveedor principal: ${fxCfg.provider} · Respaldo referencial: ${fxCfg.allowReferenceRate ? 'frankfurter (solo referencia)' : 'deshabilitado'}`,
             provider: fxCfg.provider,
+            usableForCommercialValuation: isBccrPrimary ? bccrConfigured : Boolean(fxCfg.primaryUrl),
+            configured: isBccrPrimary ? bccrConfigured : true,
             status: fxStatus,
             lastLog: latestFor(['PaginasWeb', 'Frankfurter', 'BCCR', 'MySQLCache'])
           },
@@ -55,9 +60,22 @@ async function getStatus(req, res, next) {
             code: 'OFF',
             name: 'Open Food Facts',
             purpose: 'Ficha descriptiva sugerida por código de barras',
-            security: 'Consulta proxificada desde backend',
+            security: 'Consulta proxificada desde backend con timeout',
+            configured: Boolean(openFoodFactsService),
             status: 'connected',
             lastLog: latestFor('OpenFoodFacts')
+          },
+          {
+            code: 'N8N',
+            name: 'Automatizaciones Webhook n8n',
+            purpose: 'Bitácora auditable de alertas críticas y reportes programados',
+            security: n8nCfg.enabled
+              ? `Habilitado con secreto compartido y protección anti-replay (${n8nCfg.replayWindowSeconds}s)`
+              : 'Deshabilitado por seguridad hasta definir N8N_WEBHOOK_SECRET >= 16 caracteres',
+            configured: n8nCfg.enabled,
+            requireHmac: n8nCfg.requireHmac,
+            status: n8nCfg.enabled ? 'connected' : 'disabled_missing_secret',
+            lastLog: latestFor('n8n')
           },
           {
             code: 'AI',
@@ -67,6 +85,7 @@ async function getStatus(req, res, next) {
             provider: aiCfg.provider,
             model: aiConfigured ? aiCfg.model : 'deterministic-rules-engine',
             aiEnabled: aiCfg.enabled,
+            configured: aiConfigured,
             origin: aiConfigured ? 'provider' : 'rules_engine',
             status: aiConfigured ? 'connected' : 'disabled_demo_rules',
             lastLog: latestFor(aiCfg.provider)
