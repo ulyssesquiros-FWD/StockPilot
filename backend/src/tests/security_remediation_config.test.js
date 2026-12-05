@@ -28,6 +28,58 @@ describe('Remediación de seguridad — configuración de arranque', () => {
     ).toThrow(/JWT_SECRET/);
   });
 
+  test('IOT_SHARED_PEPPER: producción y entorno sin NODE_ENV rechazan el valor por defecto o vacío', () => {
+    expect(() =>
+      env.assertProductionSecurity({ ...PROD_BASE, IOT_SHARED_PEPPER: 'stockpilot_dev_iot_pepper' })
+    ).toThrow(/IOT_SHARED_PEPPER/);
+
+    expect(() =>
+      env.assertProductionSecurity({ ...PROD_BASE, IOT_SHARED_PEPPER: '' })
+    ).toThrow(/IOT_SHARED_PEPPER/);
+
+    const { NODE_ENV, ...withoutNodeEnv } = PROD_BASE;
+    expect(NODE_ENV).toBeDefined();
+    expect(() =>
+      env.assertProductionSecurity({ ...withoutNodeEnv, IOT_SHARED_PEPPER: '' })
+    ).toThrow(/IOT_SHARED_PEPPER/);
+  });
+
+  test('IOT_SHARED_PEPPER no expone fallback de desarrollo al cargar env.js en producción o sin NODE_ENV', () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevPepper = process.env.IOT_SHARED_PEPPER;
+
+    try {
+      for (const targetEnv of ['production', undefined]) {
+        jest.resetModules();
+        jest.doMock('dotenv', () => ({ config: jest.fn() }));
+        if (targetEnv === undefined) {
+          delete process.env.NODE_ENV;
+        } else {
+          process.env.NODE_ENV = targetEnv;
+        }
+        delete process.env.IOT_SHARED_PEPPER;
+
+        let loadedEnv;
+        jest.isolateModules(() => {
+          loadedEnv = require('../config/env');
+        });
+        expect(loadedEnv.iotSharedPepper).toBe('');
+      }
+    } finally {
+      jest.dontMock('dotenv');
+      if (prevNodeEnv === undefined) {
+        delete process.env.NODE_ENV;
+      } else {
+        process.env.NODE_ENV = prevNodeEnv;
+      }
+      if (prevPepper === undefined) {
+        delete process.env.IOT_SHARED_PEPPER;
+      } else {
+        process.env.IOT_SHARED_PEPPER = prevPepper;
+      }
+    }
+  });
+
   test('desarrollo y pruebas explícitos no exigen validaciones de producción', () => {
     expect(env.assertProductionSecurity({ NODE_ENV: 'development' })).toBe(true);
     expect(env.assertProductionSecurity({ NODE_ENV: 'test' })).toBe(true);

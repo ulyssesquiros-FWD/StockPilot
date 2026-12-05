@@ -81,7 +81,7 @@ Las siguientes pantallas únicamente cuentan con adaptación genérica por CSS (
 
 ### 3. Huecos adicionales: rutas implementadas en React fuera de los 44 mockups
 
-Las siguientes rutas existen en `frontend/src/routes/AppRoutes.jsx` y **no poseen ni mockup desktop ni mockup móvil** en la matriz de 44 pantallas:
+Las siguientes 6 rutas existen en `frontend/src/routes/AppRoutes.jsx` y **no poseen imágenes de mockup desktop ni móvil** en el catálogo de 44 pantallas. Sus especificaciones funcionales, estados y comportamiento móvil quedaron documentados en [`docs/design/ESPECIFICACIONES_PANTALLAS.md`](ESPECIFICACIONES_PANTALLAS.md):
 
 - `/` (`HomePage.jsx` — landing pública)
 - `/productos/nuevo` y `/productos/:id/editar` (`ProductFormPage.jsx`)
@@ -89,9 +89,9 @@ Las siguientes rutas existen en `frontend/src/routes/AppRoutes.jsx` y **no posee
 - `/aceptar-invitacion` (`AcceptInvitationPage.jsx` — incorporada en remediación multiempresa)
 - `/404` / `*` (`NotFoundPage.jsx`)
 
-### 4. Hueco funcional de navegación móvil (`MobileNavigation.jsx`)
+### 4. Estado de la navegación móvil (`MobileNavigation.jsx`)
 
-- En `frontend/src/components/layout/MobileNavigation.jsx`, la barra inferior muestra 3 accesos directos (`/dashboard`, `/productos`, `/escanear`) más el cajón `"Más"` con 9 módulos (`/inventario`, `/movimientos`, `/alertas`, `/ordenes-reposicion`, `/bodega-inteligente`, `/agentes-ia`, `/integraciones`, `/reportes`, `/perfil`).
-- **Hueco:** no incluye accesos directos desde el cajón móvil a `/categorias`, `/proveedores`, `/usuarios`, `/configuracion`, `/asistente-ia`, `/eliminar-cuenta`, `/privacidad` ni `/terminos`.
-- Adicionalmente, la validación visual en dispositivo/navegador móvil real (`375px` / `390px`) sobre todas estas pantallas continúa **no verificada** en navegador en vivo.
+- **Corregido (2026-12-04):** En `frontend/src/components/layout/MobileNavigation.jsx`, tanto las pestañas principales (`/dashboard`, `/productos`, `/escanear`) como el cajón `"Más"` respetan `canAccessRoute(user, item.to)` e incluyen accesos directos a `/inventario`, `/categorias`, `/movimientos`, `/proveedores`, `/ordenes-reposicion`, `/alertas`, `/bodega-inteligente`, `/asistente-ia`, `/agentes-ia`, `/integraciones`, `/reportes`, `/usuarios`, `/configuracion`, `/perfil`, `/eliminar-cuenta`, `/privacidad` y `/terminos`.
+- **Verificación automatizada:** Cubierto por [`frontend/src/tests/mobileNavigation.test.jsx`](../../frontend/src/tests/mobileNavigation.test.jsx) para los 5 roles (`admin`, `manager`, `operator`, `purchasing`, `auditor`).
+- **Pendiente visual:** La validación visual interactiva en dispositivo/navegador móvil real (`375px` / `390px`) sobre todas estas pantallas continúa **no verificada** en navegador en vivo.
 

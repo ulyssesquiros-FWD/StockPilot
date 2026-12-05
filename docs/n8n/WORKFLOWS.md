@@ -11,7 +11,7 @@ n8n opera únicamente como capa externa de orquestación y notificación académ
 ### 1. `WF-01` — Alerta de Stock Crítico (`n8n/WF-01-alerta-stock-critico.json`)
 - **Disparadores**: Programación periódica (cada 2 horas) y Webhook `/webhook/stockpilot-critical-stock`.
 - **Flujo de nodos**:
-  1. `Fetch Active Alerts (Backend API)`: `GET {{$env.STOCKPILOT_API_URL}}/api/v1/alerts?status=active` con Bearer JWT.
+  1. `Fetch Active Alerts (Backend API)`: `GET {{$env.STOCKPILOT_API_URL}}/api/v1/alerts?status=active` autenticado con cabecera `x-stockpilot-service-key: {{$env.STOCKPILOT_SERVICE_API_KEY}}`.
   2. `Filter Critical & Build Summary`: Nodo Code que prioriza `critical`, `out_of_stock`, `low_stock` e `iot_pending` y arma el cuerpo del resumen.
   3. `Has Priority Alerts?`: Condicional IF que evita envíos vacíos.
   4. `Notify Warehouse Manager (Email)`: Envío de alerta consolidada a `{{$env.ALERT_RECIPIENT_EMAIL}}`.
@@ -39,5 +39,5 @@ n8n opera únicamente como capa externa de orquestación y notificación académ
 
 1. Abrir n8n local o Docker (`http://localhost:5678`).
 2. Importar cada archivo JSON desde **Workflows -> Import from File**.
-3. Configurar en n8n las variables de entorno `$env.STOCKPILOT_API_URL`, `$env.STOCKPILOT_API_TOKEN`, `$env.N8N_WEBHOOK_SECRET`, `$env.ALERT_SENDER_EMAIL` y `$env.ALERT_RECIPIENT_EMAIL` y credenciales SMTP propias si se activa el envío real de correos.
+3. Configurar en n8n las variables de entorno `$env.STOCKPILOT_API_URL`, `$env.STOCKPILOT_SERVICE_API_KEY`, `$env.N8N_WEBHOOK_SECRET`, `$env.ALERT_SENDER_EMAIL` y `$env.ALERT_RECIPIENT_EMAIL` y credenciales SMTP propias si se activa el envío real de correos.
 4. En ningún archivo JSON se almacenan claves, tokens JWT ni contraseñas reales.

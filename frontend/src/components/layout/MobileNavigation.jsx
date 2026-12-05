@@ -9,10 +9,18 @@ import {
   Bell,
   Cpu,
   Bot,
+  Sparkles,
   PlugZap,
   ClipboardList,
   BarChart3,
   UserCircle,
+  FolderTree,
+  Truck,
+  Users,
+  Settings,
+  UserX,
+  Shield,
+  FileText,
   X
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -27,18 +35,26 @@ export default function MobileNavigation({ alertCount = 0 }) {
     { to: '/dashboard', label: 'Inicio', icon: <LayoutDashboard size={20} /> },
     { to: '/productos', label: 'Productos', icon: <Package size={20} /> },
     { to: '/escanear', label: 'Escanear', icon: <QrCode size={20} /> }
-  ];
+  ].filter((item) => canAccessRoute(user, item.to));
 
   const moreLinks = [
     { to: '/inventario', label: 'Inventario multiubicación', icon: <Package size={18} /> },
+    { to: '/categorias', label: 'Categorías', icon: <FolderTree size={18} /> },
     { to: '/movimientos', label: 'Movimientos Kardex', icon: <ArrowLeftRight size={18} /> },
-    { to: '/alertas', label: `Alertas (${alertCount})`, icon: <Bell size={18} /> },
+    { to: '/proveedores', label: 'Proveedores', icon: <Truck size={18} /> },
     { to: '/ordenes-reposicion', label: 'Órdenes de reposición', icon: <ClipboardList size={18} /> },
+    { to: '/alertas', label: `Alertas (${alertCount})`, icon: <Bell size={18} /> },
     { to: '/bodega-inteligente', label: 'Bodega Inteligente IoT', icon: <Cpu size={18} /> },
+    { to: '/asistente-ia', label: 'Asistente IA (AG-01)', icon: <Sparkles size={18} /> },
     { to: '/agentes-ia', label: 'Centro de IA (8 Agentes)', icon: <Bot size={18} /> },
     { to: '/integraciones', label: 'Integraciones (BCCR / OFF)', icon: <PlugZap size={18} /> },
     { to: '/reportes', label: 'Reportes y Analítica', icon: <BarChart3 size={18} /> },
-    { to: '/perfil', label: 'Perfil y Gobernanza', icon: <UserCircle size={18} /> }
+    { to: '/usuarios', label: 'Usuarios y roles', icon: <Users size={18} /> },
+    { to: '/configuracion', label: 'Configuración', icon: <Settings size={18} /> },
+    { to: '/perfil', label: 'Perfil y Gobernanza', icon: <UserCircle size={18} /> },
+    { to: '/eliminar-cuenta', label: 'Eliminar cuenta', icon: <UserX size={18} /> },
+    { to: '/privacidad', label: 'Política de privacidad', icon: <Shield size={18} /> },
+    { to: '/terminos', label: 'Términos y condiciones', icon: <FileText size={18} /> }
   ].filter((item) => canAccessRoute(user, item.to));
 
   return (

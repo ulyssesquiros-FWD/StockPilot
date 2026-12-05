@@ -12,7 +12,7 @@
 | **Nombre oficial** | **StockPilot** (compuesto por `Stock` + `Pilot`) | `frontend/src/assets/brand/LogoFull.jsx`, `frontend/index.html` |
 | **Lema / Tagline** | *Tu inventario, en control.* | `frontend/src/assets/brand/LogoFull.jsx`, `logo-full-light.svg`, `frontend/index.html` |
 | **Color de tema navegador (`theme-color`)** | `#0B1F3A` | `frontend/index.html` (`<meta name="theme-color" content="#0B1F3A" />`) |
-| **Misión / Visión / Valores / Tono editorial formal** | **no verificado** | No existe documento de estrategia verbal en el repositorio |
+| **Misión / Visión / Valores / Tono editorial formal** | `[PENDIENTE: usuario]` *(no verificado en código)* | No existe documento de estrategia verbal en el repositorio |
 
 ---
 
@@ -44,16 +44,16 @@ El isotipo representa una **caja logística 3D en perspectiva isométrica** en d
 
 | Especificación gráfica | Estado |
 |---|---|
-| Área de protección / margen de seguridad en `mm` o múltiplos de `x` | **no verificado** (no definido en CSS/SVG) |
-| Tamaño mínimo físico de impresión (`mm`) | **no verificado** (en UI web se usa por defecto `height = 44` en `LogoFull` y `size = 48` en `LogoIsotype`, sin mínimo legal formalizado) |
-| Retícula constructiva formal y ángulos normativos | **no verificado** |
-| Usos en papelería, uniformes o rotulación física | **no verificado** |
+| Área de protección / margen de seguridad en `mm` o múltiplos de `x` | `[PENDIENTE: usuario]` *(no verificado en CSS/SVG)* |
+| Tamaño mínimo físico de impresión (`mm`) | `[PENDIENTE: usuario]` *(en UI web se usa por defecto `height = 44` en `LogoFull` y `size = 48` en `LogoIsotype`, sin mínimo físico impreso)* |
+| Retícula constructiva formal y ángulos normativos | `[PENDIENTE: usuario]` *(no verificado)* |
+| Usos en papelería, uniformes o rotulación física | `[PENDIENTE: usuario]` *(no verificado)* |
 
 ---
 
 ## 3. Paleta de Colores Oficial
 
-> **Nota técnica:** Los valores CMYK corresponden a la conversión matemática estándar `sRGB -> CMYK` redondeada al entero más cercano. Las equivalencias **Pantone (PMS)** y perfiles de prensa (**ISO Coated / FOGRA39 / SWOP**) se declaran como **`no verificado`** por no constar en el repositorio.
+> **Nota técnica:** Los valores CMYK corresponden a la conversión matemática estándar `sRGB -> CMYK` redondeada al entero más cercano. Las equivalencias **Pantone (PMS)** y perfiles de prensa (**ISO Coated / FOGRA39 / SWOP**) se marcan como **`[PENDIENTE: usuario]`** *(no verificado en el repositorio)*.
 
 ### 3.1 Colores Principales de Interfaz (`frontend/src/styles/variables.css`)
 
@@ -154,9 +154,9 @@ El isotipo representa una **caja logística 3D en perspectiva isométrica** en d
 
 ---
 
-## 6. Resumen de Elementos Marcados como `no verificado`
+## 6. Resumen de Elementos `[PENDIENTE: usuario]` (No Derivables del Código)
 
-Para evitar inventar especificaciones inexistentes en el repositorio, quedan marcados explícitamente como **`no verificado`**:
+Para evitar inventar especificaciones inexistentes en el repositorio, quedan marcados explícitamente como **`[PENDIENTE: usuario]`** (ver consolidado en [`docs/PENDIENTES_USUARIO.md`](../PENDIENTES_USUARIO.md)):
 
 1. **Equivalencias Pantone (PMS)** para colores corporativos y de logotipo.
 2. **Perfil ICC de impresión CMYK** (los CMYK incluidos son conversión matemática sRGB → CMYK).
