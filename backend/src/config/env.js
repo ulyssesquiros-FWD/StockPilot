@@ -81,7 +81,10 @@ const env = {
     baseUrl: process.env.OFF_BASE_URL || 'https://world.openfoodfacts.org/api/v2',
     timeoutMs: parseIntOr(process.env.OFF_TIMEOUT_MS, 8000)
   },
-  iotSharedPepper: process.env.IOT_SHARED_PEPPER || 'stockpilot_dev_iot_pepper',
+  // Fallback solo para desarrollo/pruebas explícitos. Sin NODE_ENV definido o en producción, IOT_SHARED_PEPPER es obligatorio.
+  iotSharedPepper:
+    process.env.IOT_SHARED_PEPPER ||
+    (isDevOrTestEnv(process.env.NODE_ENV) ? 'stockpilot_dev_iot_pepper' : ''),
   n8nWebhookSecret: (process.env.N8N_WEBHOOK_SECRET || '').trim(),
   n8n: {
     enabled: process.env.N8N_WEBHOOK_ENABLED === 'true',

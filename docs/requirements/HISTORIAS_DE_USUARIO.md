@@ -68,7 +68,7 @@
 - **Historia:** Como **operador o encargado**, quiero **registrar entradas, devoluciones y cargas por lote con control de idempotencia**, para **actualizar existencias sin duplicar ingresos en el Kardex**.
 - **Prioridad:** Alta
 - **RF relacionados:** `RF-11`, `RF-13`, `RF-15`, `RF-16`
-- **Módulo / Archivos reales:** `backend/src/routes/movementRoutes.js` (`POST /`, `POST /batch`), `backend/src/services/inventory/movementService.js`, `frontend/src/pages/movements/MovementsPage.jsx`, `BulkMovementsModal.jsx`, `ImportMovementsModal.jsx`
+- **Módulo / Archivos reales:** `backend/src/routes/movementRoutes.js` (`POST /`, `POST /batch`), `backend/src/services/inventory/movementService.js`, `frontend/src/pages/movements/MovementsPage.jsx`, `frontend/src/components/ui/BulkMovementsModal.jsx`, `frontend/src/components/ui/ImportMovementsModal.jsx`
 - **Criterios de aceptación:**
   1. Cada movimiento `ENTRY` o `RETURN` se ejecuta dentro de `sequelize.transaction()` actualizando `inventory_balances` e insertando el registro en `inventory_movements`.
   2. Reenviar una solicitud con la misma `idempotencyKey` no genera movimientos duplicados.
@@ -88,7 +88,7 @@
 - **Historia:** Como **encargado de bodega**, quiero **consultar existencias por ubicación, revisar el Kardex histórico y exportar reportes en PDF, Excel y CSV**, para **controlar la valoración y rotación del inventario**.
 - **Prioridad:** Alta
 - **RF relacionados:** `RF-16`, `RF-17`, `RF-19`
-- **Módulo / Archivos reales:** `backend/src/routes/balanceRoutes.js`, `locationRoutes.js`, `reportRoutes.js`, `frontend/src/pages/inventory/InventoryPage.jsx`, `frontend/src/pages/reports/ReportsPage.jsx`, `PdfReportModal.jsx`, `spreadsheetSafe.js`
+- **Módulo / Archivos reales:** `backend/src/routes/balanceRoutes.js`, `backend/src/routes/locationRoutes.js`, `backend/src/routes/reportRoutes.js`, `frontend/src/pages/inventory/InventoryPage.jsx`, `frontend/src/pages/reports/ReportsPage.jsx`, `frontend/src/components/ui/PdfReportModal.jsx`, `frontend/src/utils/spreadsheetSafeEngine.js`
 - **Criterios de aceptación:**
   1. La vista de inventario muestra saldos desglosados por ubicación y permite crear ubicaciones nuevas a `admin`/`manager`.
   2. Los reportes entregan KPIs de valoración, entradas/salidas/ajustes, top productos y distribución por categoría del tenant activo.
@@ -128,7 +128,7 @@
 - **Historia:** Como **encargado de bodega**, quiero **registrar nodos ESP32/HX711, calibrar sensores y aprobar o rechazar eventos de peso/QR antes de que alteren el inventario**, para **integrar lecturas de Bodega Inteligente sin comprometer la exactitud del stock**.
 - **Prioridad:** Alta
 - **RF relacionados:** `RF-26`, `RF-27`, `RF-15`
-- **Módulo / Archivos reales:** `backend/src/routes/iotRoutes.js`, `backend/src/services/iotService.js`, `frontend/src/pages/iot/SmartWarehousePage.jsx`, `IoTDevicesPage.jsx`, `IoTEventReviewPage.jsx`, `SensorCalibrationPage.jsx`
+- **Módulo / Archivos reales:** `backend/src/routes/iotRoutes.js`, `backend/src/services/iot/smartWarehouseService.js`, `frontend/src/pages/iot/SmartWarehousePage.jsx`, `frontend/src/pages/iot/IoTDevicesPage.jsx`, `frontend/src/pages/iot/IoTEventReviewPage.jsx`, `frontend/src/pages/iot/SensorCalibrationPage.jsx`
 - **Criterios de aceptación:**
   1. El alta de un dispositivo genera una clave `X-Device-Key` mostrada una única vez y almacenada con hash; la ingesta distingue `origin: "simulation"` de `origin: "hardware"`.
   2. Los eventos recibidos quedan en estado `pending_review` y nunca modifican `inventory_balances` automáticamente.
@@ -138,7 +138,7 @@
 - **Historia:** Como **encargado o responsable de compras**, quiero **consultar y actualizar el tipo de cambio USD/CRC desde el backend y convertir montos**, para **valorar compras e inventarios sin depender de una sola fuente externa**.
 - **Prioridad:** Media
 - **RF relacionados:** `RF-21`, `RF-28`
-- **Módulo / Archivos reales:** `backend/src/routes/integrationRoutes.js` (`/exchange-rates`, `/bccr`), `backend/src/services/integrations/exchangeRateService.js`, `frontend/src/pages/integrations/BccrExchangePage.jsx`
+- **Módulo / Archivos reales:** `backend/src/routes/integrationRoutes.js` (`/exchange-rates`, `/bccr`), `backend/src/services/integrations/exchangeRates/exchangeRateService.js`, `frontend/src/pages/integrations/BccrExchangePage.jsx`
 - **Criterios de aceptación:**
   1. El backend consulta el proveedor principal (`PaginasWeb`), recurre a referencia secundaria (`Frankfurter`) o legado `BCCR` cuando corresponde, y persiste historial en `exchange_rates` y `external_api_logs`.
   2. La respuesta informa explícitamente la fuente, frescura y tipo de tasa sin inventar valores ni fechas.
