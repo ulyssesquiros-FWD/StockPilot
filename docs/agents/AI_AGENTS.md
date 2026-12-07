@@ -83,5 +83,16 @@ Para evitar confundir elementos visuales de demostración con agentes de IA real
 ## 6. Decisión Arquitectónica sobre RAG (Retrieval-Augmented Generation)
 
 - **Resultado de auditoría documental:** Tras revisar el catálogo completo de documentación en `docs/` (`docs/ANTEPROYECTO.md`, `docs/requirements/TRACEABILITY_MATRIX.md`, `docs/checklist-rubrica.md`, `docs/ia.md`, `docs/qa/AI_AGENTS_VALIDATION.md` y `docs/security/AI_AGENT_SECURITY.md`), **RAG (bases vectoriales / embeddings) NO está exigido en ningún requerimiento funcional (`RF-01`..`RF-34`), no funcional (`RNF-01`..`RNF-18`) ni rubro de rúbrica.**
-- **Decisión adoptada:** **No implementar RAG ni infraestructura vectorial adicional.** En su lugar, StockPilot mantiene **inyección de contexto estructurado directo desde MySQL por tenant** (`buildDeterministicContextAndFallback()` en `backend/src/services/agents/agentService.js`), encapsulado en etiquetas `<untrusted_tenant_data>` con aislamiento estricto por `business_id`.
+- **Decisión adoptada:** **No implementar RAG ni infraestructura vectorial adicional.** En su lugar, StockPilot mantiene **inyección de contexto estructurado directo desde MySQL por tenant** (`buildDeterministicContextAndFallback()` en `backend/src/services/agents/agentService.js` y el toolkit de 13 herramientas en `agentToolkit.js`), encapsulado en etiquetas `<untrusted_tenant_data>` con aislamiento estricto por `business_id`.
 - **Justificación técnica:** En un sistema transaccional de inventarios, las existencias, mínimos, movimientos Kardex y alertas son datos tabulares exactos que cambian en tiempo real; consultarlos directamente en SQL garantiza cifras exactas sin desfase de indexación vectorial ni riesgo de fuga semántica entre empresas.
+
+---
+
+## 7. Extensión AI Intelligence Experience (`2026-12-07`)
+
+Sobre esta arquitectura de 8 agentes se extendió la experiencia conversacional sin reemplazar las definiciones base:
+- **Conversación natural y memoria:** [`conversationalPolicy.js`](../../backend/src/services/agents/conversationalPolicy.js) + tablas `ai_conversations` y `ai_messages` (`POST /api/v1/ai/chat`).
+- **Orquestación y toolkit (13 herramientas):** [`agentOrchestrator.js`](../../backend/src/services/agents/agentOrchestrator.js) y [`agentToolkit.js`](../../backend/src/services/agents/agentToolkit.js) con confirmación humana explícita (`POST /api/v1/ai/actions/:actionId/confirm`).
+- **Reportes descargables privados (PDF, XLSX, CSV):** [`docs/ai/AI_REPORT_GENERATION.md`](../ai/AI_REPORT_GENERATION.md).
+- **Bienvenida inteligente de últimas 72 horas:** [`docs/ai/AI_WELCOME_BRIEFING.md`](../ai/AI_WELCOME_BRIEFING.md).
+- **Validación integral:** [`docs/qa/AI_INTELLIGENCE_VALIDATION.md`](../qa/AI_INTELLIGENCE_VALIDATION.md).

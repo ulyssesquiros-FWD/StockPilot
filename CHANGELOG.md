@@ -4,6 +4,26 @@ Todos los cambios relevantes de StockPilot se documentan en este archivo siguien
 
 ---
 
+## [1.5.0-ai] - 2026-12-07 (AI Intelligence Experience, Reportes desde Chat, Briefing 72h y Workflows n8n Gmail)
+
+### Agregado
+- **Experiencia Conversacional Natural y Memoria Multi-Turno (`/api/v1/ai/chat`, `/conversations`):**
+  - Política conversacional [`conversationalPolicy.js`](backend/src/services/agents/conversationalPolicy.js) en español natural sin Markdown crudo (`##`, `###`, `**`), soporte de últimos 8 turnos sanitizados en [`aiProviderAdapter.js`](backend/src/services/agents/aiProviderAdapter.js) y render tipográfico limpio en [`NaturalMessageContent.jsx`](frontend/src/components/ai/NaturalMessageContent.jsx).
+- **Generación Segura de Reportes Descargables (`PDF`, `XLSX`, `CSV`) desde el Chat (`/api/v1/ai/reports*`):**
+  - Subsistema modular en `backend/src/services/reports/` con catálogo autorizado (6 familias), verificación RBAC por empresa, almacenamiento privado (`backend/storage/private_reports/`, TTL configurable y auditoría `GENERATE_AI_REPORT` / `DOWNLOAD_AI_REPORT`) y tarjetas interactivas [`ReportDownloadCard.jsx`](frontend/src/components/ai/ReportDownloadCard.jsx).
+- **Bienvenida Inteligente 72 Horas (`/api/v1/ai/briefing*`):**
+  - Servicio [`welcomeBriefingService.js`](backend/src/services/agents/welcomeBriefingService.js) con ventana móvil de 72 horas en zona horaria `America/Costa_Rica`, respeto estricto de RBAC, separación de IoT simulado vs hardware físico y componente modular [`WelcomeBriefing.jsx`](frontend/src/components/briefing/WelcomeBriefing.jsx) integrado al Dashboard.
+- **Toolkit de 13 Herramientas, Orquestador y Observabilidad (`/api/v1/ai/toolkit`, `/actions/:id/confirm`, `/metrics`):**
+  - Selección selectiva de agentes en [`agentOrchestrator.js`](backend/src/services/agents/agentOrchestrator.js), confirmación humana explícita para acciones sensibles y métricas reales en [`AIAgentsCenterPage.jsx`](frontend/src/pages/ai/AIAgentsCenterPage.jsx) y [`AIAgentDetailPage.jsx`](frontend/src/pages/ai/AIAgentDetailPage.jsx).
+- **Migración idempotente:** `202612070001-ai-intelligence-experience.js` (`ai_conversations`, `ai_messages`, `ai_generated_reports`, `ai_welcome_briefings` y extensión auditable en `ai_agent_runs`).
+- **Documentación y Pruebas:** 6 documentos técnicos en `docs/ai/`, reporte de validación [`docs/qa/AI_INTELLIGENCE_VALIDATION.md`](docs/qa/AI_INTELLIGENCE_VALIDATION.md), `ai_intelligence_experience.integration.test.js` (`15/15`) y `aiIntelligenceExperience.test.jsx` (`3/3`).
+
+### Corregido
+- **Workflows `n8n/WF-01..03`:** actualizados a nodos oficiales modernos (`gmail` v2.1 OAuth2, `if` v2.2, `webhook` v2 con `webhookId` y `httpRequest` v4.2) — PR `#25` / `#26`.
+- **Tipo de cambio y contexto IA:** carga automática en vivo de USD/CRC en `Header.jsx` y enriquecimiento del contexto de MySQL (`categories`, `products`, `locations`, `suppliers`) para agentes IA — PR `#25` / `#26`.
+
+---
+
 ## [1.4.0-security] - 2026-12-04 (Remediación Integral de Seguridad, Multiempresa, Concurrencia y Arquitectura Modular)
 
 ### Seguridad y Multiempresa (`SEC-01`..`SEC-10`, `MT-01`..`MT-06`)

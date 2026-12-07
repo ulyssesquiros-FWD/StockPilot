@@ -37,11 +37,20 @@ backend/
     validators/     # Esquemas Zod por dominio
     services/
       inventory/    # Movimientos transaccionales, saldos, ubicaciones, alertas
-      agents/       # 8 agentes IA + adaptador desacoplado DeepSeek
-      integrations/ # BCCR y Open Food Facts
+      agents/       # 8 agentes IA, política conversacional, toolkit (13 herramientas), orquestador y briefing 72h
+      reports/      # Generación privada PDF/XLSX/CSV desde chat y API autenticada
+      integrations/ # BCCR, PaginasWeb, Frankfurter y Open Food Facts
       iot/          # Dispositivos, calibración y revisión de eventos
-    controllers/    # Adaptadores HTTP REST
+    controllers/    # Adaptadores HTTP REST (/api/v1/* y /api/v1/ai/*)
     routes/         # Enrutamiento versionado /api/v1
     utils/          # AppError, logger con redacción, helpers
     tests/          # Pruebas unitarias y de integración (Jest + Supertest)
 ```
+
+## 4. Subsistema AI Intelligence Experience (`/api/v1/ai/*`)
+
+- **Conversación Natural y Memoria Multi-Turno:** [`conversationalPolicy.js`](../../backend/src/services/agents/conversationalPolicy.js) + `ai_conversations` / `ai_messages`.
+- **Toolkit Seguro y Orquestador:** [`agentToolkit.js`](../../backend/src/services/agents/agentToolkit.js) (`13` herramientas verificadas con RBAC) + [`agentOrchestrator.js`](../../backend/src/services/agents/agentOrchestrator.js) con confirmación humana explícita.
+- **Reportes Descargables Privados:** [`reportOrchestrator.js`](../../backend/src/services/reports/reportOrchestrator.js) con almacenamiento fuera de rutas estáticas y descarga autenticada.
+- **Bienvenida Ejecutiva 72 Horas:** [`welcomeBriefingService.js`](../../backend/src/services/agents/welcomeBriefingService.js) conectado a `WelcomeBriefing.jsx` en Dashboard.
+- Documentación detallada en [`docs/ai/`](../ai/AI_CONVERSATIONAL_EXPERIENCE.md).

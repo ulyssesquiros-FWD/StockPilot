@@ -24,6 +24,7 @@ import KpiCard from '../../components/ui/KpiCard';
 import Button from '../../components/ui/Button';
 import LoadingState from '../../components/ui/LoadingState';
 import ErrorState from '../../components/ui/ErrorState';
+import WelcomeBriefing from '../../components/briefing/WelcomeBriefing';
 
 const ROLE_OPTIONS = [
   { code: 'admin', label: 'Administrador' },
@@ -137,6 +138,9 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
+
+      {/* AI 72h Executive Welcome Briefing */}
+      <WelcomeBriefing />
 
       {/* Role-Specific KPI Grid */}
       {effectiveRole === 'admin' && (

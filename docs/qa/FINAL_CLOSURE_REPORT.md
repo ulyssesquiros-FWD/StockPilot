@@ -48,3 +48,10 @@
 
 - **Entrega académica / entorno de pruebas y repositorio de código (`v1.2.0` + cierre):** **GO CONDICIONADO** (código, seguridad automatizada, pruebas SQLite/MySQL/Frontend/CI, DeepSeek en vivo y documentación técnica están verificados y en verde; solo requiere completar datos de portada y evidencias visuales/n8n antes del Hito 2 del `2026-12-09`).
 - **Salida a producción comercial con clientes reales:** **NO-GO temporal** hasta completar los prerrequisitos operativos externos de [`GO_LIVE_READINESS.md`](../deployment/GO_LIVE_READINESS.md) (SMTP transaccional real, revisión jurídica Ley N.° 8968, credenciales productivas rotadas, instancia n8n si se habilita, inspección móvil en navegador real y activación de Branch Protection en GitHub).
+
+---
+
+## 4. Actualización `2026-12-07` — AI Intelligence Experience & Branch Protection
+
+- **Branch Protection en GitHub:** Activada y verificada en `main` y `develop` ([`FINAL_REPOSITORY_CLEANUP.md`](FINAL_REPOSITORY_CLEANUP.md)).
+- **StockPilot AI Intelligence Experience:** Implementada y validada con **`27/27` suites backend (`123/123` tests)**, **`14/14` suites frontend (`90/90` tests)**, migración idempotente `202612070001` en MySQL local, `oxlint` (`0` errores), `vite build` OK y verificación en vivo con `deepseek-flash` (chat natural con categorías reales, generación PDF desde chat y bienvenida 72h). Ver detalle en [`docs/qa/AI_INTELLIGENCE_VALIDATION.md`](AI_INTELLIGENCE_VALIDATION.md).
