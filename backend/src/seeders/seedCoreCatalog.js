@@ -1,10 +1,12 @@
 'use strict';
 
 const { seedRolesAndPermissions, seedLegalDocuments } = require('./seedDemoData');
+const { seedDefaultAiPricing } = require('../services/agents/aiPricingService');
 
 async function seedCoreCatalog() {
   const { roleMap, permMap } = await seedRolesAndPermissions();
   const { privacy, terms } = await seedLegalDocuments();
+  await seedDefaultAiPricing();
   return {
     rolesCount: Object.keys(roleMap).length,
     permissionsCount: Object.keys(permMap).length,

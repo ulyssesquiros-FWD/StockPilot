@@ -36,6 +36,7 @@ const ReportsPage = lazy(() => import('../pages/reports/ReportsPage'));
 // AI & Integrations Pages
 const AIAssistantPage = lazy(() => import('../pages/ai/AIAssistantPage'));
 const AIAgentsCenterPage = lazy(() => import('../pages/ai/AIAgentsCenterPage'));
+const AIUsageCostPage = lazy(() => import('../pages/ai/AIUsageCostPage'));
 const AIAgentDetailPage = lazy(() => import('../pages/ai/AIAgentDetailPage'));
 const IntegrationsCenterPage = lazy(() => import('../pages/integrations/IntegrationsCenterPage'));
 const BccrExchangePage = lazy(() => import('../pages/integrations/BccrExchangePage'));
@@ -166,6 +167,7 @@ export default function AppRoutes() {
         {/* AI Agents Center */}
         <Route path="/asistente-ia" element={<AIAssistantPage />} />
         <Route path="/agentes-ia" element={<AIAgentsCenterPage />} />
+        <Route path="/agentes-ia/consumo" element={<AIUsageCostPage />} />
         <Route path="/agentes-ia/:code" element={<AIAgentDetailPage />} />
 
         {/* External Integrations */}

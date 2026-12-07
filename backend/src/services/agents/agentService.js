@@ -635,6 +635,8 @@ async function runAgent(businessId, user, agentCode, prompt, options = {}) {
     'No inventes saldos, precios, proveedores ni fechas. Si te falta un dato, dilo abiertamente.'
   ].join(' ');
 
+  const crypto = require('crypto');
+  const parentRequestId = options.parentRequestId || crypto.randomUUID();
   const llmResult = await invokeModel({
     businessId,
     systemPrompt,
@@ -644,7 +646,15 @@ async function runAgent(businessId, user, agentCode, prompt, options = {}) {
     ].join('\n'),
     fallbackText,
     historyMessages: options.historyMessages || [],
-    temperature: options.temperature ?? 0.3
+    temperature: options.temperature ?? 0.3,
+    usageContext: {
+      userId: user.id,
+      conversationId: options.conversationId || null,
+      parentRequestId,
+      agentId: agent.code,
+      feature: options.feature || 'specialist_agent',
+      executionType: options.executionType || 'direct_agent'
+    }
   });
 
   const preserveTechnical = userRequestedTechnicalFormat(rawPrompt);
@@ -703,6 +713,12 @@ async function runAgent(businessId, user, agentCode, prompt, options = {}) {
     tokensUsed: llmResult.tokensUsed,
     promptTokens: llmResult.promptTokens ?? null,
     completionTokens: llmResult.completionTokens ?? null,
+    cachedInputTokens: llmResult.cachedInputTokens ?? null,
+    reasoningTokens: llmResult.reasoningTokens ?? null,
+    usageLogId: llmResult.usageLogId ?? null,
+    parentRequestId: llmResult.parentRequestId || parentRequestId,
+    costUsd: llmResult.costUsd ?? null,
+    pricingStatus: llmResult.pricingStatus || null,
     recordsUsed,
     requiresHumanApproval: requiresApproval,
     proposedItems: proposedItems || [],

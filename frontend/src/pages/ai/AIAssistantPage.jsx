@@ -10,6 +10,7 @@ import NaturalMessageContent from '../../components/ai/NaturalMessageContent';
 import ReportDownloadCard from '../../components/ai/ReportDownloadCard';
 import ToolResultCards from '../../components/ai/ToolResultCards';
 import ExecutionStepsIndicator from '../../components/ai/ExecutionStepsIndicator';
+import ChatUsagePopover from '../../components/ai/ChatUsagePopover';
 
 export default function AIAssistantPage() {
   const { user } = useAuth();
@@ -123,14 +124,17 @@ export default function AIAssistantPage() {
               <strong>{user?.businessName || 'Empresa StockPilot'}</strong>
               <span className="text-secondary">· Contexto aislado por empresa</span>
             </div>
-            <button
-              type="button"
-              onClick={clearChat}
-              className="btn-ghost"
-              style={{ fontSize: '11.5px', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 6px' }}
-            >
-              <Trash2 size={13} /> Limpiar
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <ChatUsagePopover conversationId={backendConversationId} />
+              <button
+                type="button"
+                onClick={clearChat}
+                className="btn-ghost"
+                style={{ fontSize: '11.5px', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 6px' }}
+              >
+                <Trash2 size={13} /> Limpiar
+              </button>
+            </div>
           </div>
 
           <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>

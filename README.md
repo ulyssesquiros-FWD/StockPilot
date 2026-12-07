@@ -71,10 +71,10 @@ npm run dev
 # Linting frontend (oxlint: 0 errores)
 npm run lint
 
-# Pruebas unitarias y componentes React (14 suites / 90 pruebas)
+# Pruebas unitarias y componentes React (15 suites / 94 pruebas)
 npm run test:frontend
 
-# Pruebas de integración backend (27 suites / 123 pruebas en SQLite y MySQL)
+# Pruebas de integración backend (28 suites / 131 pruebas en SQLite y MySQL)
 npm run test:backend
 
 # Suite completa (Frontend + Backend)
