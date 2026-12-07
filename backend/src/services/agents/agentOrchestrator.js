@@ -1,7 +1,9 @@
+const crypto = require('crypto');
 const models = require('../../models');
 const AppError = require('../../utils/AppError');
 const { getAgentDefinition } = require('./agentService');
 const { invokeModel, redactPII } = require('./aiProviderAdapter');
+const { attachMessageId } = require('./aiUsageService');
 const {
   assertSafeAgentPrompt,
   enforceTenantAiQuota,
@@ -431,6 +433,11 @@ async function sendChatMessage({
     } : null
   };
 
+  const parentRequestId = crypto.randomUUID();
+  const feature = reportIntent
+    ? (reportIntent.format === 'xlsx' ? 'report_xlsx' : reportIntent.format === 'csv' ? 'report_csv' : 'report_pdf')
+    : (routePlan.collaborators.length > 0 ? 'orchestrator' : 'assistant_chat');
+
   const llmResult = await invokeModel({
     businessId,
     systemPrompt,
@@ -440,7 +447,15 @@ async function sendChatMessage({
     ].join('\n'),
     fallbackText,
     historyMessages,
-    temperature: 0.32
+    temperature: 0.32,
+    usageContext: {
+      userId: user.id,
+      conversationId: conversation.id,
+      parentRequestId,
+      agentId: primaryAgent.code,
+      feature,
+      executionType: 'orchestrated'
+    }
   });
 
   const sanitized = sanitizeAiOutput(llmResult.content || fallbackText);
@@ -461,6 +476,10 @@ async function sendChatMessage({
     tokens_used: llmResult.tokensUsed ?? null,
     latency_ms: llmResult.latencyMs ?? (Date.now() - startedAt)
   });
+
+  if (llmResult.usageLogId) {
+    await attachMessageId(llmResult.usageLogId, businessId, assistantMsg.id).catch(() => {});
+  }
 
   await conversation.update({
     agent_code: primaryAgent.code,
@@ -504,6 +523,12 @@ async function sendChatMessage({
     tokensUsed: llmResult.tokensUsed ?? null,
     promptTokens: llmResult.promptTokens ?? null,
     completionTokens: llmResult.completionTokens ?? null,
+    cachedInputTokens: llmResult.cachedInputTokens ?? null,
+    reasoningTokens: llmResult.reasoningTokens ?? null,
+    usageLogId: llmResult.usageLogId ?? null,
+    parentRequestId: llmResult.parentRequestId || parentRequestId,
+    costUsd: llmResult.costUsd ?? null,
+    pricingStatus: llmResult.pricingStatus || null,
     latencyMs: llmResult.latencyMs ?? (Date.now() - startedAt),
     executionSteps,
     toolsUsed,

@@ -14,6 +14,10 @@ const SESSION_KEY = 'stockpilot_session';
 let inMemoryAccessToken = null;
 let pendingRefreshPromise = null;
 
+export function getApiBaseUrl() {
+  return API_BASE_URL;
+}
+
 export function setInMemoryToken(token) {
   inMemoryAccessToken = token || null;
 }

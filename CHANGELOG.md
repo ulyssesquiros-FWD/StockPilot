@@ -4,6 +4,22 @@ Todos los cambios relevantes de StockPilot se documentan en este archivo siguien
 
 ---
 
+## [1.6.0-ai-usage] - 2026-12-07 (AI Usage & Token Cost Intelligence)
+
+### Agregado
+- **Contabilidad Centralizada y Tarifas Versionadas (`ai_usage_logs`, `ai_model_pricing`):**
+  - Instrumentación única en [`aiProviderAdapter.js`](backend/src/services/agents/aiProviderAdapter.js) mediante [`aiUsageService.js`](backend/src/services/agents/aiUsageService.js) y [`aiPricingService.js`](backend/src/services/agents/aiPricingService.js) con idempotencia por `request_id`, vinculación por `parent_request_id`, separación de `usage_source` (`provider_reported` vs `usage_unavailable`), captura de caché/razonamiento cuando el proveedor los reporta, instantánea inmutable de tarifas aplicadas y equivalencia informativa USD -> CRC.
+  - Migración idempotente `202612070002-ai-usage-cost-intelligence.js`, permisos RBAC granulares (`ai_usage:read`, `ai_usage:detail`, `ai_pricing:manage`) y catálogo inicial verificado para `deepseek-flash` y `deepseek-v4-pro`.
+- **APIs de Consumo, Tarifas, Exportación y Streaming SSE (`/api/v1/ai/usage/*`, `/api/v1/ai/pricing*`):**
+  - Resúmenes, historial paginado/ordenable, detalle con fórmula explicada paso a paso, agregaciones por funcionalidad/agente/modelo, línea temporal diaria/mensual, consumo por sesión/conversación, streaming SSE ([`aiUsageEvents.js`](backend/src/services/agents/aiUsageEvents.js)) con caché 30s invalidable y exportación CSV/XLSX.
+- **Experiencia Frontend en 3 Niveles:**
+  - Nivel 1: [`WelcomeUsageIndicator.jsx`](frontend/src/components/briefing/WelcomeUsageIndicator.jsx) integrado en [`WelcomeBriefing.jsx`](frontend/src/components/briefing/WelcomeBriefing.jsx).
+  - Nivel 2: [`ChatUsagePopover.jsx`](frontend/src/components/ai/ChatUsagePopover.jsx) en [`AIAssistantPage.jsx`](frontend/src/pages/ai/AIAssistantPage.jsx) y [`AIChatWidget.jsx`](frontend/src/components/ui/AIChatWidget.jsx).
+  - Nivel 3: Sección «Consumo y costos» en [`AIUsageCostPage.jsx`](frontend/src/pages/ai/AIUsageCostPage.jsx) (`/agentes-ia/consumo`) con gráficos `recharts`, desgloses, panel contable y gestión administrativa de tarifas.
+- **Pruebas y Documentación:** [`AI_USAGE_COST_INTELLIGENCE.md`](docs/ai/AI_USAGE_COST_INTELLIGENCE.md), [`AI_USAGE_COST_VALIDATION.md`](docs/qa/AI_USAGE_COST_VALIDATION.md), `ai_usage_cost_intelligence.integration.test.js` (`8/8` bloques) y `aiUsageCostIntelligence.test.jsx` (`4/4` tests).
+
+---
+
 ## [1.5.0-ai] - 2026-12-07 (AI Intelligence Experience, Reportes desde Chat, Briefing 72h y Workflows n8n Gmail)
 
 ### Agregado

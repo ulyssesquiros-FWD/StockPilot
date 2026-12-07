@@ -6,6 +6,14 @@ import apiClient from './api';
  * 72h Executive Welcome Briefing, safe toolkit actions, observability metrics,
  * and legacy /api/v1/agents endpoints.
  */
+function notifyLocalUsageUpdated(detail = {}) {
+  try {
+    window.dispatchEvent(new CustomEvent('stockpilot:ai-usage-updated', { detail }));
+  } catch {
+    // Ignore in non-DOM test contexts
+  }
+}
+
 export const aiService = {
   async getStatus() {
     return await apiClient.get('/agents/status');
@@ -22,13 +30,15 @@ export const aiService = {
   },
 
   async runAgent(code, prompt) {
-    return await apiClient.post(`/agents/${encodeURIComponent(code)}/run`, {
+    const res = await apiClient.post(`/agents/${encodeURIComponent(code)}/run`, {
       prompt: prompt?.trim() || undefined
     });
+    notifyLocalUsageUpdated({ source: 'agent_run', agentCode: code });
+    return res;
   },
 
   async chat({ message, conversationId = null, agentCode = null, format = null }) {
-    return await apiClient.post(
+    const res = await apiClient.post(
       '/ai/chat',
       {
         message: String(message || '').trim(),
@@ -38,6 +48,8 @@ export const aiService = {
       },
       30000
     );
+    notifyLocalUsageUpdated({ source: 'chat', conversationId: res?.conversationId || conversationId });
+    return res;
   },
 
   async listConversations(limit = 20) {
@@ -107,7 +119,9 @@ export const aiService = {
   },
 
   async refreshWelcomeBriefing(sessionKey = null) {
-    return await apiClient.post('/ai/briefing/refresh', sessionKey ? { sessionKey } : {}, 25000);
+    const res = await apiClient.post('/ai/briefing/refresh', sessionKey ? { sessionKey } : {}, 25000);
+    notifyLocalUsageUpdated({ source: 'briefing_refresh' });
+    return res;
   },
 
   async getBriefingHistory(limit = 15) {
@@ -117,6 +131,70 @@ export const aiService = {
 
   async getMetrics() {
     return await apiClient.get('/ai/metrics');
+  },
+
+  async getUsageSummary(params = {}) {
+    return await apiClient.get('/ai/usage/summary', params);
+  },
+
+  async getUsageHistory(params = {}) {
+    return await apiClient.get('/ai/usage/history', params);
+  },
+
+  async getUsageDetail(id) {
+    return await apiClient.get(`/ai/usage/${encodeURIComponent(id)}`);
+  },
+
+  async getUsageByFeature(params = {}) {
+    return await apiClient.get('/ai/usage/by-feature', params);
+  },
+
+  async getUsageByAgent(params = {}) {
+    return await apiClient.get('/ai/usage/by-agent', params);
+  },
+
+  async getUsageByModel(params = {}) {
+    return await apiClient.get('/ai/usage/by-model', params);
+  },
+
+  async getUsageTimeline(params = {}) {
+    return await apiClient.get('/ai/usage/timeline', params);
+  },
+
+  async getSessionUsage(requestId) {
+    if (!requestId) return null;
+    return await apiClient.get(`/ai/usage/session/${encodeURIComponent(requestId)}`);
+  },
+
+  async exportUsage(params = {}, format = 'csv') {
+    const query = new URLSearchParams({
+      ...Object.fromEntries(Object.entries(params || {}).filter(([, v]) => v !== '' && v !== undefined && v !== null)),
+      format
+    }).toString();
+    const { blob, filename } = await apiClient.downloadBlob(`/ai/usage/export?${query}`);
+    const resolvedName = filename || `stockpilot-consumo-ia.${format}`;
+    const objectUrl = window.URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = resolvedName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1500);
+    return resolvedName;
+  },
+
+  async listPricing() {
+    const items = await apiClient.get('/ai/pricing');
+    return Array.isArray(items) ? items : [];
+  },
+
+  async createPricing(payload) {
+    return await apiClient.post('/ai/pricing', payload);
+  },
+
+  async updatePricing(id, payload) {
+    return await apiClient.patch(`/ai/pricing/${encodeURIComponent(id)}`, payload);
   },
 
   async askAssistant(prompt, context = {}) {

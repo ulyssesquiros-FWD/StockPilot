@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const env = require('../../config/env');
 const models = require('../../models');
+const { recordProviderUsage, normalizeUsageFields } = require('./aiUsageService');
 
 const RETRYABLE_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
 const MAX_TRANSIENT_RETRIES = 1;
@@ -159,6 +160,14 @@ function normalizeHistoryMessages(historyMessages = []) {
     }));
 }
 
+async function safeRecordUsage(entry) {
+  try {
+    return await recordProviderUsage(entry);
+  } catch {
+    return null;
+  }
+}
+
 async function executeProviderRequest({
   businessId,
   cfg,
@@ -167,7 +176,8 @@ async function executeProviderRequest({
   fallbackText,
   maxTokensOverride = null,
   historyMessages = [],
-  temperature = 0.25
+  temperature = 0.25,
+  usageContext = {}
 }) {
   const startedAt = Date.now();
   const { provider, model: configuredModel, apiKey, baseUrl, timeoutMs } = cfg;
@@ -177,6 +187,7 @@ async function executeProviderRequest({
   const sanitizedUser = redactPII(userPrompt);
   const sanitizedHistory = normalizeHistoryMessages(historyMessages);
   const safeTemp = Number.isFinite(Number(temperature)) ? Math.min(0.7, Math.max(0, Number(temperature))) : 0.25;
+  const parentReqId = usageContext.parentRequestId || crypto.randomUUID();
 
   let lastClassification = null;
   let lastHttpStatus = null;
@@ -185,6 +196,8 @@ async function executeProviderRequest({
   for (let attempt = 0; attempt <= MAX_TRANSIENT_RETRIES; attempt += 1) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    const attemptStartedAt = new Date();
+    const callRequestId = crypto.randomUUID();
 
     try {
       const response = await fetch(endpoint, {
@@ -210,12 +223,15 @@ async function executeProviderRequest({
       });
 
       const latencyMs = Date.now() - startedAt;
+      const attemptLatencyMs = Date.now() - attemptStartedAt.getTime();
 
       if (!response.ok) {
         let providerDetail = '';
+        let errUsage = null;
         try {
           const errJson = await response.json();
           providerDetail = errJson?.error?.message || errJson?.message || '';
+          errUsage = errJson?.usage || null;
         } catch {
           providerDetail = '';
         }
@@ -224,6 +240,29 @@ async function executeProviderRequest({
         lastClassification = classified;
         lastHttpStatus = response.status;
         lastErrorSummary = `Model ${configuredModel} HTTP ${response.status}${providerDetail ? `: ${redactPII(providerDetail)}` : ''}`;
+
+        const failedUsageRec = await safeRecordUsage({
+          businessId,
+          userId: usageContext.userId,
+          conversationId: usageContext.conversationId,
+          messageId: usageContext.messageId,
+          requestId: callRequestId,
+          parentRequestId: parentReqId,
+          agentId: usageContext.agentId,
+          feature: usageContext.feature || 'assistant_chat',
+          executionType: usageContext.executionType || 'direct_agent',
+          provider,
+          model: configuredModel,
+          attemptNumber: attempt + 1,
+          isRetry: attempt > 0,
+          rawUsage: errUsage,
+          failed: true,
+          httpStatus: response.status,
+          errorMessage: lastErrorSummary,
+          latencyMs: attemptLatencyMs,
+          startedAt: attemptStartedAt,
+          completedAt: new Date()
+        });
 
         if (classified.retryable && attempt < MAX_TRANSIENT_RETRIES) {
           await sleep(RETRY_DELAY_MS);
@@ -251,6 +290,12 @@ async function executeProviderRequest({
           tokensUsed: null,
           promptTokens: null,
           completionTokens: null,
+          cachedInputTokens: null,
+          reasoningTokens: null,
+          usageSource: failedUsageRec?.usage_source || 'usage_unavailable',
+          usageLogId: failedUsageRec ? Number(failedUsageRec.id) : null,
+          requestId: callRequestId,
+          parentRequestId: parentReqId,
           latencyMs,
           attempts: attempt + 1,
           status: classified.status,
@@ -264,11 +309,10 @@ async function executeProviderRequest({
       const content = choice?.message?.content?.trim();
       const finishReason = choice?.finish_reason || null;
       const resolvedModel = data?.model || configuredModel;
-      const promptTokens = data?.usage?.prompt_tokens ?? null;
-      const completionTokens = data?.usage?.completion_tokens ?? null;
-      const tokensUsed = data?.usage?.total_tokens ?? (
-        promptTokens !== null && completionTokens !== null ? promptTokens + completionTokens : null
-      );
+      const normalizedUsage = normalizeUsageFields(data?.usage);
+      const promptTokens = normalizedUsage.inputTokens;
+      const completionTokens = normalizedUsage.outputTokens;
+      const tokensUsed = normalizedUsage.totalTokens;
 
       await logProviderCall({
         businessId,
@@ -280,6 +324,29 @@ async function executeProviderRequest({
       });
 
       const usedProvider = Boolean(content);
+      const usageRec = await safeRecordUsage({
+        businessId,
+        userId: usageContext.userId,
+        conversationId: usageContext.conversationId,
+        messageId: usageContext.messageId,
+        requestId: callRequestId,
+        parentRequestId: parentReqId,
+        agentId: usageContext.agentId,
+        feature: usageContext.feature || 'assistant_chat',
+        executionType: usageContext.executionType || 'direct_agent',
+        provider,
+        model: resolvedModel,
+        attemptNumber: attempt + 1,
+        isRetry: attempt > 0,
+        rawUsage: data?.usage || null,
+        failed: !usedProvider,
+        httpStatus: 200,
+        errorMessage: usedProvider ? null : 'Empty response content from provider',
+        latencyMs: attemptLatencyMs,
+        startedAt: attemptStartedAt,
+        completedAt: new Date()
+      });
+
       return {
         origin: usedProvider ? 'provider' : 'rules_engine',
         aiEnabled: true,
@@ -292,6 +359,14 @@ async function executeProviderRequest({
         tokensUsed,
         promptTokens,
         completionTokens,
+        cachedInputTokens: normalizedUsage.cachedInputTokens,
+        reasoningTokens: normalizedUsage.reasoningTokens,
+        usageSource: normalizedUsage.usageSource,
+        usageLogId: usageRec ? Number(usageRec.id) : null,
+        requestId: callRequestId,
+        parentRequestId: parentReqId,
+        costUsd: usageRec && usageRec.total_cost !== null ? Number(usageRec.total_cost) : null,
+        pricingStatus: usageRec?.pricing_status || 'not_applicable',
         finishReason,
         latencyMs,
         attempts: attempt + 1,
@@ -305,6 +380,7 @@ async function executeProviderRequest({
       };
     } catch (err) {
       const isTimeout = err.name === 'AbortError';
+      const attemptLatencyMs = Date.now() - attemptStartedAt.getTime();
       lastHttpStatus = isTimeout ? 504 : 502;
       lastErrorSummary = redactPII(err.message || 'Network error');
       lastClassification = {
@@ -316,6 +392,29 @@ async function executeProviderRequest({
           ? `Tiempo de espera agotado (${timeoutMs} ms) al conectar con ${provider}. Se entrega análisis determinista.`
           : `Error de red al conectar con ${provider}. Se entrega análisis determinista sin inventar datos.`
       };
+
+      const netUsageRec = await safeRecordUsage({
+        businessId,
+        userId: usageContext.userId,
+        conversationId: usageContext.conversationId,
+        messageId: usageContext.messageId,
+        requestId: callRequestId,
+        parentRequestId: parentReqId,
+        agentId: usageContext.agentId,
+        feature: usageContext.feature || 'assistant_chat',
+        executionType: usageContext.executionType || 'direct_agent',
+        provider,
+        model: configuredModel,
+        attemptNumber: attempt + 1,
+        isRetry: attempt > 0,
+        rawUsage: null,
+        failed: true,
+        httpStatus: lastHttpStatus,
+        errorMessage: lastErrorSummary,
+        latencyMs: attemptLatencyMs,
+        startedAt: attemptStartedAt,
+        completedAt: new Date()
+      });
 
       if (attempt < MAX_TRANSIENT_RETRIES) {
         await sleep(RETRY_DELAY_MS);
@@ -344,6 +443,12 @@ async function executeProviderRequest({
         tokensUsed: null,
         promptTokens: null,
         completionTokens: null,
+        cachedInputTokens: null,
+        reasoningTokens: null,
+        usageSource: netUsageRec?.usage_source || 'usage_unavailable',
+        usageLogId: netUsageRec ? Number(netUsageRec.id) : null,
+        requestId: callRequestId,
+        parentRequestId: parentReqId,
         latencyMs,
         attempts: attempt + 1,
         status: lastClassification.status,
@@ -382,7 +487,8 @@ async function invokeModel({
   fallbackText,
   maxTokensOverride = null,
   historyMessages = [],
-  temperature = 0.25
+  temperature = 0.25,
+  usageContext = {}
 }) {
   const startedAt = Date.now();
   const cfg = getAiRuntimeConfig();
@@ -476,7 +582,8 @@ async function invokeModel({
     fallbackText,
     maxTokensOverride,
     historyMessages,
-    temperature
+    temperature,
+    usageContext
   }).finally(() => {
     activeRequests = Math.max(0, activeRequests - 1);
     inFlightRequests.delete(dedupKey);

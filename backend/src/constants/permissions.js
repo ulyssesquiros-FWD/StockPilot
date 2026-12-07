@@ -37,6 +37,9 @@ const CANONICAL_PERMISSIONS = [
   'agents:read',
   'agents:run',
   'agents:execute',
+  'ai_usage:read',
+  'ai_usage:detail',
+  'ai_pricing:manage',
   'iot:read',
   'iot:manage',
   'iot:review',
@@ -99,6 +102,8 @@ const ROLE_CANONICAL_PERMISSIONS = {
     'agents:read',
     'agents:run',
     'agents:execute',
+    'ai_usage:read',
+    'ai_usage:detail',
     'iot:read',
     'iot:manage',
     'iot:review',
@@ -117,6 +122,7 @@ const ROLE_CANONICAL_PERMISSIONS = {
     'agents:read',
     'agents:run',
     'agents:execute',
+    'ai_usage:read',
     'iot:read',
     'governance:read'
   ],
@@ -140,6 +146,7 @@ const ROLE_CANONICAL_PERMISSIONS = {
     'agents:read',
     'agents:run',
     'agents:execute',
+    'ai_usage:read',
     'governance:read'
   ],
   auditor: [
@@ -160,6 +167,8 @@ const ROLE_CANONICAL_PERMISSIONS = {
     'agents:read',
     'agents:run',
     'agents:execute',
+    'ai_usage:read',
+    'ai_usage:detail',
     'iot:read',
     'audit:read',
     'governance:read'
