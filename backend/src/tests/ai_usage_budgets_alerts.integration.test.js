@@ -552,7 +552,7 @@ describe('STOCKPILOT — AI Usage Budgets, Token Limits & Smart Alerts (24 escen
     });
     await models.sequelize.query(
       'UPDATE ai_usage_logs SET created_at = ? WHERE id = ?',
-      { replacements: [twoDaysAgo.toISOString(), oldLog.id] }
+      { replacements: [twoDaysAgo.toISOString().slice(0, 19).replace('T', ' '), oldLog.id] }
     );
 
     const myToday = await request(app)
