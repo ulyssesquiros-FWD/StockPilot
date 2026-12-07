@@ -27,6 +27,11 @@ const AiGeneratedReport = require('./AiGeneratedReport')(sequelize);
 const AiWelcomeBriefing = require('./AiWelcomeBriefing')(sequelize);
 const AiModelPricing = require('./AiModelPricing')(sequelize);
 const AiUsageLog = require('./AiUsageLog')(sequelize);
+const AiUsageBudget = require('./AiUsageBudget')(sequelize);
+const AiUsageReservation = require('./AiUsageReservation')(sequelize);
+const AiUsageAlert = require('./AiUsageAlert')(sequelize);
+const AiBudgetChangeLog = require('./AiBudgetChangeLog')(sequelize);
+const AiBudgetRequest = require('./AiBudgetRequest')(sequelize);
 const ExternalApiLog = require('./ExternalApiLog')(sequelize);
 const ExchangeRate = require('./ExchangeRate')(sequelize);
 const AuditLog = require('./AuditLog')(sequelize);
@@ -176,6 +181,34 @@ AiUsageLog.belongsTo(AiConversation, { foreignKey: 'conversation_id', as: 'conve
 AiModelPricing.hasMany(AiUsageLog, { foreignKey: 'pricing_id', as: 'usageLogs' });
 AiUsageLog.belongsTo(AiModelPricing, { foreignKey: 'pricing_id', as: 'pricing' });
 
+Business.hasMany(AiUsageBudget, { foreignKey: 'business_id', as: 'aiUsageBudgets' });
+AiUsageBudget.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+Business.hasMany(AiUsageReservation, { foreignKey: 'business_id', as: 'aiUsageReservations' });
+AiUsageReservation.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+User.hasMany(AiUsageReservation, { foreignKey: 'user_id', as: 'aiUsageReservations' });
+AiUsageReservation.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+
+Business.hasMany(AiUsageAlert, { foreignKey: 'business_id', as: 'aiUsageAlerts' });
+AiUsageAlert.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+User.hasMany(AiUsageAlert, { foreignKey: 'user_id', as: 'aiUsageAlerts' });
+AiUsageAlert.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+AiUsageBudget.hasMany(AiUsageAlert, { foreignKey: 'budget_id', as: 'alerts' });
+AiUsageAlert.belongsTo(AiUsageBudget, { foreignKey: 'budget_id', as: 'budget' });
+
+Business.hasMany(AiBudgetChangeLog, { foreignKey: 'business_id', as: 'aiBudgetChangeLogs' });
+AiBudgetChangeLog.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+AiUsageBudget.hasMany(AiBudgetChangeLog, { foreignKey: 'budget_id', as: 'changeLogs' });
+AiBudgetChangeLog.belongsTo(AiUsageBudget, { foreignKey: 'budget_id', as: 'budget' });
+AiBudgetChangeLog.belongsTo(User, { foreignKey: 'changed_by', as: 'actor' });
+AiBudgetChangeLog.belongsTo(User, { foreignKey: 'target_user_id', as: 'targetUser' });
+
+Business.hasMany(AiBudgetRequest, { foreignKey: 'business_id', as: 'aiBudgetRequests' });
+AiBudgetRequest.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+AiBudgetRequest.belongsTo(User, { foreignKey: 'user_id', as: 'requester' });
+AiBudgetRequest.belongsTo(User, { foreignKey: 'reviewed_by', as: 'reviewer' });
+AiBudgetRequest.belongsTo(AiUsageBudget, { foreignKey: 'budget_id', as: 'budget' });
+
 Business.hasMany(ExternalApiLog, { foreignKey: 'business_id', as: 'externalApiLogs' });
 ExternalApiLog.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 
@@ -258,6 +291,11 @@ module.exports = {
   AiWelcomeBriefing,
   AiModelPricing,
   AiUsageLog,
+  AiUsageBudget,
+  AiUsageReservation,
+  AiUsageAlert,
+  AiBudgetChangeLog,
+  AiBudgetRequest,
   ExternalApiLog,
   ExchangeRate,
   AuditLog,

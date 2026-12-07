@@ -108,6 +108,8 @@ export default function useAI() {
         model: result.model,
         limitation: result.limitation || '',
         fallbackNote: result.fallbackNote || '',
+        budgetBlocked: Boolean(result.budgetBlocked),
+        budgetWarnings: result.budgetWarnings || [],
         executionSteps: result.executionSteps || [],
         toolsUsed: result.toolsUsed || [],
         cards: result.cards || [],

@@ -193,7 +193,7 @@ function streamUsageEvents(req, res) {
   });
 
   const unsubscribe = subscribeTenantUsage(req.tenantId, (eventPayload) => {
-    sendEvent('usage_updated', eventPayload);
+    sendEvent(eventPayload?.eventType || 'usage_updated', eventPayload);
   });
 
   const heartbeat = setInterval(() => {

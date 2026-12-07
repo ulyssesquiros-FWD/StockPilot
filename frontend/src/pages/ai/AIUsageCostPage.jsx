@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Activity, Bot, Radio, RefreshCw, AlertTriangle, Info } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Activity, Bot, Radio, RefreshCw, AlertTriangle, Info, Shield } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import aiService from '../../services/aiService';
@@ -14,13 +14,14 @@ import UsageBreakdownsPanel from '../../components/ai/usage/UsageBreakdownsPanel
 import UsageHistoryTable from '../../components/ai/usage/UsageHistoryTable';
 import UsageOperationDetailDrawer from '../../components/ai/usage/UsageOperationDetailDrawer';
 import PricingManagementPanel from '../../components/ai/usage/PricingManagementPanel';
+import BudgetsAdminPanel from '../../components/ai/budgets/BudgetsAdminPanel';
+import MyAiBudgetPanel from '../../components/ai/budgets/MyAiBudgetPanel';
 import { formatRelativeTime } from '../../utils/aiUsageFormatters';
 
 function hasExplicitPermission(user, perm) {
   if (!user) return false;
   if (String(user.role || '').toLowerCase() === 'admin') return true;
   if (Array.isArray(user.permissions) && user.permissions.includes(perm)) return true;
-  // Role fallback when user payload comes from minimal test context
   if (perm === 'ai_usage:detail') return ['manager', 'auditor'].includes(user.role);
   return false;
 }
@@ -28,10 +29,17 @@ function hasExplicitPermission(user, perm) {
 export default function AIUsageCostPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { notifySuccess, notifyError } = useNotification();
 
   const canViewDetail = hasExplicitPermission(user, 'ai_usage:detail');
   const canManagePricing = hasExplicitPermission(user, 'ai_pricing:manage');
+  const canManageBudgets = hasExplicitPermission(user, 'ai_budget:manage');
+  const canApproveRequests = hasExplicitPermission(user, 'ai_budget_request:approve');
+
+  const [activeTab, setActiveTab] = useState(() =>
+    searchParams.get('tab') === 'presupuestos' ? 'presupuestos' : 'consumo'
+  );
 
   const [filters, setFilters] = useState({
     preset: '30d',
@@ -56,6 +64,11 @@ export default function AIUsageCostPage() {
   const [byModel, setByModel] = useState(null);
   const [historyData, setHistoryData] = useState(null);
   const [pricingList, setPricingList] = useState([]);
+  const [usersOverview, setUsersOverview] = useState(null);
+  const [rolesOverview, setRolesOverview] = useState([]);
+  const [aiAlerts, setAiAlerts] = useState([]);
+  const [budgetRequests, setBudgetRequests] = useState([]);
+  const [myBudget, setMyBudget] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -79,14 +92,21 @@ export default function AIUsageCostPage() {
       const summaryData = await aiService.getUsageSummary({ ...baseParams, bypassCache: true });
       setSummary(summaryData);
 
+      const myBudgetPromise = aiService.getMyBudget().catch(() => null);
+
       if (canViewDetail) {
-        const [tl, bf, ba, bm, hist, prices] = await Promise.all([
+        const [tl, bf, ba, bm, hist, prices, uOv, rOv, alList, reqList, myB] = await Promise.all([
           aiService.getUsageTimeline(baseParams),
           aiService.getUsageByFeature(baseParams),
           aiService.getUsageByAgent(baseParams),
           aiService.getUsageByModel(baseParams),
           aiService.getUsageHistory(baseParams),
-          aiService.listPricing().catch(() => [])
+          aiService.listPricing().catch(() => []),
+          aiService.getUsersBudgets().catch(() => null),
+          aiService.getRolesBudgets().catch(() => []),
+          aiService.listAiAlerts({ status: 'all', limit: 60 }).catch(() => []),
+          aiService.listBudgetRequests({ status: 'all' }).catch(() => []),
+          myBudgetPromise
         ]);
         setTimeline(tl);
         setByFeature(bf);
@@ -94,6 +114,13 @@ export default function AIUsageCostPage() {
         setByModel(bm);
         setHistoryData(hist);
         setPricingList(prices);
+        setUsersOverview(uOv);
+        setRolesOverview(rOv);
+        setAiAlerts(alList);
+        setBudgetRequests(reqList);
+        setMyBudget(myB);
+      } else {
+        setMyBudget(await myBudgetPromise);
       }
     } catch (err) {
       setErrorMsg(err.message || 'No fue posible cargar las métricas reales de consumo de IA.');
@@ -155,6 +182,63 @@ export default function AIUsageCostPage() {
     }
   };
 
+  const handleSaveBudget = async (payload, existingId = null) => {
+    try {
+      if (existingId) {
+        await aiService.updateBudget(existingId, payload);
+      } else {
+        await aiService.createBudget(payload);
+      }
+      notifySuccess('Presupuesto de IA actualizado correctamente.');
+      await loadAnalytics(true);
+    } catch (err) {
+      notifyError(err.message || 'No se pudo guardar el presupuesto.');
+      throw err;
+    }
+  };
+
+  const handleMarkAlertRead = async (alertId) => {
+    try {
+      await aiService.markAiAlertRead(alertId);
+      await loadAnalytics(true);
+    } catch (err) {
+      notifyError(err.message || 'No se pudo marcar la alerta.');
+    }
+  };
+
+  const handleApproveRequest = async (reqItem) => {
+    try {
+      await aiService.approveBudgetRequest(reqItem.id, {
+        requestType: reqItem.requestType,
+        grantedTokens: reqItem.requestedTokens || 50000,
+        grantedCostUsd: reqItem.requestedCostUsd || null,
+        reviewNotes: 'Ampliación autorizada desde Centro de IA'
+      });
+      notifySuccess(`Solicitud de ${reqItem.userName} aprobada.`);
+      await loadAnalytics(true);
+    } catch (err) {
+      notifyError(err.message || 'No se pudo aprobar la solicitud.');
+    }
+  };
+
+  const handleRejectRequest = async (reqItem) => {
+    try {
+      await aiService.rejectBudgetRequest(reqItem.id, {
+        reviewNotes: 'Solicitud rechazada desde Centro de IA'
+      });
+      notifySuccess(`Solicitud de ${reqItem.userName} rechazada.`);
+      await loadAnalytics(true);
+    } catch (err) {
+      notifyError(err.message || 'No se pudo rechazar la solicitud.');
+    }
+  };
+
+  const switchSectionTab = (nextTab) => {
+    setActiveTab(nextTab);
+    if (nextTab === 'presupuestos') setSearchParams({ tab: 'presupuestos' });
+    else setSearchParams({});
+  };
+
   if (loading && !summary) {
     return <LoadingState message="Cargando analítica real de consumo y costos de IA..." />;
   }
@@ -213,10 +297,19 @@ export default function AIUsageCostPage() {
         </button>
         <button
           type="button"
-          className="btn btn-primary btn-sm"
+          className={activeTab === 'consumo' ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+          onClick={() => switchSectionTab('consumo')}
           style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
         >
           <Activity size={14} /> Consumo y costos
+        </button>
+        <button
+          type="button"
+          className={activeTab === 'presupuestos' ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+          onClick={() => switchSectionTab('presupuestos')}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+        >
+          <Shield size={14} /> Presupuestos y alertas
         </button>
       </div>
 
@@ -246,12 +339,51 @@ export default function AIUsageCostPage() {
         </>
       )}
 
-      {!canViewDetail ? (
-        <div className="sp-card" style={{ padding: '18px' }}>
-          <h3 style={{ fontSize: '15px', marginBottom: '6px' }}>Vista resumida por rol</h3>
-          <p className="text-secondary" style={{ fontSize: '13px', margin: 0 }}>
-            Los indicadores superiores muestran exclusivamente tu consumo registrado. El historial detallado de la empresa, las exportaciones financieras y la configuración de tarifas requieren permisos de administración o auditoría.
-          </p>
+      {activeTab === 'presupuestos' ? (
+        canViewDetail ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+            <BudgetsAdminPanel
+              usersOverview={usersOverview}
+              rolesOverview={rolesOverview}
+              alerts={aiAlerts}
+              budgetRequests={budgetRequests}
+              canManageBudgets={canManageBudgets}
+              canApproveRequests={canApproveRequests}
+              onSaveBudget={handleSaveBudget}
+              onMarkAlertRead={handleMarkAlertRead}
+              onApproveRequest={handleApproveRequest}
+              onRejectRequest={handleRejectRequest}
+            />
+            {myBudget && (
+              <MyAiBudgetPanel
+                myBudget={myBudget}
+                onMarkAlertRead={handleMarkAlertRead}
+                onRequestSubmitted={() => loadAnalytics(true)}
+              />
+            )}
+          </div>
+        ) : (
+          <MyAiBudgetPanel
+            myBudget={myBudget}
+            onMarkAlertRead={handleMarkAlertRead}
+            onRequestSubmitted={() => loadAnalytics(true)}
+          />
+        )
+      ) : !canViewDetail ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className="sp-card" style={{ padding: '18px' }}>
+            <h3 style={{ fontSize: '15px', marginBottom: '6px' }}>Vista resumida por rol</h3>
+            <p className="text-secondary" style={{ fontSize: '13px', margin: 0 }}>
+              Los indicadores superiores muestran exclusivamente tu consumo registrado. El historial detallado de la empresa, las exportaciones financieras y la configuración de tarifas requieren permisos de administración o auditoría.
+            </p>
+          </div>
+          {myBudget && (
+            <MyAiBudgetPanel
+              myBudget={myBudget}
+              onMarkAlertRead={handleMarkAlertRead}
+              onRequestSubmitted={() => loadAnalytics(true)}
+            />
+          )}
         </div>
       ) : (
         <>

@@ -649,6 +649,7 @@ async function runAgent(businessId, user, agentCode, prompt, options = {}) {
     temperature: options.temperature ?? 0.3,
     usageContext: {
       userId: user.id,
+      roleCode: user.role,
       conversationId: options.conversationId || null,
       parentRequestId,
       agentId: agent.code,
@@ -719,6 +720,7 @@ async function runAgent(businessId, user, agentCode, prompt, options = {}) {
     parentRequestId: llmResult.parentRequestId || parentRequestId,
     costUsd: llmResult.costUsd ?? null,
     pricingStatus: llmResult.pricingStatus || null,
+    budgetWarnings: llmResult.budgetWarnings || [],
     recordsUsed,
     requiresHumanApproval: requiresApproval,
     proposedItems: proposedItems || [],

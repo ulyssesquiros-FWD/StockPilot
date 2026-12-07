@@ -5,6 +5,7 @@ const { aiRateLimiter, reportRateLimiter } = require('../middlewares/rateLimiter
 const validate = require('../middlewares/validate');
 const controller = require('../controllers/aiController');
 const usageController = require('../controllers/aiUsageController');
+const budgetController = require('../controllers/aiBudgetController');
 
 const router = express.Router();
 router.use(authenticate);
@@ -50,5 +51,22 @@ router.get('/usage/:id', requirePermission('ai_usage:detail'), usageController.g
 router.get('/pricing', requirePermission('ai_usage:detail', 'ai_pricing:manage'), usageController.listPricing);
 router.post('/pricing', requirePermission('ai_pricing:manage'), validate(usageController.createPricingSchema), usageController.createPricing);
 router.patch('/pricing/:id', requirePermission('ai_pricing:manage'), validate(usageController.updatePricingSchema), usageController.updatePricing);
+
+// AI Usage Budgets, Limits & Smart Alerts (static routes before :id)
+router.get('/budgets/me', requirePermission('ai_budget:read'), budgetController.getMyBudget);
+router.get('/budgets/users', requirePermission('ai_budget:manage', 'ai_usage:detail'), budgetController.getUsersBudgets);
+router.get('/budgets/roles', requirePermission('ai_budget:manage', 'ai_usage:detail'), budgetController.getRolesBudgets);
+router.get('/budgets', requirePermission('ai_budget:manage', 'ai_usage:detail'), budgetController.listBudgets);
+router.post('/budgets', requirePermission('ai_budget:manage'), validate(budgetController.budgetPayloadSchema), budgetController.createBudget);
+router.patch('/budgets/:id', requirePermission('ai_budget:manage'), validate(budgetController.updateBudgetSchema), budgetController.updateBudget);
+router.get('/budgets/:id/history', requirePermission('ai_budget:manage', 'ai_usage:detail'), budgetController.getBudgetHistory);
+
+router.get('/alerts', requirePermission('ai_alert:read'), budgetController.listAlerts);
+router.patch('/alerts/:id/read', requirePermission('ai_alert:read'), budgetController.markAlertRead);
+
+router.post('/budget-requests', requirePermission('ai_budget_request:create'), validate(budgetController.createRequestSchema), budgetController.createBudgetRequest);
+router.get('/budget-requests', requirePermission('ai_budget:read'), budgetController.listBudgetRequests);
+router.post('/budget-requests/:id/approve', requirePermission('ai_budget_request:approve'), validate(budgetController.approveRequestSchema), budgetController.approveBudgetRequest);
+router.post('/budget-requests/:id/reject', requirePermission('ai_budget_request:approve'), validate(budgetController.rejectRequestSchema), budgetController.rejectBudgetRequest);
 
 module.exports = router;

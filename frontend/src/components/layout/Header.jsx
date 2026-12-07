@@ -16,6 +16,8 @@ import Avatar from '../ui/Avatar';
 import ExchangeRateModal from '../ui/ExchangeRateModal';
 import productService from '../../services/productService';
 import alertService from '../../services/alertService';
+import aiService from '../../services/aiService';
+import useAiUsageRealtime from '../../hooks/useAiUsageRealtime';
 import currencyService, { EXCHANGE_RATE_UPDATED_EVENT } from '../../services/currencyService';
 
 export default function Header({ onMenuClick, onOpenAI }) {
@@ -27,6 +29,7 @@ export default function Header({ onMenuClick, onOpenAI }) {
   const [searchResults, setSearchResults] = useState([]);
   const [showSearchPopup, setShowSearchPopup] = useState(false);
   const [alerts, setAlerts] = useState([]);
+  const [aiAlerts, setAiAlerts] = useState([]);
   const [showAlertsDropdown, setShowAlertsDropdown] = useState(false);
   const [showFontSizeDropdown, setShowFontSizeDropdown] = useState(false);
   const [showExchangeModal, setShowExchangeModal] = useState(false);
@@ -55,14 +58,27 @@ export default function Header({ onMenuClick, onOpenAI }) {
   useEffect(() => {
     async function loadAlerts() {
       try {
-        const data = await alertService.getAll({ status: 'active' });
-        setAlerts((data || []).filter((a) => a.status === 'active'));
+        const [stockData, aiData] = await Promise.all([
+          alertService.getAll({ status: 'active' }),
+          aiService.listAiAlerts({ status: 'active', unreadOnly: 'true', limit: 6 }).catch(() => [])
+        ]);
+        setAlerts((stockData || []).filter((a) => a.status === 'active'));
+        setAiAlerts(Array.isArray(aiData) ? aiData : []);
       } catch {
         // Ignore header refresh failure
       }
     }
     loadAlerts();
   }, []);
+
+  useAiUsageRealtime(async () => {
+    try {
+      const aiData = await aiService.listAiAlerts({ status: 'active', unreadOnly: 'true', limit: 6 });
+      setAiAlerts(Array.isArray(aiData) ? aiData : []);
+    } catch {
+      // Ignore realtime header refresh failure
+    }
+  }, Boolean(user?.id));
 
   useEffect(() => {
     let active = true;
@@ -336,7 +352,7 @@ export default function Header({ onMenuClick, onOpenAI }) {
             style={{ position: 'relative' }}
           >
             <Bell size={19} />
-            {alerts.length > 0 && (
+            {(alerts.length + aiAlerts.length) > 0 && (
               <span
                 style={{
                   position: 'absolute',
@@ -369,16 +385,43 @@ export default function Header({ onMenuClick, onOpenAI }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                 <span style={{ fontSize: '14px', fontWeight: 700 }}>Alertas Prioritarias</span>
                 <span style={{ fontSize: '11px', color: 'var(--sp-red)', fontWeight: 700 }}>
-                  {alerts.length} activa(s)
+                  {alerts.length + aiAlerts.length} activa(s)
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '240px', overflowY: 'auto' }}>
-                {alerts.length === 0 ? (
+                {alerts.length === 0 && aiAlerts.length === 0 ? (
                   <p style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', padding: '14px 0' }}>
                     No hay alertas activas pendientes.
                   </p>
                 ) : (
-                  alerts.slice(0, 4).map((a) => (
+                  <>
+                    {aiAlerts.slice(0, 3).map((al) => (
+                      <div
+                        key={`ai-${al.id}`}
+                        onClick={async () => {
+                          await aiService.markAiAlertRead(al.id).catch(() => {});
+                          setAiAlerts(prev => prev.filter(x => x.id !== al.id));
+                          setShowAlertsDropdown(false);
+                          navigate('/agentes-ia/consumo?tab=presupuestos');
+                        }}
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 'var(--radius-sm)',
+                          backgroundColor: 'rgba(37, 99, 235, 0.06)',
+                          borderLeft: '3px solid #2563EB',
+                          cursor: 'pointer',
+                          fontSize: '12px'
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, color: '#0B1F3A' }}>
+                          Presupuesto IA · {String(al.severity || 'warning').toUpperCase()}
+                        </div>
+                        <div style={{ color: 'var(--text-main)', marginTop: '2px' }}>
+                          {al.message}
+                        </div>
+                      </div>
+                    ))}
+                    {alerts.slice(0, 4).map((a) => (
                     <div
                       key={a.id}
                       onClick={() => {
@@ -405,7 +448,8 @@ export default function Header({ onMenuClick, onOpenAI }) {
                         {a.message}
                       </div>
                     </div>
-                  ))
+                  ))}
+                  </>
                 )}
               </div>
               <button
