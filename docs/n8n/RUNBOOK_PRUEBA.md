@@ -25,7 +25,7 @@
 | **PRE-01** | Levantar StockPilot Backend con MySQL activo (`http://localhost:4000` o URL HTTPS de staging). | `PENDIENTE DE EJECUCIÓN` |
 | **PRE-02** | Definir en `backend/.env` (sin commitear): `N8N_WEBHOOK_ENABLED=true`, `N8N_WEBHOOK_SECRET` (≥ 24 chars en prod, ≥ 16 mínimo), `N8N_SERVICE_API_KEY` (≥ 32 chars), `N8N_SERVICE_USER_ID` y `N8N_SERVICE_BUSINESS_ID`. Opcional para WF-03: `N8N_DELETION_WEBHOOK_URL`. | `PENDIENTE DE EJECUCIÓN` |
 | **PRE-03** | Ejecutar el seeder idempotente de cuenta de servicio: `node backend/src/seeders/seedServiceAccount.js` y confirmar salida `role=service_n8n`. | `PENDIENTE DE EJECUCIÓN` |
-| **PRE-04** | Levantar instancia de n8n (local o Docker, ej. `http://localhost:5678`) con variables de entorno: `STOCKPILOT_API_URL`, `STOCKPILOT_SERVICE_API_KEY` (mismo valor que `N8N_SERVICE_API_KEY`), `N8N_WEBHOOK_SECRET`, `ALERT_SENDER_EMAIL`, `ALERT_RECIPIENT_EMAIL` y credenciales SMTP configuradas en el nodo `Email Send`. | `PENDIENTE DE EJECUCIÓN` |
+| **PRE-04** | Levantar instancia de n8n (local o Docker, ej. `http://localhost:5678`) con `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, variables de entorno `STOCKPILOT_API_URL`, `STOCKPILOT_SERVICE_API_KEY` (mismo valor que `N8N_SERVICE_API_KEY`), `N8N_WEBHOOK_SECRET`, `ALERT_SENDER_EMAIL`, `ALERT_RECIPIENT_EMAIL` y credencial **Google Gmail OAuth2** conectada en los nodos `Gmail`. | `PENDIENTE DE EJECUCIÓN` |
 
 ---
 
@@ -36,7 +36,7 @@
    - `n8n/WF-01-alerta-stock-critico.json`
    - `n8n/WF-02-resumen-tipo-cambio-bccr.json`
    - `n8n/WF-03-solicitud-eliminacion-cuenta.json`
-3. Asignar las credenciales SMTP de n8n en los nodos `Notify Warehouse Manager (Email)` (WF-01), `Send Daily BCCR Digest` (WF-02) y `Notify Compliance Closure` (WF-03). (`PENDIENTE DE EJECUCIÓN`)
+3. Asignar tu credencial **Google Gmail OAuth2** en los nodos `Notify Warehouse Manager (Gmail)` (WF-01), `Send Daily BCCR Digest (Gmail)` (WF-02) y `Notify Compliance Closure (Gmail)` (WF-03). (`PENDIENTE DE EJECUCIÓN`)
 4. Mantener los 3 workflows inicialmente inactivos (`active: false`) hasta completar la ejecución manual paso a paso. (`PENDIENTE DE EJECUCIÓN`)
 
 ---

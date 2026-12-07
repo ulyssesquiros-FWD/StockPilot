@@ -16,7 +16,7 @@ import Avatar from '../ui/Avatar';
 import ExchangeRateModal from '../ui/ExchangeRateModal';
 import productService from '../../services/productService';
 import alertService from '../../services/alertService';
-import currencyService from '../../services/currencyService';
+import currencyService, { EXCHANGE_RATE_UPDATED_EVENT } from '../../services/currencyService';
 
 export default function Header({ onMenuClick, onOpenAI }) {
   const { user } = useAuth();
@@ -30,7 +30,7 @@ export default function Header({ onMenuClick, onOpenAI }) {
   const [showAlertsDropdown, setShowAlertsDropdown] = useState(false);
   const [showFontSizeDropdown, setShowFontSizeDropdown] = useState(false);
   const [showExchangeModal, setShowExchangeModal] = useState(false);
-  const [liveCrcRate, setLiveCrcRate] = useState(511.8);
+  const [exchangeData, setExchangeData] = useState(() => currencyService.getCachedRates());
 
   const searchRef = useRef(null);
   const alertsRef = useRef(null);
@@ -65,18 +65,33 @@ export default function Header({ onMenuClick, onOpenAI }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
+
     async function loadExchangeRate() {
       try {
-        const data = await currencyService.getRates();
-        if (data?.rates?.CRC) {
-          setLiveCrcRate(data.rates.CRC);
+        const data = await currencyService.getRates(false);
+        if (active && data && data.rateType !== 'fallback_local' && data.rates?.CRC) {
+          setExchangeData(data);
         }
       } catch {
-        // Fallback already set
+        // Keep current rate state if request fails
       }
     }
+
+    const handleRateUpdate = (event) => {
+      if (active && event?.detail?.rates?.CRC) {
+        setExchangeData(event.detail);
+      }
+    };
+
+    window.addEventListener(EXCHANGE_RATE_UPDATED_EVENT, handleRateUpdate);
     loadExchangeRate();
-  }, []);
+
+    return () => {
+      active = false;
+      window.removeEventListener(EXCHANGE_RATE_UPDATED_EVENT, handleRateUpdate);
+    };
+  }, [user?.id, user?.businessId]);
 
   useEffect(() => {
     if (!searchTerm.trim()) {
@@ -195,7 +210,13 @@ export default function Header({ onMenuClick, onOpenAI }) {
           type="button"
           onClick={() => setShowExchangeModal(true)}
           className="btn-ghost header-desktop-meta"
-          title="Tipo de cambio USD/CRC"
+          title={
+            exchangeData?.sell
+              ? `Tipo de cambio USD/CRC · Compra ₡${Number(exchangeData.buy || 0).toFixed(2)} / Venta ₡${Number(exchangeData.sell).toFixed(2)}${exchangeData.date ? ` (${exchangeData.date})` : ''}`
+              : exchangeData?.referenceRate
+                ? `Tasa referencial USD/CRC · ₡${Number(exchangeData.referenceRate).toFixed(2)}${exchangeData.date ? ` (${exchangeData.date})` : ''}`
+                : 'Consultar tipo de cambio USD/CRC'
+          }
           aria-label="Consultar tipo de cambio USD/CRC"
           style={{
             display: 'flex',
@@ -211,7 +232,12 @@ export default function Header({ onMenuClick, onOpenAI }) {
         >
           <DollarSign size={14} color="var(--sp-green)" />
           <span>
-            USD <strong style={{ color: 'var(--sp-green)' }}>₡{Number(liveCrcRate || 511.8).toFixed(1)}</strong>
+            USD{' '}
+            <strong style={{ color: 'var(--sp-green)' }}>
+              {exchangeData?.sell || exchangeData?.referenceRate
+                ? `₡${Number(exchangeData.sell || exchangeData.referenceRate).toFixed(2)}`
+                : '···'}
+            </strong>
           </span>
         </button>
 
