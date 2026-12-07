@@ -174,4 +174,47 @@ describe('Agentes de IA (AG-01..AG-08) — mock de proveedor invokeModel y respa
       expect(runRow.tokens_used).toBeNull();
     }
   );
+
+  test('AG-01 incluye categorías, productos, ubicaciones, proveedores, alertas y movimientos en el contexto enviado al LLM', async () => {
+    mockInvokeModel.mockResolvedValueOnce({
+      origin: 'provider',
+      aiEnabled: true,
+      generativeConfigured: true,
+      provider: 'deepseek',
+      model: 'deepseek-flash',
+      resolvedModel: 'deepseek-flash',
+      content: 'Respuesta con desglose por categoría verificado.',
+      usedExternalLlm: true,
+      tokensUsed: 90,
+      promptTokens: 60,
+      completionTokens: 30,
+      latencyMs: 120,
+      attempts: 1,
+      status: 'completed',
+      providerErrorCode: null,
+      limitation: null
+    });
+
+    const result = await agentService.runAgent(
+      businessId,
+      adminUser,
+      'AG-01',
+      '¿Cuántos productos hay por categoría y en qué bodegas están?'
+    );
+
+    expect(Array.isArray(result.output.metrics.categories)).toBe(true);
+    expect(result.output.metrics.categories.length).toBeGreaterThan(0);
+    expect(Array.isArray(result.output.metrics.products)).toBe(true);
+    expect(result.output.metrics.products.length).toBeGreaterThan(0);
+    expect(result.output.metrics.products[0]).toHaveProperty('category');
+    expect(Array.isArray(result.output.metrics.locations)).toBe(true);
+    expect(Array.isArray(result.output.metrics.suppliers)).toBe(true);
+    expect(Array.isArray(result.output.metrics.activeAlertsList)).toBe(true);
+    expect(Array.isArray(result.output.metrics.recentMovements)).toBe(true);
+
+    const llmCall = mockInvokeModel.mock.calls[0][0];
+    expect(llmCall.userPrompt).toContain('"categories"');
+    expect(llmCall.userPrompt).toContain('"products"');
+    expect(llmCall.userPrompt).toContain('"locations"');
+  });
 });

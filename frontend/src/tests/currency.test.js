@@ -1,4 +1,7 @@
-import currencyService, { POPULAR_CURRENCIES } from '../services/currencyService';
+import currencyService, {
+  POPULAR_CURRENCIES,
+  EXCHANGE_RATE_UPDATED_EVENT
+} from '../services/currencyService';
 import integrationService from '../services/integrationService';
 
 describe('currencyService - Multi-Provider Exchange Rate API', () => {
@@ -96,5 +99,40 @@ describe('currencyService - Multi-Provider Exchange Rate API', () => {
     expect(refOnly.referenceRate).toBe(442.9);
     expect(refOnly.isLive).toBe(false);
     expect(refOnly.rateType).toBe('reference_only');
+  });
+
+  test('does not cache fallback_local failures and broadcasts exchange rate updates for live sync', async () => {
+    localStorage.setItem('stockpilot_session', JSON.stringify({ token: 'mock-jwt' }));
+    const received = [];
+    const listener = (evt) => received.push(evt.detail);
+    window.addEventListener(EXCHANGE_RATE_UPDATED_EVENT, listener);
+
+    jest.spyOn(integrationService, 'getExchangeRates').mockRejectedValueOnce(new Error('Network down'));
+    const failed = await currencyService.getRates(false);
+    expect(failed.rateType).toBe('fallback_local');
+    expect(currencyService.getCachedRates()).toBeNull();
+
+    jest.spyOn(integrationService, 'getExchangeRates').mockResolvedValueOnce({
+      baseCurrency: 'USD',
+      quoteCurrency: 'CRC',
+      buy: 438.12,
+      sell: 445.26,
+      referenceRate: null,
+      date: '2026-12-07',
+      source: 'paginasweb',
+      sourceLabel: 'PaginasWeb CR (réplica de datos BCCR)',
+      fetchedAt: '2026-12-07T10:00:00.000Z',
+      isLive: true,
+      isStale: false,
+      status: 'success'
+    });
+
+    const recovered = await currencyService.getRates(false);
+    expect(recovered.sell).toBe(445.26);
+    expect(currencyService.getCachedRates()?.sell).toBe(445.26);
+    expect(received).toHaveLength(1);
+    expect(received[0].sell).toBe(445.26);
+
+    window.removeEventListener(EXCHANGE_RATE_UPDATED_EVENT, listener);
   });
 });

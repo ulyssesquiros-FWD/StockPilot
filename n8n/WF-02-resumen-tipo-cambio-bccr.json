@@ -12,7 +12,7 @@
           ]
         }
       },
-      "id": "wf02-daily-cron",
+      "id": "a1020001-0000-4000-8000-000000000001",
       "name": "Daily 07:00 CR",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -21,7 +21,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.STOCKPILOT_API_URL + '/api/v1/integrations/bccr/refresh' }}",
+        "url": "={{ ($env.STOCKPILOT_API_URL || 'http://localhost:4000').replace(/\\/+$/, '') + '/api/v1/integrations/bccr/refresh' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -35,7 +35,7 @@
           "timeout": 12000
         }
       },
-      "id": "wf02-refresh-bccr",
+      "id": "a1020001-0000-4000-8000-000000000002",
       "name": "Refresh BCCR via Backend",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -46,9 +46,9 @@
     },
     {
       "parameters": {
-        "jsCode": "const res = $input.first().json?.data || $input.first().json;\nconst buy = Number(res?.buyRate || 0);\nconst sell = Number(res?.sellRate || 0);\nconst isReferenceOnly = res?.status === 'reference_only' || res?.usableForCommercialValuation === false;\nconst valid = buy > 0 && sell > 0 && !isReferenceOnly;\nreturn [{\n  json: {\n    valid,\n    isReferenceOnly,\n    buyRate: buy,\n    sellRate: sell,\n    source: res?.source || 'BCCR',\n    referenceDate: res?.referenceDate || new Date().toISOString().slice(0, 10),\n    summaryText: valid\n      ? `Tipo de cambio comercial USD/CRC (${res?.referenceDate || 'hoy'}): Compra ₡${buy.toFixed(2)} | Venta ₡${sell.toFixed(2)} (${res?.source || 'BCCR'}).`\n      : isReferenceOnly\n        ? `Tasa únicamente referencial (${res?.source || 'Frankfurter'}) el ${res?.referenceDate || 'hoy'}: NO apta para valoración comercial oficial.`\n        : 'Error validando tasas USD/CRC obtenidas desde backend.'\n  }\n}];"
+        "jsCode": "const raw = $input.first().json || {};\nconst res = raw.data || raw;\nconst nowIso = new Date().toISOString();\nconst buy = Number(res?.buy ?? res?.buyRate ?? 0);\nconst sell = Number(res?.sell ?? res?.sellRate ?? 0);\nconst sourceCode = String(res?.source || 'bccr').toLowerCase();\nconst sourceLabel = res?.sourceLabel || res?.source || 'BCCR';\nconst referenceDate = res?.date || res?.referenceDate || nowIso.slice(0, 10);\nconst isReferenceOnly = res?.status === 'reference_only' || sourceCode === 'frankfurter' || res?.usableForCommercialValuation === false;\nconst valid = Number.isFinite(buy) && Number.isFinite(sell) && buy > 0 && sell > 0 && !isReferenceOnly;\nconst eventId = `wf-02-${Date.now()}`;\n\nconst summaryText = valid\n  ? `Tipo de cambio comercial USD/CRC (${referenceDate}): Compra ₡${buy.toFixed(2)} | Venta ₡${sell.toFixed(2)} (${sourceLabel}).`\n  : isReferenceOnly\n    ? `Tasa únicamente referencial (${sourceLabel}) el ${referenceDate}: NO apta para valoración comercial oficial.`\n    : 'Error validando tasas USD/CRC obtenidas desde el backend de StockPilot.';\n\nreturn [{\n  json: {\n    valid,\n    isReferenceOnly,\n    buyRate: valid ? buy : null,\n    sellRate: valid ? sell : null,\n    source: sourceLabel,\n    referenceDate,\n    eventId,\n    subject: `[StockPilot] Tipo de cambio USD/CRC actualizado - ${referenceDate}`,\n    summaryText,\n    logPayload: {\n      workflowCode: 'WF-02',\n      statusCode: 200,\n      outcome: valid ? 'success' : 'warning',\n      summary: summaryText.slice(0, 250),\n      businessId: null,\n      eventId,\n      timestamp: nowIso\n    }\n  }\n}];"
       },
-      "id": "wf02-validate-rate",
+      "id": "a1020001-0000-4000-8000-000000000003",
       "name": "Validate Rates & Format Snapshot",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -57,62 +57,91 @@
     {
       "parameters": {
         "conditions": {
-          "boolean": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.valid }}",
-              "value2": true
+              "id": "a1020001-2222-4000-8000-000000000004",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
             }
-          ]
-        }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "id": "wf02-if-valid",
+      "id": "a1020001-0000-4000-8000-000000000004",
       "name": "Valid Rate?",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 1,
-      "position": [980, 300]
+      "typeVersion": 2.2,
+      "position": [1000, 300]
     },
     {
       "parameters": {
-        "fromEmail": "={{ $env.ALERT_SENDER_EMAIL || 'integraciones@stockpilot.local' }}",
-        "toEmail": "={{ $env.ALERT_RECIPIENT_EMAIL || 'compras@stockpilot.local' }}",
-        "subject": "={{ '[StockPilot BCCR] Tipo de cambio USD/CRC actualizado - ' + $json.referenceDate }}",
-        "text": "={{ $json.summaryText }}",
-        "options": {}
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $env.ALERT_RECIPIENT_EMAIL }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.summaryText }}",
+        "options": {
+          "appendAttribution": false,
+          "replyTo": "={{ $env.ALERT_SENDER_EMAIL }}"
+        }
       },
-      "id": "wf02-notify-rate",
-      "name": "Send Daily BCCR Digest",
-      "type": "n8n-nodes-base.emailSend",
+      "id": "a1020001-0000-4000-8000-000000000005",
+      "name": "Send Daily BCCR Digest (Gmail)",
+      "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
-      "position": [1220, 220]
+      "position": [1260, 220],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      }
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.STOCKPILOT_API_URL + '/api/v1/integrations/n8n-log' }}",
+        "url": "={{ ($env.STOCKPILOT_API_URL || 'http://localhost:4000').replace(/\\/+$/, '') + '/api/v1/integrations/n8n-log' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "x-n8n-secret",
               "value": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            },
+            {
+              "name": "x-n8n-event-id",
+              "value": "={{ $('Validate Rates & Format Snapshot').first().json.eventId }}"
             }
           ]
         },
         "sendBody": true,
+        "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ workflowCode: 'WF-02', statusCode: 200, outcome: 'success', summary: $node['Validate Rates & Format Snapshot'].json.summaryText }) }}",
+        "jsonBody": "={{ $('Validate Rates & Format Snapshot').first().json.logPayload }}",
         "options": {
           "timeout": 10000
         }
       },
-      "id": "wf02-log-backend",
+      "id": "a1020001-0000-4000-8000-000000000006",
       "name": "Log BCCR Sync in StockPilot",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000,
-      "position": [1460, 220]
+      "position": [1520, 220]
     }
   ],
   "connections": {
@@ -126,9 +155,9 @@
       "main": [[{ "node": "Valid Rate?", "type": "main", "index": 0 }]]
     },
     "Valid Rate?": {
-      "main": [[{ "node": "Send Daily BCCR Digest", "type": "main", "index": 0 }], []]
+      "main": [[{ "node": "Send Daily BCCR Digest (Gmail)", "type": "main", "index": 0 }], []]
     },
-    "Send Daily BCCR Digest": {
+    "Send Daily BCCR Digest (Gmail)": {
       "main": [[{ "node": "Log BCCR Sync in StockPilot", "type": "main", "index": 0 }]]
     }
   },
@@ -136,7 +165,7 @@
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "wf02-stockpilot-v1",
+  "versionId": "a1020001-9999-4000-8000-000000000001",
   "meta": {
     "templateCredsSetupCompleted": false
   }
