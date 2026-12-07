@@ -36,8 +36,43 @@ describe('T-01 Authentication, JWT, bcrypt & Password Recovery', () => {
     expect(dbUser.password_hash).not.toBe('Password123!');
     expect(dbUser.password_hash.startsWith('$2')).toBe(true);
 
-    const consents = await models.ConsentRecord.findAll({ where: { user_id: dbUser.id } });
+    const consents = await models.ConsentRecord.findAll({
+      where: { user_id: dbUser.id },
+      order: [['consent_type', 'ASC']]
+    });
     expect(consents.length).toBe(2);
+    expect(consents.map(c => c.consent_type)).toEqual(['privacy_policy', 'terms_of_service']);
+    expect(consents.every(c => c.accepted === true)).toBe(true);
+    expect(consents.every(c => Number(c.business_id) === Number(res.body.data.user.businessId))).toBe(true);
+    expect(consents.every(c => Boolean(c.document_version_id) && Boolean(c.accepted_at))).toBe(true);
+
+    const docVersions = await models.LegalDocumentVersion.findAll({
+      where: { id: consents.map(c => c.document_version_id) }
+    });
+    expect(docVersions.map(d => d.document_type).sort()).toEqual(['privacy_policy', 'terms_of_service']);
+  });
+
+  test('POST /api/v1/auth/register rejects registration when acceptTerms is false and writes no consent_records', async () => {
+    const email = 'sin.consentimiento@nuevapyme.cr';
+    const beforeConsents = await models.ConsentRecord.count();
+
+    const res = await request(app)
+      .post('/api/v1/auth/register')
+      .send({
+        fullName: 'Usuario Sin Consentimiento',
+        email,
+        password: 'Password123!',
+        businessName: 'Empresa Rechazada S.A.',
+        acceptTerms: false
+      });
+
+    expect(res.statusCode).toBe(422);
+    expect(res.body.success).toBe(false);
+
+    const dbUser = await models.User.findOne({ where: { email } });
+    expect(dbUser).toBeNull();
+    const afterConsents = await models.ConsentRecord.count();
+    expect(afterConsents).toBe(beforeConsents);
   });
 
   test('POST /api/v1/auth/login validates bcrypt credentials and rejects invalid passwords', async () => {

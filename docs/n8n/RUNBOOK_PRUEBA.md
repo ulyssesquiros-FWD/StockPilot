@@ -1,7 +1,8 @@
 # Runbook de Prueba en Instancia Real — Workflows n8n (`WF-01`, `WF-02`, `WF-03`)
 
 > **Estado general de ejecución real:** **`PENDIENTE DE EJECUCIÓN`** (no existe una instancia externa de n8n ejecutándose en este entorno local).  
-> **Validación estática completada en código:** [`backend/src/tests/n8n_workflows_static.test.js`](../../backend/src/tests/n8n_workflows_static.test.js) verifica la estructura JSON, nodos sin huérfanos, referencias `$node[...]` y variables `$env.*` en los 3 archivos (`WF-01`, `WF-02`, `WF-03`).
+> **Validación estática completada en código:** [`backend/src/tests/n8n_workflows_static.test.js`](../../backend/src/tests/n8n_workflows_static.test.js) verifica la estructura JSON, nodos sin huérfanos, referencias `$node[...]` y variables `$env.*` en los 3 archivos (`WF-01`, `WF-02`, `WF-03`).  
+> **Plantilla de evidencia:** Registrar los resultados reales en [`docs/evidencia/EVIDENCIA_N8N.md`](../evidencia/EVIDENCIA_N8N.md).
 
 ---
 

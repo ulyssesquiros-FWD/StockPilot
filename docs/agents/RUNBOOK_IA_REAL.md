@@ -1,7 +1,8 @@
 # Runbook de Validación en Vivo — Proveedor IA Real (`AG-01` a `AG-08`)
 
-> **Estado general:** **`PENDIENTE DE EJECUCIÓN`** (las pruebas automatizadas del repositorio corren con `AI_ENABLED=false` y con mocks de `invokeModel` para no depender de llaves privadas ni generar costos en CI).  
-> **Nunca escriba ni guarde `AI_API_KEY` en archivos versionados.** Use únicamente `backend/.env` local (ignorado por Git) o variables de entorno del servidor.
+> **Estado general:** **`VALIDADO EN VIVO (2026-12-06)`** para los 8 agentes (`AG-01`..`AG-08`) con `AI_PROVIDER=deepseek` (`deepseek-flash`) sobre MySQL `9.3.0` (`stockpilot_test_db`); la suite automatizada en CI corre con `AI_ENABLED=false` y mocks de `invokeModel` para no exponer llaves ni generar costos recurrentes.  
+> **Nunca escriba ni guarde `AI_API_KEY` en archivos versionados.** Use únicamente `backend/.env` local (ignorado por Git) o variables de entorno del servidor.  
+> **Evidencia ejecutada (`2026-12-06`):** [`docs/evidencia/EVIDENCIA_IA_VIVO.md`](../evidencia/EVIDENCIA_IA_VIVO.md).
 
 ---
 
