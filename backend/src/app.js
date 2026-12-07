@@ -57,6 +57,7 @@ function createApp() {
   app.use('/api/v1/users', noStoreCache);
   app.use('/api/v1/governance', noStoreCache);
   app.use('/api/v1/reports', noStoreCache);
+  app.use('/api/v1/ai', noStoreCache);
 
   app.use('/api/v1', apiRateLimiter, apiV1Routes);
 
