@@ -21,6 +21,10 @@ const IotDevice = require('./IotDevice')(sequelize);
 const SensorCalibration = require('./SensorCalibration')(sequelize);
 const DeviceEvent = require('./DeviceEvent')(sequelize);
 const AiAgentRun = require('./AiAgentRun')(sequelize);
+const AiConversation = require('./AiConversation')(sequelize);
+const AiMessage = require('./AiMessage')(sequelize);
+const AiGeneratedReport = require('./AiGeneratedReport')(sequelize);
+const AiWelcomeBriefing = require('./AiWelcomeBriefing')(sequelize);
 const ExternalApiLog = require('./ExternalApiLog')(sequelize);
 const ExchangeRate = require('./ExchangeRate')(sequelize);
 const AuditLog = require('./AuditLog')(sequelize);
@@ -139,6 +143,25 @@ AiAgentRun.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 User.hasMany(AiAgentRun, { foreignKey: 'user_id', as: 'aiRuns' });
 AiAgentRun.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 
+Business.hasMany(AiConversation, { foreignKey: 'business_id', as: 'aiConversations' });
+AiConversation.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+User.hasMany(AiConversation, { foreignKey: 'user_id', as: 'aiConversations' });
+AiConversation.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+AiConversation.hasMany(AiMessage, { foreignKey: 'conversation_id', as: 'messages' });
+AiMessage.belongsTo(AiConversation, { foreignKey: 'conversation_id', as: 'conversation' });
+
+Business.hasMany(AiGeneratedReport, { foreignKey: 'business_id', as: 'aiGeneratedReports' });
+AiGeneratedReport.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+User.hasMany(AiGeneratedReport, { foreignKey: 'user_id', as: 'aiGeneratedReports' });
+AiGeneratedReport.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+AiConversation.hasMany(AiGeneratedReport, { foreignKey: 'conversation_id', as: 'reports' });
+AiGeneratedReport.belongsTo(AiConversation, { foreignKey: 'conversation_id', as: 'conversation' });
+
+Business.hasMany(AiWelcomeBriefing, { foreignKey: 'business_id', as: 'aiWelcomeBriefings' });
+AiWelcomeBriefing.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+User.hasMany(AiWelcomeBriefing, { foreignKey: 'user_id', as: 'aiWelcomeBriefings' });
+AiWelcomeBriefing.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+
 Business.hasMany(ExternalApiLog, { foreignKey: 'business_id', as: 'externalApiLogs' });
 ExternalApiLog.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 
@@ -215,6 +238,10 @@ module.exports = {
   SensorCalibration,
   DeviceEvent,
   AiAgentRun,
+  AiConversation,
+  AiMessage,
+  AiGeneratedReport,
+  AiWelcomeBriefing,
   ExternalApiLog,
   ExchangeRate,
   AuditLog,

@@ -148,13 +148,26 @@ async function logProviderCall({ businessId, provider, statusCode, durationMs, o
   }
 }
 
+function normalizeHistoryMessages(historyMessages = []) {
+  if (!Array.isArray(historyMessages)) return [];
+  return historyMessages
+    .slice(-8)
+    .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+    .map(m => ({
+      role: m.role,
+      content: redactPII(m.content).slice(0, 1200)
+    }));
+}
+
 async function executeProviderRequest({
   businessId,
   cfg,
   systemPrompt,
   userPrompt,
   fallbackText,
-  maxTokensOverride = null
+  maxTokensOverride = null,
+  historyMessages = [],
+  temperature = 0.25
 }) {
   const startedAt = Date.now();
   const { provider, model: configuredModel, apiKey, baseUrl, timeoutMs } = cfg;
@@ -162,6 +175,8 @@ async function executeProviderRequest({
   const endpoint = buildChatCompletionsUrl(baseUrl);
   const sanitizedSystem = redactPII(systemPrompt);
   const sanitizedUser = redactPII(userPrompt);
+  const sanitizedHistory = normalizeHistoryMessages(historyMessages);
+  const safeTemp = Number.isFinite(Number(temperature)) ? Math.min(0.7, Math.max(0, Number(temperature))) : 0.25;
 
   let lastClassification = null;
   let lastHttpStatus = null;
@@ -181,12 +196,13 @@ async function executeProviderRequest({
         body: JSON.stringify({
           model: configuredModel,
           max_tokens: maxTokens,
-          temperature: 0.2,
+          temperature: safeTemp,
           ...(provider === 'deepseek' && !configuredModel.includes('reasoner')
             ? { thinking: { type: 'disabled' } }
             : {}),
           messages: [
             { role: 'system', content: sanitizedSystem },
+            ...sanitizedHistory,
             { role: 'user', content: sanitizedUser }
           ]
         }),
@@ -364,7 +380,9 @@ async function invokeModel({
   systemPrompt,
   userPrompt,
   fallbackText,
-  maxTokensOverride = null
+  maxTokensOverride = null,
+  historyMessages = [],
+  temperature = 0.25
 }) {
   const startedAt = Date.now();
   const cfg = getAiRuntimeConfig();
@@ -415,9 +433,10 @@ async function invokeModel({
   }
 
   // Deduplicate identical in-flight requests to prevent accidental double-charge
+  const historyFingerprint = Array.isArray(historyMessages) ? historyMessages.length : 0;
   const dedupKey = crypto
     .createHash('sha256')
-    .update(`${businessId || 0}|${configuredModel}|${systemPrompt}|${userPrompt}`)
+    .update(`${businessId || 0}|${configuredModel}|${historyFingerprint}|${systemPrompt}|${userPrompt}`)
     .digest('hex');
 
   if (inFlightRequests.has(dedupKey)) {
@@ -455,7 +474,9 @@ async function invokeModel({
     systemPrompt,
     userPrompt,
     fallbackText,
-    maxTokensOverride
+    maxTokensOverride,
+    historyMessages,
+    temperature
   }).finally(() => {
     activeRequests = Math.max(0, activeRequests - 1);
     inFlightRequests.delete(dedupKey);

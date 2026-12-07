@@ -307,7 +307,63 @@ export const apiClient = {
         method: 'DELETE'
       },
       timeoutMs
-    )
+    ),
+
+  async downloadBlob(endpoint, timeoutMs = 30000, allowRefreshRetry = true) {
+    const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    const token = getAuthToken();
+    const csrfToken = getCookieValue('sp_csrf_token');
+
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          'X-Requested-With': 'StockPilotHttpClient',
+          ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        signal: controller.signal
+      });
+
+      if (response.status === 401 && allowRefreshRetry) {
+        const refreshed = await tryRefreshAccessToken();
+        if (refreshed) {
+          clearTimeout(timeoutId);
+          return await this.downloadBlob(endpoint, timeoutMs, false);
+        }
+      }
+
+      if (!response.ok) {
+        const errBody = await response.json().catch(() => null);
+        throw new ApiError(
+          errBody?.message || 'No se pudo descargar el documento solicitado.',
+          response.status,
+          errBody,
+          errBody?.code
+        );
+      }
+
+      const disposition = response.headers.get('content-disposition') || '';
+      const nameMatch = disposition.match(/filename="?([^";]+)"?/i);
+      const blob = await response.blob();
+      return {
+        blob,
+        filename: nameMatch ? nameMatch[1] : null,
+        contentType: response.headers.get('content-type') || 'application/octet-stream'
+      };
+    } catch (error) {
+      if (error.name === 'AbortError') {
+        throw new ApiError('Tiempo de espera agotado al descargar el reporte.', 408);
+      }
+      if (error instanceof ApiError) throw error;
+      throw new ApiError('Error de red al intentar descargar el reporte.', 0);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
 };
 
 export default apiClient;

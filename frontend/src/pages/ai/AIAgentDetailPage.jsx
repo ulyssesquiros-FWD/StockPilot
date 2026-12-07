@@ -1,13 +1,17 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Bot, Play, ShieldCheck, ClipboardList } from 'lucide-react';
+import { ArrowLeft, Bot, Send, ShieldCheck, ClipboardList, Wrench } from 'lucide-react';
 import { useNotification } from '../../context/NotificationContext';
 import aiService from '../../services/aiService';
 import Button from '../../components/ui/Button';
 import LoadingState from '../../components/ui/LoadingState';
+import NaturalMessageContent from '../../components/ai/NaturalMessageContent';
+import ReportDownloadCard from '../../components/ai/ReportDownloadCard';
+import ToolResultCards from '../../components/ai/ToolResultCards';
+import ExecutionStepsIndicator from '../../components/ai/ExecutionStepsIndicator';
 
 const SAMPLE_PROMPTS = {
-  'AG-01': 'Resume existencias totales, productos agotados y alertas activas.',
+  'AG-01': 'Resume existencias totales, categorías, productos agotados y alertas activas.',
   'AG-02': 'Interpreta la rotación, cobertura y productos con mayor movimiento en Kardex.',
   'AG-03': 'Genera una propuesta de reposición priorizada con cantidades sugeridas.',
   'AG-04': 'Clasifica el producto "Cable USB-C Blindado 2m" según las categorías de la empresa.',
@@ -25,7 +29,8 @@ export default function AIAgentDetailPage() {
   const [agent, setAgent] = useState(null);
   const [runs, setRuns] = useState([]);
   const [prompt, setPrompt] = useState(SAMPLE_PROMPTS[code] || '');
-  const [latestResult, setLatestResult] = useState(null);
+  const [conversationId, setConversationId] = useState(null);
+  const [turns, setTurns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
 
@@ -54,22 +59,75 @@ export default function AIAgentDetailPage() {
   }, [code, notifyError]);
 
   useEffect(() => {
+    setConversationId(null);
+    setTurns([]);
     loadData();
   }, [loadData]);
 
   const handleExecute = async (e) => {
-    e.preventDefault();
+    e?.preventDefault();
+    if (!prompt.trim() || running) return;
+    const text = prompt.trim();
+    setPrompt('');
     setRunning(true);
+
+    const userTurn = { id: `u-${Date.now()}`, sender: 'user', text };
+    setTurns((prev) => [...prev, userTurn]);
+
     try {
-      const res = await aiService.runAgent(code, prompt);
-      setLatestResult(res);
-      notifySuccess(`Ejecución de ${code} completada y registrada en auditoría.`);
+      const res = await aiService.chat({
+        message: text,
+        conversationId,
+        agentCode: code
+      });
+      if (res.conversationId) setConversationId(res.conversationId);
+      const aiTurn = {
+        id: `a-${Date.now()}`,
+        sender: 'assistant',
+        text: res.response,
+        origin: res.origin,
+        provider: res.provider,
+        model: res.model,
+        tokensUsed: res.tokensUsed,
+        latencyMs: res.latencyMs,
+        limitation: res.limitation,
+        executionSteps: res.executionSteps || [],
+        cards: res.cards || [],
+        report: res.report || null,
+        pendingAction: res.pendingAction || null
+      };
+      setTurns((prev) => [...prev, aiTurn]);
+      notifySuccess(`Consulta con ${code} completada.`);
       const updatedRuns = await aiService.listRuns(code).catch(() => []);
       setRuns(updatedRuns);
     } catch (err) {
       notifyError(err.message || `No tienes permiso o falló la ejecución de ${code}.`);
     } finally {
       setRunning(false);
+    }
+  };
+
+  const handleConfirmAction = async (actionId) => {
+    try {
+      const res = await aiService.confirmAction(actionId);
+      setTurns((prev) => [
+        ...prev.map((t) =>
+          t.pendingAction?.actionId === actionId
+            ? {
+                ...t,
+                cards: (t.cards || []).map((c) =>
+                  c.type === 'confirmation' && c.action?.actionId === actionId
+                    ? { ...c, action: { ...c.action, status: 'executed' } }
+                    : c
+                )
+              }
+            : t
+        ),
+        { id: `c-${Date.now()}`, sender: 'assistant', text: res.message, origin: 'mysql_action' }
+      ]);
+      notifySuccess('Operación confirmada y ejecutada.');
+    } catch (err) {
+      notifyError(err.message || 'No se pudo confirmar la acción.');
     }
   };
 
@@ -83,7 +141,7 @@ export default function AIAgentDetailPage() {
             Volver al Centro de IA
           </Button>
           <h1>{agent.code} · {agent.name}</h1>
-          <p className="text-secondary">{agent.summary || agent.objective}</p>
+          <p className="text-secondary">{agent.specialty || agent.summary || agent.objective}</p>
         </div>
         <span className={`badge ${agent.generativeConfigured ? 'badge-success' : 'badge-warning'}`}>
           {agent.generativeConfigured
@@ -92,34 +150,97 @@ export default function AIAgentDetailPage() {
         </span>
       </div>
 
-      {/* Split Workspace: Left Sesión de trabajo + Right Trazabilidad — Mockups 30..37 */}
       <div className="sp-split-grid">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div className="sp-card">
             <div className="sp-card-header">
               <h3 style={{ fontSize: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Bot size={18} color="#2563EB" /> Sesión de trabajo
+                <Bot size={18} color="#2563EB" /> Conversación interactiva con {agent.code}
               </h3>
               <span className="text-secondary">
-                Roles permitidos: {(agent.allowedRoles || []).join(', ')}
+                Roles: {(agent.allowedRoles || []).join(', ')}
               </span>
             </div>
 
+            {turns.length > 0 && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                  maxHeight: '420px',
+                  overflowY: 'auto',
+                  padding: '12px',
+                  borderRadius: '10px',
+                  backgroundColor: 'var(--bg-surface)',
+                  border: '1px solid var(--border-color)',
+                  marginBottom: '12px'
+                }}
+              >
+                {turns.map((turn) => {
+                  const isAi = turn.sender === 'assistant';
+                  return (
+                    <div
+                      key={turn.id}
+                      style={{
+                        alignSelf: isAi ? 'flex-start' : 'flex-end',
+                        maxWidth: '92%',
+                        padding: '10px 14px',
+                        borderRadius: '10px',
+                        backgroundColor: isAi ? 'var(--bg-surface-alt)' : '#2563EB',
+                        color: isAi ? 'var(--text-main)' : '#FFFFFF'
+                      }}
+                    >
+                      {isAi ? (
+                        <NaturalMessageContent text={turn.text} />
+                      ) : (
+                        <div style={{ fontSize: '13.5px' }}>{turn.text}</div>
+                      )}
+
+                      {isAi && <ExecutionStepsIndicator steps={turn.executionSteps} />}
+                      {isAi && <ToolResultCards cards={turn.cards} onConfirmAction={handleConfirmAction} />}
+                      {isAi && turn.report && (
+                        <ReportDownloadCard
+                          report={turn.report}
+                          onRequestAlternateFormat={(rt, fmt) =>
+                            aiService.generateReport({ reportType: rt, format: fmt, conversationId })
+                              .then((rep) => aiService.downloadReport(rep.id, rep.fileName))
+                          }
+                        />
+                      )}
+                      {isAi && (turn.tokensUsed || turn.latencyMs) && (
+                        <div style={{ marginTop: '6px', fontSize: '11px', color: 'var(--text-secondary)' }}>
+                          {turn.origin === 'provider' ? `${turn.provider} (${turn.model})` : 'Motor determinista'}
+                          {turn.tokensUsed ? ` · ${turn.tokensUsed} tokens` : ''}
+                          {turn.latencyMs ? ` · ${turn.latencyMs} ms` : ''}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {running && (
+                  <div style={{ alignSelf: 'flex-start' }}>
+                    <ExecutionStepsIndicator loading activeLabel={`Consultando con ${agent.name}...`} />
+                  </div>
+                )}
+              </div>
+            )}
+
             <form onSubmit={handleExecute}>
               <div className="form-group">
-                <label className="form-label" htmlFor="agent-prompt">Consulta para {agent.code}</label>
+                <label className="form-label" htmlFor="agent-prompt">Consulta o seguimiento para {agent.code}</label>
                 <textarea
                   id="agent-prompt"
                   className="form-textarea"
                   rows={3}
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
-                  placeholder="Describe el análisis solicitado..."
+                  placeholder={`Pregunta algo a ${agent.name} o solicita un reporte...`}
                 />
               </div>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <Button type="submit" variant="primary" loading={running} icon={<Play size={15} />}>
-                  Ejecutar consulta auditable
+                <Button type="submit" variant="primary" loading={running} icon={<Send size={15} />}>
+                  Enviar consulta
                 </Button>
                 {code === 'AG-03' && (
                   <Button
@@ -130,113 +251,56 @@ export default function AIAgentDetailPage() {
                       navigate('/ordenes-reposicion', {
                         state: {
                           fromAi: true,
-                          notes: latestResult?.output?.summary || 'Propuesta sugerida por AG-03 (pendiente confirmación humana).'
+                          notes: turns.filter(t => t.sender === 'assistant').slice(-1)[0]?.text || 'Propuesta sugerida por AG-03.'
                         }
                       })
                     }
                   >
-                    Crear borrador en Órdenes de Reposición
+                    Abrir Órdenes de Reposición
                   </Button>
                 )}
               </div>
             </form>
           </div>
-
-          {latestResult && (
-            <div className="sp-card" style={{ borderColor: '#2563EB' }}>
-              <div className="sp-card-header">
-                <h3 style={{ fontSize: '16px' }}>Resultado generado</h3>
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <span className={`badge ${latestResult.origin === 'provider' ? 'badge-success' : 'badge-warning'}`}>
-                    {latestResult.origin === 'provider'
-                      ? `provider · ${latestResult.provider} (${latestResult.model})`
-                      : `rules_engine (${latestResult.status || 'fallback'})`}
-                  </span>
-                  {latestResult.tokensUsed !== null && latestResult.tokensUsed !== undefined && (
-                    <span className="badge badge-info">{latestResult.tokensUsed} tokens</span>
-                  )}
-                  {latestResult.latencyMs !== undefined && (
-                    <span className="badge badge-neutral">{latestResult.latencyMs} ms</span>
-                  )}
-                </div>
-              </div>
-
-              {latestResult.limitation && (
-                <div
-                  role={latestResult.providerErrorCode ? 'alert' : 'note'}
-                  style={{
-                    padding: '8px 12px',
-                    borderRadius: '8px',
-                    backgroundColor: latestResult.origin === 'provider' ? 'var(--color-primary-blue-light)' : 'var(--sp-amber-light)',
-                    color: latestResult.origin === 'provider' ? '#1E40AF' : '#92400E',
-                    fontSize: '12px',
-                    marginBottom: '12px'
-                  }}
-                >
-                  {latestResult.limitation}
-                </div>
-              )}
-
-              <div style={{ lineHeight: 1.6, marginBottom: '12px', whiteSpace: 'pre-wrap' }}>
-                {latestResult.response || latestResult.output?.summary}
-              </div>
-
-              {Array.isArray(latestResult.output?.recommendations) && latestResult.output.recommendations.length > 0 && (
-                <div style={{ marginBottom: '12px' }}>
-                  <div style={{ fontWeight: 700, fontSize: '13px', marginBottom: '6px' }}>Recomendaciones:</div>
-                  <ul style={{ paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    {latestResult.output.recommendations.map((rec, i) => (
-                      <li key={i}>{rec}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {latestResult.output?.metrics && (
-                <pre
-                  style={{
-                    padding: '10px 12px',
-                    borderRadius: '8px',
-                    backgroundColor: 'var(--bg-surface-alt)',
-                    fontSize: '12px',
-                    overflowX: 'auto'
-                  }}
-                >
-                  {JSON.stringify(latestResult.output.metrics, null, 2)}
-                </pre>
-              )}
-            </div>
-          )}
         </div>
 
-        {/* Right Governance & History Panel */}
+        {/* Right Governance, Tools & History Panel */}
         <div className="sp-card">
           <div className="sp-card-header">
             <h3 style={{ fontSize: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <ShieldCheck size={17} color="#10B981" /> Trazabilidad y protección
+              <ShieldCheck size={17} color="#10B981" /> Alcance, herramientas e historial
             </h3>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px', fontSize: '12.5px' }}>
+            {Array.isArray(agent.tools) && agent.tools.length > 0 && (
+              <div style={{ padding: '10px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)' }}>
+                <div style={{ fontWeight: 700, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  <Wrench size={13} color="#2563EB" /> Herramientas autorizadas:
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                  {agent.tools.map((t) => (
+                    <span key={t} className="badge badge-info">{t}</span>
+                  ))}
+                </div>
+              </div>
+            )}
             <div style={{ padding: '10px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)' }}>
-              <strong>Aislamiento multiempresa:</strong> Solo consulta datos del tenant autenticado en MySQL.
+              <strong>Límites de control:</strong> {agent.limits || agent.actionsPolicy}
             </div>
             <div style={{ padding: '10px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)' }}>
-              <strong>Privacidad:</strong> Redacción automática de correos, teléfonos o tokens antes de salir al proveedor IA.
-            </div>
-            <div style={{ padding: '10px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)' }}>
-              <strong>Confirmación humana:</strong> {agent.requiresHumanApproval ? 'Requerida para acciones derivadas.' : 'Agente de consulta informativa.'}
+              <strong>Confirmación humana:</strong> {agent.requiresHumanApproval ? 'Requerida para acciones sensibles.' : 'Agente de consulta informativa.'}
             </div>
           </div>
 
-          <div style={{ fontWeight: 700, fontSize: '13px', marginBottom: '8px' }}>Historial de {agent.code}</div>
+          <div style={{ fontWeight: 700, fontSize: '13px', marginBottom: '8px' }}>Historial reciente de {agent.code}</div>
           {runs.length === 0 ? (
             <p className="text-secondary">Sin ejecuciones previas.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {runs.slice(0, 6).map((r) => (
                 <div key={r.id} style={{ padding: '8px 10px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)', fontSize: '12px' }}>
-                  <div style={{ fontWeight: 700 }}>{r.outputSummary}</div>
+                  <div style={{ fontWeight: 600 }}>{r.outputSummary}</div>
                   <div className="text-secondary">
                     {r.userName} · {new Date(r.createdAt).toLocaleString('es-CR')}
                   </div>

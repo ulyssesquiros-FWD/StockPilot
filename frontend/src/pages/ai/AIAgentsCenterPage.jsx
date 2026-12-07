@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bot, ShieldCheck, ArrowRight, History } from 'lucide-react';
+import { Bot, ShieldCheck, ArrowRight, History, Activity } from 'lucide-react';
 import aiService from '../../services/aiService';
 import Button from '../../components/ui/Button';
 import LoadingState from '../../components/ui/LoadingState';
@@ -9,17 +9,20 @@ export default function AIAgentsCenterPage() {
   const navigate = useNavigate();
   const [agents, setAgents] = useState([]);
   const [runs, setRuns] = useState([]);
+  const [metrics, setMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [agList, runList] = await Promise.all([
+      const [agList, runList, metricsData] = await Promise.all([
         aiService.listAgents(),
-        aiService.listRuns().catch(() => [])
+        aiService.listRuns().catch(() => []),
+        aiService.getMetrics().catch(() => null)
       ]);
       setAgents(agList);
       setRuns(runList);
+      setMetrics(metricsData);
     } finally {
       setLoading(false);
     }
@@ -41,7 +44,7 @@ export default function AIAgentsCenterPage() {
         <div className="page-header-info">
           <h1>Centro de Agentes de Inteligencia Artificial</h1>
           <p className="text-secondary">
-            8 agentes especializados con verificación de rol, redacción PII, proveedor DeepSeek configurable, motor determinista sobre MySQL y aprobación humana.
+            8 agentes especializados con herramientas autorizadas, aislamiento por empresa, proveedor DeepSeek, respaldo determinista y trazabilidad.
           </p>
         </div>
         <span className={`badge ${generativeConfigured ? 'badge-success' : 'badge-warning'}`}>
@@ -51,7 +54,34 @@ export default function AIAgentsCenterPage() {
         </span>
       </div>
 
-      {/* 2x4 Grid of 8 Agents — Mockup 29 */}
+      {metrics && (
+        <div className="kpi-grid" style={{ marginBottom: '20px' }}>
+          <div className="sp-card" style={{ padding: '14px' }}>
+            <div className="text-secondary" style={{ fontSize: '12px' }}>Ejecuciones auditadas</div>
+            <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '4px' }}>{metrics.totalRuns}</div>
+            <div style={{ fontSize: '11.5px', color: '#047857' }}>Éxito proveedor: {metrics.successRate}%</div>
+          </div>
+          <div className="sp-card" style={{ padding: '14px' }}>
+            <div className="text-secondary" style={{ fontSize: '12px' }}>Latencia promedio</div>
+            <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '4px' }}>{metrics.avgLatencyMs} ms</div>
+            <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>Fallback: {metrics.fallbackRate}%</div>
+          </div>
+          <div className="sp-card" style={{ padding: '14px' }}>
+            <div className="text-secondary" style={{ fontSize: '12px' }}>Consumo acumulado</div>
+            <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '4px' }}>{Number(metrics.tokens?.total || 0).toLocaleString('es-CR')} tok.</div>
+            <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+              Entrada {metrics.tokens?.prompt || 0} / Salida {metrics.tokens?.completion || 0}
+            </div>
+          </div>
+          <div className="sp-card" style={{ padding: '14px' }}>
+            <div className="text-secondary" style={{ fontSize: '12px' }}>Reportes IA generados</div>
+            <div style={{ fontSize: '22px', fontWeight: 800, marginTop: '4px' }}>{metrics.reportsGenerated}</div>
+            <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>Fallidos: {metrics.reportsFailed}</div>
+          </div>
+        </div>
+      )}
+
+      {/* 2x4 Grid of 8 Agents */}
       <div className="sp-grid-4" style={{ marginBottom: '24px' }}>
         {agents.map((ag, idx) => (
           <div
@@ -79,11 +109,20 @@ export default function AIAgentsCenterPage() {
                 >
                   {String(idx + 1).padStart(2, '0')} · {ag.code}
                 </span>
-                <Bot size={18} color="#2563EB" />
+                <Bot size={18} color={ag.visualIdentity?.accentColor || '#2563EB'} />
               </div>
 
               <h3 style={{ fontSize: '15px', marginBottom: '6px' }}>{ag.name}</h3>
-              <p className="text-secondary" style={{ lineHeight: 1.5 }}>{ag.summary || ag.objective}</p>
+              <p className="text-secondary" style={{ lineHeight: 1.5, fontSize: '12.5px' }}>
+                {ag.specialty || ag.summary || ag.objective}
+              </p>
+
+              {Array.isArray(ag.tools) && ag.tools.length > 0 && (
+                <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--text-secondary)' }}>
+                  <Activity size={11} style={{ display: 'inline', marginRight: '4px' }} />
+                  {ag.tools.length} herramienta(s) autorizada(s)
+                </div>
+              )}
             </div>
 
             <div>
@@ -114,7 +153,7 @@ export default function AIAgentsCenterPage() {
       <div className="sp-card">
         <div className="sp-card-header">
           <h3 style={{ fontSize: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <History size={17} /> Historial reciente de ejecuciones (`ai_agent_runs`)
+            <History size={17} /> Historial reciente de ejecuciones
           </h3>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px', color: '#10B981', fontWeight: 700 }}>
             <ShieldCheck size={15} /> Secretos aislados en backend
