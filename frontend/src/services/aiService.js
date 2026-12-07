@@ -197,6 +197,75 @@ export const aiService = {
     return await apiClient.patch(`/ai/pricing/${encodeURIComponent(id)}`, payload);
   },
 
+  async listBudgets() {
+    const items = await apiClient.get('/ai/budgets');
+    return Array.isArray(items) ? items : [];
+  },
+
+  async createBudget(payload) {
+    const res = await apiClient.post('/ai/budgets', payload);
+    notifyLocalUsageUpdated({ source: 'budget_create' });
+    return res;
+  },
+
+  async updateBudget(id, payload) {
+    const res = await apiClient.patch(`/ai/budgets/${encodeURIComponent(id)}`, payload);
+    notifyLocalUsageUpdated({ source: 'budget_update' });
+    return res;
+  },
+
+  async getUsersBudgets() {
+    return await apiClient.get('/ai/budgets/users');
+  },
+
+  async getRolesBudgets() {
+    const items = await apiClient.get('/ai/budgets/roles');
+    return Array.isArray(items) ? items : [];
+  },
+
+  async getMyBudget() {
+    return await apiClient.get('/ai/budgets/me');
+  },
+
+  async getBudgetHistory(id) {
+    const items = await apiClient.get(`/ai/budgets/${encodeURIComponent(id)}/history`);
+    return Array.isArray(items) ? items : [];
+  },
+
+  async listAiAlerts(params = {}) {
+    const items = await apiClient.get('/ai/alerts', params);
+    return Array.isArray(items) ? items : [];
+  },
+
+  async markAiAlertRead(id) {
+    const res = await apiClient.patch(`/ai/alerts/${encodeURIComponent(id)}/read`, {});
+    notifyLocalUsageUpdated({ source: 'alert_read' });
+    return res;
+  },
+
+  async createBudgetRequest(payload) {
+    const res = await apiClient.post('/ai/budget-requests', payload);
+    notifyLocalUsageUpdated({ source: 'budget_request_create' });
+    return res;
+  },
+
+  async listBudgetRequests(params = {}) {
+    const items = await apiClient.get('/ai/budget-requests', params);
+    return Array.isArray(items) ? items : [];
+  },
+
+  async approveBudgetRequest(id, payload = {}) {
+    const res = await apiClient.post(`/ai/budget-requests/${encodeURIComponent(id)}/approve`, payload);
+    notifyLocalUsageUpdated({ source: 'budget_request_approve' });
+    return res;
+  },
+
+  async rejectBudgetRequest(id, payload = {}) {
+    const res = await apiClient.post(`/ai/budget-requests/${encodeURIComponent(id)}/reject`, payload);
+    notifyLocalUsageUpdated({ source: 'budget_request_reject' });
+    return res;
+  },
+
   async askAssistant(prompt, context = {}) {
     try {
       const result = await this.chat({
@@ -222,6 +291,7 @@ export const aiService = {
         aiEnabled: Boolean(result?.aiEnabled),
         generativeConfigured: Boolean(result?.generativeConfigured),
         limitation: result?.limitation || '',
+        budgetWarnings: result?.budgetWarnings || [],
         response: responseText,
         executionSteps: result?.executionSteps || [],
         toolsUsed: result?.toolsUsed || [],
@@ -232,7 +302,23 @@ export const aiService = {
         structuredOutput: result,
         timestamp: result?.createdAt || new Date().toISOString()
       };
-    } catch {
+    } catch (err) {
+      if (err?.code === 'AI_BUDGET_EXCEEDED' || err?.code === 'AI_BUDGET_APPROVAL_REQUIRED') {
+        notifyLocalUsageUpdated({ source: 'budget_blocked' });
+        return {
+          origin: 'budget_guard',
+          source: 'budget_guard',
+          aiEnabled: true,
+          generativeConfigured: true,
+          budgetBlocked: true,
+          providerErrorCode: err.code,
+          response: err.message,
+          executionSteps: [],
+          cards: [],
+          budgetDetails: err.data?.details || null,
+          timestamp: new Date().toISOString()
+        };
+      }
       return {
         origin: 'demo',
         source: 'local_engine',

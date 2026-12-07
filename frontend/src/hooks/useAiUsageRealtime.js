@@ -86,7 +86,11 @@ export default function useAiUsageRealtime(onUpdate, enabled = true) {
           buffer = frames.pop() || '';
           for (const frame of frames) {
             if (frame.includes('event: usage_updated')) {
-              triggerRefresh({ source: 'sse' });
+              triggerRefresh({ source: 'sse', eventType: 'usage_updated' });
+            } else if (frame.includes('event: budget_alert')) {
+              triggerRefresh({ source: 'sse', eventType: 'budget_alert' });
+            } else if (frame.includes('event: budget_updated')) {
+              triggerRefresh({ source: 'sse', eventType: 'budget_updated' });
             } else if (frame.includes('event: connected')) {
               setConnectionStatus('live');
             }

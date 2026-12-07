@@ -2,6 +2,12 @@ const crypto = require('crypto');
 const env = require('../../config/env');
 const models = require('../../models');
 const { recordProviderUsage, normalizeUsageFields } = require('./aiUsageService');
+const { findEffectivePricing } = require('./aiPricingService');
+const {
+  estimateCallCapacity,
+  reserveBudgetCapacity,
+  reconcileBudgetReservation
+} = require('./aiBudgetService');
 
 const RETRYABLE_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
 const MAX_TRANSIENT_RETRIES = 1;
@@ -168,6 +174,14 @@ async function safeRecordUsage(entry) {
   }
 }
 
+async function safeReconcileReservation(entry) {
+  try {
+    return await reconcileBudgetReservation(entry);
+  } catch {
+    return null;
+  }
+}
+
 async function executeProviderRequest({
   businessId,
   cfg,
@@ -188,6 +202,16 @@ async function executeProviderRequest({
   const sanitizedHistory = normalizeHistoryMessages(historyMessages);
   const safeTemp = Number.isFinite(Number(temperature)) ? Math.min(0.7, Math.max(0, Number(temperature))) : 0.25;
   const parentReqId = usageContext.parentRequestId || crypto.randomUUID();
+  const effectivePricing = businessId
+    ? await findEffectivePricing({ businessId, provider, model: configuredModel }).catch(() => null)
+    : null;
+  const capacityEstimate = estimateCallCapacity({
+    systemPrompt: sanitizedSystem,
+    userPrompt: sanitizedUser,
+    historyMessages: sanitizedHistory,
+    maxTokens,
+    pricing: effectivePricing
+  });
 
   let lastClassification = null;
   let lastHttpStatus = null;
@@ -198,8 +222,22 @@ async function executeProviderRequest({
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     const attemptStartedAt = new Date();
     const callRequestId = crypto.randomUUID();
+    let reservationRes = null;
 
     try {
+      if (businessId) {
+        reservationRes = await reserveBudgetCapacity({
+          businessId,
+          userId: usageContext.userId || null,
+          roleCode: usageContext.roleCode || null,
+          requestId: callRequestId,
+          parentRequestId: parentReqId,
+          estimatedTokens: capacityEstimate.estimatedTotalTokens,
+          estimatedCostUsd: capacityEstimate.estimatedCostUsd,
+          now: attemptStartedAt
+        });
+      }
+
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
@@ -263,6 +301,19 @@ async function executeProviderRequest({
           startedAt: attemptStartedAt,
           completedAt: new Date()
         });
+
+        if (businessId) {
+          await safeReconcileReservation({
+            businessId,
+            userId: usageContext.userId || null,
+            roleCode: usageContext.roleCode || null,
+            requestId: callRequestId,
+            actualTokens: failedUsageRec?.total_tokens ?? null,
+            actualCostUsd: failedUsageRec?.total_cost !== null && failedUsageRec?.total_cost !== undefined ? Number(failedUsageRec.total_cost) : null,
+            usageSource: failedUsageRec?.usage_source || 'usage_unavailable',
+            failed: true
+          });
+        }
 
         if (classified.retryable && attempt < MAX_TRANSIENT_RETRIES) {
           await sleep(RETRY_DELAY_MS);
@@ -347,6 +398,19 @@ async function executeProviderRequest({
         completedAt: new Date()
       });
 
+      if (businessId) {
+        await safeReconcileReservation({
+          businessId,
+          userId: usageContext.userId || null,
+          roleCode: usageContext.roleCode || null,
+          requestId: callRequestId,
+          actualTokens: normalizedUsage.totalTokens,
+          actualCostUsd: usageRec && usageRec.total_cost !== null ? Number(usageRec.total_cost) : null,
+          usageSource: normalizedUsage.usageSource,
+          failed: !usedProvider
+        });
+      }
+
       return {
         origin: usedProvider ? 'provider' : 'rules_engine',
         aiEnabled: true,
@@ -367,6 +431,7 @@ async function executeProviderRequest({
         parentRequestId: parentReqId,
         costUsd: usageRec && usageRec.total_cost !== null ? Number(usageRec.total_cost) : null,
         pricingStatus: usageRec?.pricing_status || 'not_applicable',
+        budgetWarnings: reservationRes?.warnings || [],
         finishReason,
         latencyMs,
         attempts: attempt + 1,
@@ -379,6 +444,9 @@ async function executeProviderRequest({
             : 'El proveedor IA devolvió una respuesta vacía; se muestra análisis determinista.'
       };
     } catch (err) {
+      if (err?.code === 'AI_BUDGET_EXCEEDED' || err?.code === 'AI_BUDGET_APPROVAL_REQUIRED') {
+        throw err;
+      }
       const isTimeout = err.name === 'AbortError';
       const attemptLatencyMs = Date.now() - attemptStartedAt.getTime();
       lastHttpStatus = isTimeout ? 504 : 502;
@@ -415,6 +483,19 @@ async function executeProviderRequest({
         startedAt: attemptStartedAt,
         completedAt: new Date()
       });
+
+      if (businessId) {
+        await safeReconcileReservation({
+          businessId,
+          userId: usageContext.userId || null,
+          roleCode: usageContext.roleCode || null,
+          requestId: callRequestId,
+          actualTokens: null,
+          actualCostUsd: null,
+          usageSource: 'usage_unavailable',
+          failed: true
+        });
+      }
 
       if (attempt < MAX_TRANSIENT_RETRIES) {
         await sleep(RETRY_DELAY_MS);

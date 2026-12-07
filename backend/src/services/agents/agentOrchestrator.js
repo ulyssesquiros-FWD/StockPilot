@@ -450,6 +450,7 @@ async function sendChatMessage({
     temperature: 0.32,
     usageContext: {
       userId: user.id,
+      roleCode: user.role,
       conversationId: conversation.id,
       parentRequestId,
       agentId: primaryAgent.code,
@@ -529,6 +530,7 @@ async function sendChatMessage({
     parentRequestId: llmResult.parentRequestId || parentRequestId,
     costUsd: llmResult.costUsd ?? null,
     pricingStatus: llmResult.pricingStatus || null,
+    budgetWarnings: llmResult.budgetWarnings || [],
     latencyMs: llmResult.latencyMs ?? (Date.now() - startedAt),
     executionSteps,
     toolsUsed,

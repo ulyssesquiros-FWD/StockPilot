@@ -7,6 +7,7 @@ import ReportDownloadCard from '../ai/ReportDownloadCard';
 import ToolResultCards from '../ai/ToolResultCards';
 import ExecutionStepsIndicator from '../ai/ExecutionStepsIndicator';
 import ChatUsagePopover from '../ai/ChatUsagePopover';
+import ChatBudgetBanner from '../ai/budgets/ChatBudgetBanner';
 import {
   Sparkles,
   Send,
@@ -332,6 +333,8 @@ export default function AIChatWidget({ isOpen, onClose }) {
               <span>Limpiar</span>
             </button>
           </div>
+
+          <ChatBudgetBanner compact />
 
           {/* Messages Stream */}
           <div

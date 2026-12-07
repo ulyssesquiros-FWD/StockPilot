@@ -11,6 +11,7 @@ import ReportDownloadCard from '../../components/ai/ReportDownloadCard';
 import ToolResultCards from '../../components/ai/ToolResultCards';
 import ExecutionStepsIndicator from '../../components/ai/ExecutionStepsIndicator';
 import ChatUsagePopover from '../../components/ai/ChatUsagePopover';
+import ChatBudgetBanner from '../../components/ai/budgets/ChatBudgetBanner';
 
 export default function AIAssistantPage() {
   const { user } = useAuth();
@@ -136,6 +137,8 @@ export default function AIAssistantPage() {
               </button>
             </div>
           </div>
+
+          <ChatBudgetBanner />
 
           <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {messages.map((msg) => {

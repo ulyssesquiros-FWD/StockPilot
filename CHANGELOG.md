@@ -4,6 +4,20 @@ Todos los cambios relevantes de StockPilot se documentan en este archivo siguien
 
 ---
 
+## [1.7.0-ai-budgets] - 2026-12-07 (AI Usage Budgets, Token Limits & Smart Alerts)
+
+### Agregado
+- **Presupuestos, Reservas Atómicas y Precedencia de Límites (`ai_usage_budgets`, `ai_usage_reservations`):**
+  - Control centralizado previo y posterior a cada llamada en [`aiProviderAdapter.js`](backend/src/services/agents/aiProviderAdapter.js) mediante [`aiBudgetService.js`](backend/src/services/agents/aiBudgetService.js) con soporte por empresa, rol e individual, precedencia estricta (el límite más restrictivo prevalece; excepciones documentadas no superan el tope empresarial), bloqueos de fila en MySQL (`withTransactionRetry` + `LOCK.UPDATE`) y 4 políticas (`monitor_only`, `warn`, `block`, `block_with_approval`).
+- **Alertas Inteligentes Deduplicadas, Solicitudes de Ampliación y Tiempo Real (`ai_usage_alerts`, `ai_budget_requests`, `ai_budget_change_logs`):**
+  - Evaluación de umbrales configurables (`50%`, `75%`, `90%`, `100%`) sin duplicación por período en [`aiAlertService.js`](backend/src/services/agents/aiAlertService.js), eventos SSE (`budget_alert`, `budget_updated`) en [`aiUsageEvents.js`](backend/src/services/agents/aiUsageEvents.js), envío SMTP opcional solo si está configurado y bitácora de cambios administrativos.
+- **API, Permisos e Interfaz Completa:**
+  - Endpoints `/api/v1/ai/budgets*`, `/api/v1/ai/alerts*` y `/api/v1/ai/budget-requests*` en [`aiBudgetController.js`](backend/src/controllers/aiBudgetController.js) protegidos con 6 permisos granulares (`ai_budget:read`, `ai_budget:manage`, `ai_alert:read`, `ai_alert:manage`, `ai_budget_request:create`, `ai_budget_request:approve`).
+  - Nueva pestaña administrativa **«Presupuestos y alertas»** ([`BudgetsAdminPanel.jsx`](frontend/src/components/ai/budgets/BudgetsAdminPanel.jsx)) y vista propia ([`MyAiBudgetPanel.jsx`](frontend/src/components/ai/budgets/MyAiBudgetPanel.jsx)) en [`AIUsageCostPage.jsx`](frontend/src/pages/ai/AIUsageCostPage.jsx), avisos discretos en Dashboard, chat y campana global en [`Header.jsx`](frontend/src/components/layout/Header.jsx).
+- **Migración, Pruebas y Docs:** `202612070003-ai-usage-budgets-alerts.js`, [`AI_USAGE_BUDGETS_ALERTS.md`](docs/ai/AI_USAGE_BUDGETS_ALERTS.md), [`AI_USAGE_BUDGETS_VALIDATION.md`](docs/qa/AI_USAGE_BUDGETS_VALIDATION.md), `ai_usage_budgets_alerts.integration.test.js` (`6/6` bloques / 24 escenarios) y `aiUsageBudgetsAlerts.test.jsx` (`4/4` tests).
+
+---
+
 ## [1.6.0-ai-usage] - 2026-12-07 (AI Usage & Token Cost Intelligence)
 
 ### Agregado

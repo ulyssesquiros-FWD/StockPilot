@@ -513,31 +513,48 @@ async function generateBriefingPayload(businessId, user, sessionKey = null) {
     ].join(' ');
 
     const crypto = require('crypto');
-    llmResult = await invokeModel({
-      businessId,
-      systemPrompt,
-      userPrompt: wrapUntrustedXml('untrusted_tenant_data', {
-        userName: user?.fullName || user?.name || 'Usuario',
-        role: user?.role,
-        periodHours: BRIEFING_WINDOW_HOURS,
-        periodStartCR: formatReadableDateTimeCR(periodStart, timezone),
-        periodEndCR: formatReadableDateTimeCR(periodEnd, timezone),
-        happened,
-        currentState,
-        priorities: priorities.map(p => ({ title: p.title, detail: p.detail })),
-        failedSources
-      }),
-      fallbackText: deterministicText,
-      maxTokensOverride: 380,
-      temperature: 0.35,
-      usageContext: {
-        userId: user.id,
-        parentRequestId: crypto.randomUUID(),
-        agentId: null,
-        feature: 'welcome_briefing',
-        executionType: 'system_feature'
+    try {
+      llmResult = await invokeModel({
+        businessId,
+        systemPrompt,
+        userPrompt: wrapUntrustedXml('untrusted_tenant_data', {
+          userName: user?.fullName || user?.name || 'Usuario',
+          role: user?.role,
+          periodHours: BRIEFING_WINDOW_HOURS,
+          periodStartCR: formatReadableDateTimeCR(periodStart, timezone),
+          periodEndCR: formatReadableDateTimeCR(periodEnd, timezone),
+          happened,
+          currentState,
+          priorities: priorities.map(p => ({ title: p.title, detail: p.detail })),
+          failedSources
+        }),
+        fallbackText: deterministicText,
+        maxTokensOverride: 380,
+        temperature: 0.35,
+        usageContext: {
+          userId: user.id,
+          roleCode: user?.role || null,
+          parentRequestId: crypto.randomUUID(),
+          agentId: null,
+          feature: 'welcome_briefing',
+          executionType: 'system_feature'
+        }
+      });
+    } catch (err) {
+      if (err?.code === 'AI_BUDGET_EXCEEDED' || err?.code === 'AI_BUDGET_APPROVAL_REQUIRED') {
+        llmResult = {
+          origin: 'rules_engine',
+          provider: 'budget_guard',
+          model: 'deterministic-rules-engine',
+          status: 'completed',
+          content: deterministicText,
+          tokensUsed: null,
+          latencyMs: Date.now() - startedAt
+        };
+      } else {
+        throw err;
       }
-    });
+    }
   }
 
   const cleanNarrative = stripRawMarkdown(sanitizeAiOutput(llmResult.content || deterministicText), { preserveTechnical: false });

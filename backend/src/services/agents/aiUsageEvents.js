@@ -36,6 +36,28 @@ function emitUsageRecorded(businessId, payload = {}) {
   if (!businessId) return;
   invalidateTenantCache(businessId);
   usageEmitter.emit(`usage:${Number(businessId)}`, {
+    eventType: 'usage_updated',
+    businessId: Number(businessId),
+    timestamp: new Date().toISOString(),
+    ...payload
+  });
+}
+
+function emitBudgetAlert(businessId, payload = {}) {
+  if (!businessId) return;
+  usageEmitter.emit(`usage:${Number(businessId)}`, {
+    eventType: 'budget_alert',
+    businessId: Number(businessId),
+    timestamp: new Date().toISOString(),
+    ...payload
+  });
+}
+
+function emitBudgetUpdated(businessId, payload = {}) {
+  if (!businessId) return;
+  invalidateTenantCache(businessId);
+  usageEmitter.emit(`usage:${Number(businessId)}`, {
+    eventType: 'budget_updated',
     businessId: Number(businessId),
     timestamp: new Date().toISOString(),
     ...payload
@@ -52,6 +74,8 @@ function subscribeTenantUsage(businessId, listener) {
 
 module.exports = {
   emitUsageRecorded,
+  emitBudgetAlert,
+  emitBudgetUpdated,
   subscribeTenantUsage,
   getCachedSummary,
   setCachedSummary,
