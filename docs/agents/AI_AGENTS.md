@@ -76,7 +76,7 @@ Para evitar confundir elementos visuales de demostración con agentes de IA real
 ## 5. Estado de Verificación de IA Real
 
 - **En código y pruebas automatizadas (`AI_ENABLED=false` en CI):** verificada la tubería completa (RBAC por agente, anti-inyección, cuota diaria, redacción PII, persistencia en `AiAgentRun`, mock de proveedor `invokeModel` y respaldo determinista para los 8 agentes) en `backend/src/tests/qa_ai_agents.integration.test.js`, `ai_agents_provider_mock.integration.test.js`, `qa_deepseek_provider.integration.test.js` y `security_p2_rbac_owasp_ai.integration.test.js`.
-- **En vivo contra proveedor externo:** depende de configurar en el entorno del servidor las variables `AI_ENABLED`, `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY` y `AI_BASE_URL` (ningún valor secreto se expone ni almacena en el repositorio). Los pasos de validación en vivo se documentan en [`docs/agents/RUNBOOK_IA_REAL.md`](RUNBOOK_IA_REAL.md) con estado `PENDIENTE DE EJECUCIÓN`.
+- **En vivo contra proveedor externo (`2026-12-06`):** verificada la ejecución real de los 8 agentes (`AG-01`..`AG-08`) y `testProviderConnection()` con `deepseek` (`deepseek-flash`) sobre MySQL `9.3.0` (`stockpilot_test_db`), obteniendo **8/8 `origin: "provider"`** (`usedExternalLlm: true`, `status: "completed"`, `runId=1..8` persistidos en `ai_agent_runs` y `0` fugas a un segundo tenant). Evidencia exacta en [`docs/evidencia/EVIDENCIA_IA_VIVO.md`](../evidencia/EVIDENCIA_IA_VIVO.md) y procedimiento en [`docs/agents/RUNBOOK_IA_REAL.md`](RUNBOOK_IA_REAL.md).
 
 ---
 

@@ -40,15 +40,16 @@ Estas variables deben configurarse exclusivamente en `backend/.env` local o en e
 
 ---
 
-## 4. Validaciones Externas, Legales y Visuales en Vivo
+## 4. Validaciones Externas, Legales y Visuales en Vivo (y Plantillas de Evidencia)
 
-| Ítem | Referencia | Estado |
-|---|---|---|
-| Importar y ejecutar `WF-01`, `WF-02` y `WF-03` en una instancia real de n8n | [`docs/n8n/RUNBOOK_PRUEBA.md`](n8n/RUNBOOK_PRUEBA.md) | `PENDIENTE DE EJECUCIÓN` |
-| Validar en vivo `AG-01`..`AG-08` con `AI_ENABLED=true` y `AI_API_KEY` real | [`docs/agents/RUNBOOK_IA_REAL.md`](agents/RUNBOOK_IA_REAL.md) | `PENDIENTE DE EJECUCIÓN` |
-| Inspección visual interactiva en navegador móvil real (`375px`/`390px`) | [`docs/design/MOCKUP_IMPLEMENTATION_MATRIX.md`](design/MOCKUP_IMPLEMENTATION_MATRIX.md) | `[PENDIENTE: usuario]` |
-| Revisión jurídica final de los borradores v1.0 de Privacidad y Términos (Ley N.° 8968) | [`docs/governance/PRIVACY_POLICY.md`](governance/PRIVACY_POLICY.md), [`docs/governance/TERMS_AND_CONDITIONS.md`](governance/TERMS_AND_CONDITIONS.md) | `[PENDIENTE: usuario]` |
-| Observación de actualización de tipo de cambio USD/CRC tras el cambio BCCR (4 dic 2026) | [`docs/CRONOGRAMA.md`](CRONOGRAMA.md) | `[PENDIENTE: usuario]` |
+| Ítem | Guía / Runbook | Evidencia | Estado |
+|---|---|---|---|
+| Validar en vivo `AG-01`..`AG-08` con `AI_ENABLED=true` (`deepseek-flash`) | [`docs/agents/RUNBOOK_IA_REAL.md`](agents/RUNBOOK_IA_REAL.md) | [`docs/evidencia/EVIDENCIA_IA_VIVO.md`](evidencia/EVIDENCIA_IA_VIVO.md) | **Completado (`2026-12-06`, 8/8 `provider`)** *(rotar `AI_API_KEY` antes de producción)* |
+| Importar y ejecutar `WF-01`, `WF-02` y `WF-03` en una instancia real de n8n | [`docs/n8n/RUNBOOK_PRUEBA.md`](n8n/RUNBOOK_PRUEBA.md) | [`docs/evidencia/EVIDENCIA_N8N.md`](evidencia/EVIDENCIA_N8N.md) | `PENDIENTE DE EJECUCIÓN` |
+| Inspección visual interactiva en navegador móvil real (`375 px` / `390 px`) | [`docs/design/MOCKUP_IMPLEMENTATION_MATRIX.md`](design/MOCKUP_IMPLEMENTATION_MATRIX.md), [`ESPECIFICACIONES_PANTALLAS.md`](design/ESPECIFICACIONES_PANTALLAS.md) | [`docs/evidencia/EVIDENCIA_MOVIL.md`](evidencia/EVIDENCIA_MOVIL.md) | `PENDIENTE DE EJECUCIÓN` *(Chrome DevTools local bloqueado `ENOENT`)* |
+| Configurar SMTP real y ejecutar flujo completo de recuperación/correos | [`docs/deployment/GO_LIVE_READINESS.md`](deployment/GO_LIVE_READINESS.md) | — | `[PENDIENTE: usuario]` |
+| Revisión jurídica final de los borradores v1.0 de Privacidad y Términos (Ley N.° 8968) | [`docs/governance/PRIVACY_POLICY.md`](governance/PRIVACY_POLICY.md), [`docs/governance/TERMS_AND_CONDITIONS.md`](governance/TERMS_AND_CONDITIONS.md) | — | `[PENDIENTE: usuario]` |
+| Configurar protección de ramas (`main` / `develop`) en GitHub | [`docs/qa/FINAL_GIT_INTEGRATION_STATUS.md`](qa/FINAL_GIT_INTEGRATION_STATUS.md) | — | `[PENDIENTE: usuario]` |
 
 ---
 

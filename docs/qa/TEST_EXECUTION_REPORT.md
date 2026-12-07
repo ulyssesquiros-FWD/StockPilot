@@ -46,7 +46,7 @@
 
 ## 3. Pruebas y Verificaciones Pendientes (Transparencia Obligatoria)
 
-1. **Continuidad post-2026-12-04 de PaginasWeb:** Como la transición anunciada por el BCCR ocurre el **4 de diciembre de 2026** y hoy es **2026-12-03**, queda pendiente comprobar después del 4 de diciembre que `tipodecambio.paginasweb.cr/api` siga actualizando sus tasas diarias.
+1. **Disponibilidad continua de `PaginasWeb` y `Frankfurter v2`:** La consulta en vivo documentada se realizó el **2026-12-03**; su actualización continua en vivo en fechas posteriores queda como **no verificado** fuera de esa ejecución (las suites automatizadas prueban ambos proveedores mediante mocks aislados).
 2. **BCCR WS directo en vivo (`gee.bccr.fi.cr`):** Adaptador conservado (`EXCHANGE_RATE_PROVIDER=bccr`), sin credenciales `BCCR_EMAIL`/`BCCR_TOKEN` configuradas localmente.
 3. **Hardware físico Bodega Inteligente (ESP32, HX711, celda de carga, cámara):** Pendiente de recepción física (`origin: "simulation"` validado).
 4. **Servidor n8n activo con SMTP e inspección Chrome DevTools local (`DevToolsActivePort`):** Pendientes de entorno.

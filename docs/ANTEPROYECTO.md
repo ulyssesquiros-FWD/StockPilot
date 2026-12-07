@@ -10,8 +10,8 @@
 | **Lema oficial** | *Tu inventario, en control.* |
 | **Versión del código auditado** | `1.2.0` (`backend/package.json`, `frontend/package.json`) |
 | **Repositorio oficial** | `https://github.com/ulyssesquiros-FWD/StockPilot` |
-| **Rama de referencia** | `develop` (`adf933d`) / `main` (`e1bdea5`) · rama de trabajo `feature/pre-entrega-completa` |
-| **Fecha de emisión** | 4 de diciembre de 2026 |
+| **Rama de referencia** | `main` (`5c7261b`) / `develop` (`3067d75`) · rama de integración `feature/final-documentation-evidence` |
+| **Fecha de emisión** | 6 de diciembre de 2026 |
 | **Fechas hito de entrega** | 3 de diciembre de 2026 (Hito 1) y 9 de diciembre de 2026 (Hito 2) |
 | **Institución / Curso / Docente** | `[PENDIENTE: usuario]` (no consta en el código fuente del repositorio) |
 | **Autores / Integrantes** | `[PENDIENTE: usuario]` (cuenta de repositorio `ulyssesquiros-FWD`; integrantes formales no declarados en código) |
@@ -65,12 +65,13 @@ Desarrollar y validar una plataforma web SaaS multiempresa para la gestión inte
 
 ## 4. Alcance Verificado en Código y Exclusiones Explícitas
 
-Todo requerimiento listado en este anteproyecto corresponde a código existente en `backend/`, `frontend/`, `iot/` y `n8n/`. Para mantener transparencia técnica, se declaran explícitamente los elementos **no verificados o pendientes** al 4 de diciembre de 2026:
+Todo requerimiento listado en este anteproyecto corresponde a código existente en `backend/`, `frontend/`, `iot/` y `n8n/`. Para mantener transparencia técnica, se declaran explícitamente los elementos **`no verificado`** o **`PENDIENTE DE EJECUCIÓN`** al **6 de diciembre de 2026**:
 
-- **Hardware físico ESP32 + HX711 + cámara**: existe firmware de referencia (`iot/firmware/esp32_hx711_pilot/esp32_stockpilot_pilot.ino`) y backend/simulador validado por pruebas; la operación sobre hardware físico real está **pendiente de hardware**.
-- **Servidor n8n externo en ejecución**: los 3 archivos JSON (`n8n/WF-01-alerta-stock-critico.json`, `n8n/WF-02-resumen-tipo-cambio-bccr.json`, `n8n/WF-03-solicitud-eliminacion-cuenta.json`) están validados estáticamente y el endpoint `POST /api/v1/integrations/n8n-log` está probado en backend; la ejecución end-to-end contra una instancia n8n real queda `PENDIENTE DE EJECUCIÓN` (ver `docs/n8n/RUNBOOK_PRUEBA.md`).
-- **Continuidad de APIs de tipo de cambio posterior al 4 de diciembre de 2026**: los adaptadores multi-proveedor (`PaginasWeb`, `Frankfurter`, legado `BCCR`) están implementados y probados; el monitoreo posterior a la transición anunciada por el BCCR queda sujeto a observación operativa.
-- **Revisión visual en navegador real de las 44 pantallas**: los componentes y reglas CSS están implementados, pero la inspección interactiva exhaustiva en navegador móvil real sobre todas las vistas no consta en CI automatizado (ver sección de mockups).
+- **Hardware físico ESP32 + HX711 + cámara (fuera de alcance)**: existe firmware de referencia (`iot/firmware/esp32_hx711_pilot/esp32_stockpilot_pilot.ino`) y backend/simulador validado por pruebas; la operación sobre hardware físico real está fuera de alcance hasta nuevo aviso y conserva el estado `pending_physical_hardware`.
+- **Servidor n8n externo en ejecución (`PENDIENTE DE EJECUCIÓN`)**: los 3 archivos JSON (`n8n/WF-01-alerta-stock-critico.json`, `n8n/WF-02-resumen-tipo-cambio-bccr.json`, `n8n/WF-03-solicitud-eliminacion-cuenta.json`) están validados estáticamente y el endpoint `POST /api/v1/integrations/n8n-log` está probado en backend; la ejecución end-to-end contra una instancia n8n real queda `PENDIENTE DE EJECUCIÓN` (ver `docs/n8n/RUNBOOK_PRUEBA.md` y `docs/evidencia/EVIDENCIA_N8N.md`).
+- **Proveedores de IA en vivo (`VALIDADO EN VIVO 2026-12-06`)**: la tubería de `AG-01`..`AG-08` está verificada con mocks de `invokeModel`, en modo determinista (`AI_ENABLED=false`) y en ejecución real contra `deepseek` (`deepseek-flash`) con `8/8` `origin: "provider"` en `docs/evidencia/EVIDENCIA_IA_VIVO.md`.
+- **Disponibilidad en vivo de APIs de tipo de cambio (`VALIDADO EN VIVO 2026-12-06` para `PaginasWeb` y `Frankfurter v2`)**: los adaptadores multi-proveedor están probados mediante suites con mocks y consultas reales el `2026-12-03` y el `2026-12-06` (HTTP `200`, `buy: 438.12`, `sell: 445.26` y `referenceRate: 443.72`); `BCCR WS` directo requiere credenciales `BCCR_EMAIL`/`BCCR_TOKEN` del propietario (`no verificado` sin credenciales).
+- **Revisión visual en navegador móvil real (`PENDIENTE DE EJECUCIÓN`)**: los componentes y reglas CSS están implementados y probados con RTL/Jest, pero la inspección en navegador/dispositivo móvil (`375 px` / `390 px`) quedó bloqueada en el entorno local (`Chrome DevToolsActivePort ENOENT` / sin Playwright) y permanece pendiente en `docs/evidencia/EVIDENCIA_MOVIL.md`.
 
 ---
 
@@ -135,7 +136,7 @@ Todo requerimiento listado en este anteproyecto corresponde a código existente 
 | **RNF-11** | Tolerancia a fallos de servicios externos | Timeouts con `AbortController`, reintentos acotados, caché de tasas de cambio y respaldo determinista cuando el proveedor IA o APIs externas no responden. | Alta | Integraciones e IA | `backend/src/services/agents/aiProviderAdapter.js`, `backend/src/services/integrations/exchangeRates/exchangeRateService.js`, `backend/src/services/integrations/openFoodFactsService.js` |
 | **RNF-12** | Privacidad y cumplimiento Ley N.° 8968 | Redacción automática de correos, teléfonos, tokens y claves antes de enviar prompts a IA; consentimientos versionados y anonimización verificable de PII. | Alta | Gobernanza / Seguridad | `backend/src/services/agents/aiProviderAdapter.js` (`redactPII`), `backend/src/services/governanceService.js` |
 | **RNF-13** | Trazabilidad y bitácoras sin secretos | Registro estructurado en `audit_logs`, `external_api_logs`, `ai_agent_runs` y Kardex con redacción de credenciales y encabezados sensibles. | Alta | Auditoría / Observabilidad | `backend/src/utils/logger.js`, `backend/src/services/auditService.js`, `backend/src/models/ExternalApiLog.js` |
-| **RNF-14** | Verificación automatizada y CI | Suites Jest/Supertest en backend (`23` suites / `81` tests en verde) y Jest/RTL en frontend integradas en workflows de GitHub Actions. | Alta | Calidad / DevSecOps | `backend/src/tests/*`, `frontend/src/tests/*`, `.github/workflows/` |
+| **RNF-14** | Verificación automatizada y CI | Suites Jest/Supertest en backend (`26` suites / `107` tests en verde sobre SQLite y `26/26` suites en CI sobre MySQL 8.4) y Jest/RTL en frontend (`13` suites / `86` tests en verde) integradas en workflows de GitHub Actions. | Alta | Calidad / DevSecOps | `backend/src/tests/*`, `frontend/src/tests/*`, `.github/workflows/` |
 | **RNF-15** | Gestión segura de configuración y secretos | Secretos exclusivamente en variables de entorno (`backend/.env` ignorado por Git), sin llaves hardcodeadas ni botones demo en `NODE_ENV=production`. | Alta | DevSecOps | `backend/src/config/env.js`, `.gitignore`, `backend/src/tests/security_remediation_config.test.js` |
 | **RNF-16** | Seguridad de transporte y cabeceras HTTP | Cabeceras `helmet` (`frameguard: deny`, CSP restrictiva, `same-origin`), CORS por lista blanca, `Cache-Control: no-store` en rutas sensibles, `rateLimiter` y configuración Nginx SSL. | Alta | Seguridad / Infraestructura | `backend/src/app.js`, `backend/src/middlewares/rateLimiter.js`, `infrastructure/nginx/nginx.ssl.conf` |
 | **RNF-17** | Respaldo y recuperación de base de datos | Procedimientos documentados y probados de respaldo y restauración con `mysqldump` y despliegue reproducible con Docker Compose. | Media | Operación / Infraestructura | `docs/deployment/BACKUP_AND_RESTORE.md`, `infrastructure/docker/docker-compose.prod.yml` |
@@ -166,5 +167,6 @@ Derivada directamente de `backend/src/constants/permissions.js` y `frontend/src/
 - Verificación de agentes de IA (`AG-01`..`AG-08`): [`docs/agents/AI_AGENTS.md`](agents/AI_AGENTS.md)
 - Matriz de mockups y cobertura móvil: [`docs/design/MOCKUP_IMPLEMENTATION_MATRIX.md`](design/MOCKUP_IMPLEMENTATION_MATRIX.md)
 - Especificaciones de pantallas sin mockup: [`docs/design/ESPECIFICACIONES_PANTALLAS.md`](design/ESPECIFICACIONES_PANTALLAS.md)
-- Runbooks pendientes de ejecución externa: [`docs/n8n/RUNBOOK_PRUEBA.md`](n8n/RUNBOOK_PRUEBA.md) y [`docs/agents/RUNBOOK_IA_REAL.md`](agents/RUNBOOK_IA_REAL.md)
+- Reportes finales de cierre QA y Git: [`docs/qa/FINAL_CLOSURE_REPORT.md`](qa/FINAL_CLOSURE_REPORT.md), [`docs/qa/FINAL_GIT_INTEGRATION_STATUS.md`](qa/FINAL_GIT_INTEGRATION_STATUS.md), [`docs/qa/FINAL_EVIDENCE_INDEX.md`](qa/FINAL_EVIDENCE_INDEX.md) y [`docs/deployment/GO_LIVE_READINESS.md`](deployment/GO_LIVE_READINESS.md)
+- Runbooks y evidencias: [`docs/n8n/RUNBOOK_PRUEBA.md`](n8n/RUNBOOK_PRUEBA.md), [`docs/agents/RUNBOOK_IA_REAL.md`](agents/RUNBOOK_IA_REAL.md), [`docs/evidencia/EVIDENCIA_N8N.md`](evidencia/EVIDENCIA_N8N.md), [`docs/evidencia/EVIDENCIA_IA_VIVO.md`](evidencia/EVIDENCIA_IA_VIVO.md) y [`docs/evidencia/EVIDENCIA_MOVIL.md`](evidencia/EVIDENCIA_MOVIL.md)
 - Lista de pendientes del usuario: [`docs/PENDIENTES_USUARIO.md`](PENDIENTES_USUARIO.md)

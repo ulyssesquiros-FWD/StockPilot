@@ -7,8 +7,9 @@
 
 ## Resumen de Prioridades
 
-- **Prioridad Alta:** 15 historias (`HU-01` a `HU-12`, `HU-16` a `HU-19` excepto donde se indica Media).
-- **Prioridad Media:** 4 historias (`HU-13`, `HU-14`, `HU-15`, `HU-18`).
+- **Total de historias de usuario:** 19 (`HU-01` a `HU-19`).
+- **Prioridad Alta (15 historias):** `HU-01` a `HU-12`, `HU-16`, `HU-17`, `HU-19`.
+- **Prioridad Media (4 historias):** `HU-13`, `HU-14`, `HU-15`, `HU-18`.
 
 ---
 
