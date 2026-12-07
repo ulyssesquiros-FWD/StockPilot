@@ -19,6 +19,7 @@
 | Documento | Propósito |
 |---|---|
 | [`docs/qa/FINAL_GIT_INTEGRATION_STATUS.md`](FINAL_GIT_INTEGRATION_STATUS.md) | Inventario de Fase 0, trazabilidad de PR `#1`..`#20`, verificación de PR `#12` / `#14` y no duplicidad de migraciones |
+| [`docs/qa/FINAL_REPOSITORY_CLEANUP.md`](FINAL_REPOSITORY_CLEANUP.md) | Auditoría final de ramas (`docs/cierre-100` vs `main`/`develop`), evidencia `patch-id`, eliminación segura y configuración verificada de Branch Protection en GitHub |
 | [`docs/qa/FINAL_CLOSURE_REPORT.md`](FINAL_CLOSURE_REPORT.md) | Resultados finales de pruebas (SQLite, MySQL 9.3.0, CI MySQL 8.4, Frontend, Lint, Build, `npm audit`, Live DeepSeek/FX) y 10 indicadores de avance |
 | [`docs/deployment/GO_LIVE_READINESS.md`](../deployment/GO_LIVE_READINESS.md) | Checklist verificable para autorizar despliegue a producción |
 | [`docs/PENDIENTES_USUARIO.md`](../PENDIENTES_USUARIO.md) | Lista única de datos, llaves y validaciones exclusivas del propietario |
