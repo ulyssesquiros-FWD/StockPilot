@@ -1,7 +1,8 @@
 # Runbook de Validación en Vivo — Proveedor IA Real (`AG-01` a `AG-08`)
 
 > **Estado general:** **`PENDIENTE DE EJECUCIÓN`** (las pruebas automatizadas del repositorio corren con `AI_ENABLED=false` y con mocks de `invokeModel` para no depender de llaves privadas ni generar costos en CI).  
-> **Nunca escriba ni guarde `AI_API_KEY` en archivos versionados.** Use únicamente `backend/.env` local (ignorado por Git) o variables de entorno del servidor.
+> **Nunca escriba ni guarde `AI_API_KEY` en archivos versionados.** Use únicamente `backend/.env` local (ignorado por Git) o variables de entorno del servidor.  
+> **Plantilla de evidencia:** Registrar las mediciones reales de `AG-01`..`AG-08` en [`docs/evidencia/EVIDENCIA_IA_VIVO.md`](../evidencia/EVIDENCIA_IA_VIVO.md).
 
 ---
 

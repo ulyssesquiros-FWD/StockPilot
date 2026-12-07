@@ -40,15 +40,15 @@ Estas variables deben configurarse exclusivamente en `backend/.env` local o en e
 
 ---
 
-## 4. Validaciones Externas, Legales y Visuales en Vivo
+## 4. Validaciones Externas, Legales y Visuales en Vivo (y Plantillas de Evidencia)
 
-| Ítem | Referencia | Estado |
-|---|---|---|
-| Importar y ejecutar `WF-01`, `WF-02` y `WF-03` en una instancia real de n8n | [`docs/n8n/RUNBOOK_PRUEBA.md`](n8n/RUNBOOK_PRUEBA.md) | `PENDIENTE DE EJECUCIÓN` |
-| Validar en vivo `AG-01`..`AG-08` con `AI_ENABLED=true` y `AI_API_KEY` real | [`docs/agents/RUNBOOK_IA_REAL.md`](agents/RUNBOOK_IA_REAL.md) | `PENDIENTE DE EJECUCIÓN` |
-| Inspección visual interactiva en navegador móvil real (`375px`/`390px`) | [`docs/design/MOCKUP_IMPLEMENTATION_MATRIX.md`](design/MOCKUP_IMPLEMENTATION_MATRIX.md) | `[PENDIENTE: usuario]` |
-| Revisión jurídica final de los borradores v1.0 de Privacidad y Términos (Ley N.° 8968) | [`docs/governance/PRIVACY_POLICY.md`](governance/PRIVACY_POLICY.md), [`docs/governance/TERMS_AND_CONDITIONS.md`](governance/TERMS_AND_CONDITIONS.md) | `[PENDIENTE: usuario]` |
-| Observación de actualización de tipo de cambio USD/CRC tras el cambio BCCR (4 dic 2026) | [`docs/CRONOGRAMA.md`](CRONOGRAMA.md) | `[PENDIENTE: usuario]` |
+| Ítem | Guía / Runbook | Plantilla de evidencia para llenar | Estado |
+|---|---|---|---|
+| Importar y ejecutar `WF-01`, `WF-02` y `WF-03` en una instancia real de n8n | [`docs/n8n/RUNBOOK_PRUEBA.md`](n8n/RUNBOOK_PRUEBA.md) | [`docs/evidencia/EVIDENCIA_N8N.md`](evidencia/EVIDENCIA_N8N.md) | `PENDIENTE DE EJECUCIÓN` |
+| Validar en vivo `AG-01`..`AG-08` con `AI_ENABLED=true` y `AI_API_KEY` real | [`docs/agents/RUNBOOK_IA_REAL.md`](agents/RUNBOOK_IA_REAL.md) | [`docs/evidencia/EVIDENCIA_IA_VIVO.md`](evidencia/EVIDENCIA_IA_VIVO.md) | `PENDIENTE DE EJECUCIÓN` |
+| Inspección visual interactiva en navegador móvil real (`375 px` / `390 px`) | [`docs/design/MOCKUP_IMPLEMENTATION_MATRIX.md`](design/MOCKUP_IMPLEMENTATION_MATRIX.md), [`ESPECIFICACIONES_PANTALLAS.md`](design/ESPECIFICACIONES_PANTALLAS.md) | [`docs/evidencia/EVIDENCIA_MOVIL.md`](evidencia/EVIDENCIA_MOVIL.md) | `PENDIENTE DE EJECUCIÓN` |
+| Revisión jurídica final de los borradores v1.0 de Privacidad y Términos (Ley N.° 8968) | [`docs/governance/PRIVACY_POLICY.md`](governance/PRIVACY_POLICY.md), [`docs/governance/TERMS_AND_CONDITIONS.md`](governance/TERMS_AND_CONDITIONS.md) | — | `[PENDIENTE: usuario]` |
+| Verificación en vivo adicional de APIs USD/CRC (`PaginasWeb`, `Frankfurter`, legado `BCCR`, `no verificado` fuera del 2026-12-03) | [`docs/qa/EXTERNAL_INTEGRATIONS_VALIDATION.md`](qa/EXTERNAL_INTEGRATIONS_VALIDATION.md) | — | `[PENDIENTE: usuario]` |
 
 ---
 
