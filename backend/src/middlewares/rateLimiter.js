@@ -79,11 +79,25 @@ const n8nWebhookRateLimiter = rateLimit({
   }
 });
 
+const reportRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => env.isTest && process.env.FORCE_REPORT_RATE_LIMIT !== 'true',
+  message: {
+    success: false,
+    code: 'REPORT_RATE_LIMIT',
+    message: 'Límite de generación de reportes alcanzado temporalmente. Espere unos minutos.'
+  }
+});
+
 module.exports = {
   apiRateLimiter,
   authRateLimiter,
   iotRateLimiter,
   aiRateLimiter,
   exchangeRateLimiter,
-  n8nWebhookRateLimiter
+  n8nWebhookRateLimiter,
+  reportRateLimiter
 };

@@ -2,6 +2,10 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAI from '../../hooks/useAI';
 import Button from './Button';
+import NaturalMessageContent from '../ai/NaturalMessageContent';
+import ReportDownloadCard from '../ai/ReportDownloadCard';
+import ToolResultCards from '../ai/ToolResultCards';
+import ExecutionStepsIndicator from '../ai/ExecutionStepsIndicator';
 import {
   Sparkles,
   Send,
@@ -9,7 +13,6 @@ import {
   Bot,
   User,
   Zap,
-  RefreshCw,
   X,
   ChevronDown,
   ChevronUp,
@@ -18,7 +21,7 @@ import {
 } from 'lucide-react';
 
 export default function AIChatWidget({ isOpen, onClose }) {
-  const { messages, loading, sendMessage, clearChat, remainingMinutes } = useAI();
+  const { messages, loading, executionStatus, sendMessage, confirmPendingAction, clearChat, remainingMinutes } = useAI();
   const [inputPrompt, setInputPrompt] = useState('');
   const [isMinimized, setIsMinimized] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -67,10 +70,10 @@ export default function AIChatWidget({ isOpen, onClose }) {
   };
 
   const quickPrompts = [
-    { label: '📊 Resumen general', query: 'Resume el estado actual de mi inventario.' },
-    { label: '🛒 Reabastecimiento', query: '¿Qué productos debería reabastecer urgentemente?' },
-    { label: '⚠️ Stock crítico', query: '¿Qué productos están en riesgo inminente de agotarse?' },
-    { label: '📉 Baja rotación', query: '¿Qué productos tienen baja rotación y poco movimiento?' }
+    { label: 'Resumen general', query: 'Resume el estado actual de mi inventario.' },
+    { label: 'Reporte PDF', query: 'Genera un reporte general del inventario en PDF.' },
+    { label: 'Stock crítico', query: '¿Qué productos están en riesgo o stock bajo?' },
+    { label: 'Reposición', query: '¿Qué productos debería reabastecer prioritariamente?' }
   ];
 
   return (
@@ -382,11 +385,37 @@ export default function AIChatWidget({ isOpen, onClose }) {
                       boxShadow: 'var(--shadow-sm)',
                       fontSize: '13px',
                       lineHeight: 1.5,
-                      whiteSpace: 'pre-wrap',
                       wordBreak: 'break-word'
                     }}
                   >
-                    {msg.text}
+                    {isAI && msg.agentName && (
+                      <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#0B1F3A', marginBottom: '4px' }}>
+                        {msg.agentName}
+                      </div>
+                    )}
+
+                    {isAI ? (
+                      <NaturalMessageContent text={msg.text} />
+                    ) : (
+                      <div style={{ whiteSpace: 'pre-wrap' }}>{msg.text}</div>
+                    )}
+
+                    {isAI && Array.isArray(msg.executionSteps) && msg.executionSteps.length > 0 && (
+                      <ExecutionStepsIndicator steps={msg.executionSteps} />
+                    )}
+
+                    {isAI && (
+                      <ToolResultCards cards={msg.cards} onConfirmAction={confirmPendingAction} />
+                    )}
+
+                    {isAI && msg.report && (
+                      <ReportDownloadCard
+                        report={msg.report}
+                        onRequestAlternateFormat={(reportType, fmt) =>
+                          sendMessage(`Genera este reporte (${reportType}) en formato ${fmt.toUpperCase()}`, { format: fmt })
+                        }
+                      />
+                    )}
 
                     {msg.fallbackNote && (
                       <div
@@ -452,14 +481,10 @@ export default function AIChatWidget({ isOpen, onClose }) {
                     borderRadius: 'var(--radius-md)',
                     backgroundColor: 'var(--bg-surface-alt)',
                     color: 'var(--text-muted)',
-                    fontSize: '13px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px'
+                    fontSize: '13px'
                   }}
                 >
-                  <RefreshCw size={14} className="animate-spin" />
-                  <span>Consultando agente logístico...</span>
+                  <ExecutionStepsIndicator loading activeLabel={executionStatus || 'Consultando asistente...'} />
                 </div>
               </div>
             )}

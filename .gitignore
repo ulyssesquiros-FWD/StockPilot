@@ -34,6 +34,7 @@ backend/.env.*
 # Backend & database artifacts
 backend/node_modules
 backend/coverage
+backend/storage/private_reports/
 coverage
 *.sqlite
 *.sqlite3

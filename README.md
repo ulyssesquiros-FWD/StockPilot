@@ -7,7 +7,7 @@ Plataforma SaaS multiempresa para gestión inteligente de inventarios diseñada 
 ## Arquitectura General
 
 - **Frontend (`frontend/src/`)**: React 19 + Vite 8 + CSS Brand System (`#0B1F3A`, `#2563EB`, `#10B981`, `#EAF2FF`, `#17263C`, `#64748B`, `#D99122`, `#D94848`), diseño responsive (`375px`, `768px`, `1280px+`), 44 pantallas implementadas + `/restablecer-contrasena` y `/aceptar-invitacion`, logos originales preservados (`frontend/src/assets/brand/`).
-- **Backend (`backend/`)**: API REST `/api/v1/*` modular (`controllers`, `services`, `repositories`, `policies`, `events`, `jobs`, `validators`, `middlewares`, `models`), 33 tablas MySQL (`stockpilot_db`) con Sequelize.
+- **Backend (`backend/`)**: API REST `/api/v1/*` modular (`controllers`, `services`, `repositories`, `policies`, `events`, `jobs`, `validators`, `middlewares`, `models`), 37 tablas MySQL (`stockpilot_db`) con Sequelize, orquestador conversacional `/api/v1/ai/*`, reportes privados descargables (`PDF`, `XLSX`, `CSV`) y bienvenida ejecutiva móvil de 72 horas.
 - **Seguridad y Gobernanza**: Cookies `HttpOnly` (`sp_access_token`, `sp_refresh_token` rotado con detección de reuso, `sp_csrf_token`), sin JWT en `localStorage`, bloqueo tras 5 fallos (`429 ACCOUNT_LOCKED`), recuperación vía SMTP (`nodemailer`), invitaciones multiempresa con aceptación explícita, RBAC por rol y permisos granulares, eliminación con alcance (`tenant` vs `global`), Helmet (`DENY` + CSP), CORS estricto `403`, validación de URLs (`SEC-10`), `read-excel-file` + `write-excel-file` (sin `xlsx`), escape HTML + iframe `sandbox="allow-modals"` en PDF y neutralización de fórmulas CSV (`SEC-08`).
 - **Inventario, IA, Integraciones & IoT**: Traslados atómicos (`POST /movements/transfer`), reservas (`stock_reservations`), secuencias por empresa (`business_sequences`), claves únicas compuestas por `business_id`, 8 agentes IA con `aiSecurityGuard.js` (anti-inyección y cuota diaria por empresa), webhook `n8n` fail-closed (`N8nWebhookEvent`), tipo de cambio multi-proveedor USD/CRC y firmware ESP32 con TLS (`WiFiClientSecure`) y `boot_cnt` NVS (`iot/firmware/esp32_stockpilot_pilot/`).
 
@@ -71,10 +71,10 @@ npm run dev
 # Linting frontend (oxlint: 0 errores)
 npm run lint
 
-# Pruebas unitarias y componentes React (12 suites / 81 pruebas)
+# Pruebas unitarias y componentes React (14 suites / 90 pruebas)
 npm run test:frontend
 
-# Pruebas de integración backend (20 suites / 71 pruebas en SQLite y MySQL 9.3.0)
+# Pruebas de integración backend (27 suites / 123 pruebas en SQLite y MySQL)
 npm run test:backend
 
 # Suite completa (Frontend + Backend)

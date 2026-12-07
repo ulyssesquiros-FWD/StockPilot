@@ -2,8 +2,9 @@ import apiClient from './api';
 
 /**
  * StockPilot AI Service
- * Executes the 8 auditable backend AI agents (`AG-01`..`AG-08`) over `/api/v1/agents`.
- * Retains deterministic offline fallback for `AG-01` only when the backend API is unreachable.
+ * Integrates conversational orchestration (/api/v1/ai/chat), private downloadable reports,
+ * 72h Executive Welcome Briefing, safe toolkit actions, observability metrics,
+ * and legacy /api/v1/agents endpoints.
  */
 export const aiService = {
   async getStatus() {
@@ -26,12 +27,113 @@ export const aiService = {
     });
   },
 
+  async chat({ message, conversationId = null, agentCode = null, format = null }) {
+    return await apiClient.post(
+      '/ai/chat',
+      {
+        message: String(message || '').trim(),
+        ...(conversationId ? { conversationId } : {}),
+        ...(agentCode ? { agentCode } : {}),
+        ...(format ? { format } : {})
+      },
+      30000
+    );
+  },
+
+  async listConversations(limit = 20) {
+    const items = await apiClient.get('/ai/conversations', { limit });
+    return Array.isArray(items) ? items : [];
+  },
+
+  async getConversation(id) {
+    return await apiClient.get(`/ai/conversations/${encodeURIComponent(id)}`);
+  },
+
+  async archiveConversation(id) {
+    return await apiClient.delete(`/ai/conversations/${encodeURIComponent(id)}`);
+  },
+
+  async getToolkit() {
+    const items = await apiClient.get('/ai/toolkit');
+    return Array.isArray(items) ? items : [];
+  },
+
+  async confirmAction(actionId) {
+    return await apiClient.post(`/ai/actions/${encodeURIComponent(actionId)}/confirm`, {});
+  },
+
+  async getReportCatalog() {
+    const items = await apiClient.get('/ai/reports/catalog');
+    return Array.isArray(items) ? items : [];
+  },
+
+  async getReportHistory(limit = 25) {
+    const items = await apiClient.get('/ai/reports/history', { limit });
+    return Array.isArray(items) ? items : [];
+  },
+
+  async generateReport({ reportType, format = null, period = '30d', filters = {}, conversationId = null }) {
+    return await apiClient.post(
+      '/ai/reports',
+      {
+        reportType,
+        ...(format ? { format } : {}),
+        period,
+        filters,
+        ...(conversationId ? { conversationId } : {})
+      },
+      30000
+    );
+  },
+
+  async downloadReport(reportId, fallbackFileName = null) {
+    const { blob, filename } = await apiClient.downloadBlob(
+      `/ai/reports/${encodeURIComponent(reportId)}/download`
+    );
+    const resolvedName = filename || fallbackFileName || `stockpilot-reporte-${reportId}`;
+    const objectUrl = window.URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = resolvedName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1500);
+    return resolvedName;
+  },
+
+  async getWelcomeBriefing(sessionKey = null) {
+    return await apiClient.get('/ai/briefing', sessionKey ? { sessionKey } : undefined, 25000);
+  },
+
+  async refreshWelcomeBriefing(sessionKey = null) {
+    return await apiClient.post('/ai/briefing/refresh', sessionKey ? { sessionKey } : {}, 25000);
+  },
+
+  async getBriefingHistory(limit = 15) {
+    const items = await apiClient.get('/ai/briefing/history', { limit });
+    return Array.isArray(items) ? items : [];
+  },
+
+  async getMetrics() {
+    return await apiClient.get('/ai/metrics');
+  },
+
   async askAssistant(prompt, context = {}) {
     try {
-      const result = await this.runAgent('AG-01', prompt);
-      const output = result?.output || {};
-      const responseText = result?.response || output.summary || 'Análisis completado.';
+      const result = await this.chat({
+        message: prompt,
+        conversationId: context.conversationId || null,
+        agentCode: context.agentCode || null,
+        format: context.format || null
+      });
+      const responseText = result?.response || 'Consulta procesada.';
       return {
+        conversationId: result?.conversationId || null,
+        messageId: result?.messageId || null,
+        agentCode: result?.agentCode || 'AG-01',
+        agentName: result?.agentName || 'Asistente de inventario',
+        collaborators: result?.collaborators || [],
         origin: result?.origin || 'rules_engine',
         source: result?.origin === 'provider' ? (result?.provider || 'provider') : 'rules_engine',
         provider: result?.provider || 'rules_engine_demo',
@@ -43,9 +145,14 @@ export const aiService = {
         generativeConfigured: Boolean(result?.generativeConfigured),
         limitation: result?.limitation || '',
         response: responseText,
-        structuredOutput: output,
-        runId: result?.runId,
-        timestamp: result?.createdAt || result?.timestamp || new Date().toISOString()
+        executionSteps: result?.executionSteps || [],
+        toolsUsed: result?.toolsUsed || [],
+        cards: result?.cards || [],
+        report: result?.report || null,
+        pendingAction: result?.pendingAction || null,
+        dataSources: result?.dataSources || ['MySQL StockPilot'],
+        structuredOutput: result,
+        timestamp: result?.createdAt || new Date().toISOString()
       };
     } catch {
       return {
@@ -54,6 +161,8 @@ export const aiService = {
         aiEnabled: false,
         generativeConfigured: false,
         response: this.generateLocalIntelligence(prompt, context),
+        executionSteps: [],
+        cards: [],
         timestamp: new Date().toISOString(),
         fallbackNote: 'Backend en espera o sesión no iniciada. Ejecutando resumen local de respaldo.'
       };
@@ -69,14 +178,7 @@ export const aiService = {
     );
     const activeAlerts = alerts.filter(a => a.status !== 'resolved');
 
-    return [
-      `Resumen operativo StockPilot (${prompt ? `"${prompt.slice(0, 60)}"` : 'Estado general'}):`,
-      `• Catálogo activo: ${products.length} productos.`,
-      `• Valor patrimonial estimado: $${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD.`,
-      `• Productos agotados: ${outOfStock.length}.`,
-      `• Productos con stock bajo: ${lowStock.length}.`,
-      `• Alertas activas: ${activeAlerts.length}.`
-    ].join('\n');
+    return `Por ahora no pude conectar con el servidor principal, así que preparé un resumen local con los datos cargados en tu pantalla${prompt ? ` sobre "${prompt.slice(0, 60)}"` : ''}: tienes ${products.length} productos activos valorados en aproximadamente $${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD, con ${outOfStock.length} agotados, ${lowStock.length} en stock bajo y ${activeAlerts.length} alertas activas.`;
   }
 };
 
