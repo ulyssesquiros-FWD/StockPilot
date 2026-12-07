@@ -10,7 +10,7 @@
 | **Lema oficial** | *Tu inventario, en control.* |
 | **Versión del código auditado** | `1.2.0` (`backend/package.json`, `frontend/package.json`) |
 | **Repositorio oficial** | `https://github.com/ulyssesquiros-FWD/StockPilot` |
-| **Rama de referencia** | `main` (`5c7261b`) / `develop` (`3067d75`) · rama de trabajo `docs/cierre-100` |
+| **Rama de referencia** | `main` (`5c7261b`) / `develop` (`3067d75`) · rama de integración `feature/final-documentation-evidence` |
 | **Fecha de emisión** | 6 de diciembre de 2026 |
 | **Fechas hito de entrega** | 3 de diciembre de 2026 (Hito 1) y 9 de diciembre de 2026 (Hito 2) |
 | **Institución / Curso / Docente** | `[PENDIENTE: usuario]` (no consta en el código fuente del repositorio) |
@@ -69,9 +69,9 @@ Todo requerimiento listado en este anteproyecto corresponde a código existente 
 
 - **Hardware físico ESP32 + HX711 + cámara (fuera de alcance)**: existe firmware de referencia (`iot/firmware/esp32_hx711_pilot/esp32_stockpilot_pilot.ino`) y backend/simulador validado por pruebas; la operación sobre hardware físico real está fuera de alcance hasta nuevo aviso y conserva el estado `pending_physical_hardware`.
 - **Servidor n8n externo en ejecución (`PENDIENTE DE EJECUCIÓN`)**: los 3 archivos JSON (`n8n/WF-01-alerta-stock-critico.json`, `n8n/WF-02-resumen-tipo-cambio-bccr.json`, `n8n/WF-03-solicitud-eliminacion-cuenta.json`) están validados estáticamente y el endpoint `POST /api/v1/integrations/n8n-log` está probado en backend; la ejecución end-to-end contra una instancia n8n real queda `PENDIENTE DE EJECUCIÓN` (ver `docs/n8n/RUNBOOK_PRUEBA.md` y `docs/evidencia/EVIDENCIA_N8N.md`).
-- **Proveedores de IA en vivo (`PENDIENTE DE EJECUCIÓN`)**: la tubería de `AG-01`..`AG-08` está verificada con mocks de `invokeModel` y modo determinista (`AI_ENABLED=false`), mientras que la ejecución en vivo con llave real queda `PENDIENTE DE EJECUCIÓN` (ver `docs/agents/RUNBOOK_IA_REAL.md` y `docs/evidencia/EVIDENCIA_IA_VIVO.md`).
-- **Disponibilidad continua en vivo de APIs de tipo de cambio (`no verificado` en tiempo real al 2026-12-06)**: los adaptadores multi-proveedor (`PaginasWeb`, `Frankfurter`, legado `BCCR`) están implementados y probados en backend mediante pruebas automatizadas con mocks; las consultas en vivo más recientes documentadas corresponden al 2026-12-03, y el sistema detecta fechas estancadas (`isStale: true`) cuando un proveedor externo deja de actualizar.
-- **Revisión visual en navegador móvil real (`PENDIENTE DE EJECUCIÓN`)**: los componentes y reglas CSS están implementados y probados con RTL/Jest, pero la inspección interactiva en navegador/dispositivo móvil (`375 px` / `390 px`) queda `PENDIENTE DE EJECUCIÓN` en `docs/evidencia/EVIDENCIA_MOVIL.md`.
+- **Proveedores de IA en vivo (`VALIDADO EN VIVO 2026-12-06`)**: la tubería de `AG-01`..`AG-08` está verificada con mocks de `invokeModel`, en modo determinista (`AI_ENABLED=false`) y en ejecución real contra `deepseek` (`deepseek-flash`) con `8/8` `origin: "provider"` en `docs/evidencia/EVIDENCIA_IA_VIVO.md`.
+- **Disponibilidad en vivo de APIs de tipo de cambio (`VALIDADO EN VIVO 2026-12-06` para `PaginasWeb` y `Frankfurter v2`)**: los adaptadores multi-proveedor están probados mediante suites con mocks y consultas reales el `2026-12-03` y el `2026-12-06` (HTTP `200`, `buy: 438.12`, `sell: 445.26` y `referenceRate: 443.72`); `BCCR WS` directo requiere credenciales `BCCR_EMAIL`/`BCCR_TOKEN` del propietario (`no verificado` sin credenciales).
+- **Revisión visual en navegador móvil real (`PENDIENTE DE EJECUCIÓN`)**: los componentes y reglas CSS están implementados y probados con RTL/Jest, pero la inspección en navegador/dispositivo móvil (`375 px` / `390 px`) quedó bloqueada en el entorno local (`Chrome DevToolsActivePort ENOENT` / sin Playwright) y permanece pendiente en `docs/evidencia/EVIDENCIA_MOVIL.md`.
 
 ---
 
@@ -167,5 +167,6 @@ Derivada directamente de `backend/src/constants/permissions.js` y `frontend/src/
 - Verificación de agentes de IA (`AG-01`..`AG-08`): [`docs/agents/AI_AGENTS.md`](agents/AI_AGENTS.md)
 - Matriz de mockups y cobertura móvil: [`docs/design/MOCKUP_IMPLEMENTATION_MATRIX.md`](design/MOCKUP_IMPLEMENTATION_MATRIX.md)
 - Especificaciones de pantallas sin mockup: [`docs/design/ESPECIFICACIONES_PANTALLAS.md`](design/ESPECIFICACIONES_PANTALLAS.md)
-- Runbooks y plantillas de evidencia pendientes de ejecución: [`docs/n8n/RUNBOOK_PRUEBA.md`](n8n/RUNBOOK_PRUEBA.md), [`docs/agents/RUNBOOK_IA_REAL.md`](agents/RUNBOOK_IA_REAL.md), [`docs/evidencia/EVIDENCIA_N8N.md`](evidencia/EVIDENCIA_N8N.md), [`docs/evidencia/EVIDENCIA_IA_VIVO.md`](evidencia/EVIDENCIA_IA_VIVO.md) y [`docs/evidencia/EVIDENCIA_MOVIL.md`](evidencia/EVIDENCIA_MOVIL.md)
+- Reportes finales de cierre QA y Git: [`docs/qa/FINAL_CLOSURE_REPORT.md`](qa/FINAL_CLOSURE_REPORT.md), [`docs/qa/FINAL_GIT_INTEGRATION_STATUS.md`](qa/FINAL_GIT_INTEGRATION_STATUS.md), [`docs/qa/FINAL_EVIDENCE_INDEX.md`](qa/FINAL_EVIDENCE_INDEX.md) y [`docs/deployment/GO_LIVE_READINESS.md`](deployment/GO_LIVE_READINESS.md)
+- Runbooks y evidencias: [`docs/n8n/RUNBOOK_PRUEBA.md`](n8n/RUNBOOK_PRUEBA.md), [`docs/agents/RUNBOOK_IA_REAL.md`](agents/RUNBOOK_IA_REAL.md), [`docs/evidencia/EVIDENCIA_N8N.md`](evidencia/EVIDENCIA_N8N.md), [`docs/evidencia/EVIDENCIA_IA_VIVO.md`](evidencia/EVIDENCIA_IA_VIVO.md) y [`docs/evidencia/EVIDENCIA_MOVIL.md`](evidencia/EVIDENCIA_MOVIL.md)
 - Lista de pendientes del usuario: [`docs/PENDIENTES_USUARIO.md`](PENDIENTES_USUARIO.md)

@@ -53,3 +53,15 @@ StockPilot distingue explícitamente cuatro tipos de datos cambiarios y **prohí
 
 - Consulta real verificada contra `world.openfoodfacts.org/api/v2` (`3017620422003`, `737628064502`, `0000000000000`) con `requiresConfirmation: true`.
 - Estado oficial Open Food Facts: **`Validado`**.
+
+---
+
+## 5. Revalidación en Vivo de Tipo de Cambio USD/CRC (2026-12-06)
+
+- **Entorno:** MySQL `9.3.0` (`stockpilot_test_db`), consulta directa mediante `exchangeRateService.getCurrentRates({ forceRefresh: true })` y `FrankfurterProvider.fetchReference()`.
+
+| Proveedor / Endpoint real | HTTP | Resultado observado (2026-12-06) | Observación técnica |
+|---|---|---|---|
+| `GET https://tipodecambio.paginasweb.cr/api` | `200` | `buy: 438.12`, `sell: 445.26`, `referenceDate: "2026-12-06"`, `isLive: true`, `isStale: false` | `source: "paginasweb"`, `status: "success"`, persistido en `exchange_rates` + `external_api_logs` |
+| `GET https://api.frankfurter.dev/v2/rate/USD/CRC` | `200` | `referenceRate: 443.72`, `date: "2026-12-06"`, `buy: null`, `sell: null`, `durationMs: 342` | `source: "frankfurter"`, estrictamente separado de compra/venta comercial |
+| BCCR WS (`gee.bccr.fi.cr`) | No ejecutado | No ejecutado por ausencia de `BCCR_EMAIL` y `BCCR_TOKEN` en entorno | Adaptador legado preservado y cubierto por mocks |

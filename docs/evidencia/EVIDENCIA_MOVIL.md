@@ -1,7 +1,8 @@
 # Evidencia de Inspección Visual Móvil — StockPilot (`375 px` / `390 px`)
 
 > **Instrucciones:** Completar esta tabla verificando cada pantalla clave en navegador o dispositivo móvil real a un ancho de `375 px` o `390 px`, confirmando legibilidad, ausencia de desbordamiento horizontal y accesibilidad del menú inferior [`MobileNavigation.jsx`](../../frontend/src/components/layout/MobileNavigation.jsx).  
-> **Nota:** Ver referencias de diseño en [`docs/design/MOCKUP_IMPLEMENTATION_MATRIX.md`](../design/MOCKUP_IMPLEMENTATION_MATRIX.md) y [`docs/design/ESPECIFICACIONES_PANTALLAS.md`](../design/ESPECIFICACIONES_PANTALLAS.md).
+> **Nota de entorno (`2026-12-06`):** En el entorno local actual Chrome DevTools remoto devolvió `BLOCKED` (`DevToolsActivePort` no encontrado / `ENOENT`) y Playwright no está instalado, por lo que todas las filas permanecen **`PENDIENTE DE EJECUCIÓN`**. La lógica de permisos del menú móvil y componentes UI sí quedó cubierta por pruebas automatizadas Jest/RTL (`mobileNavigation.test.jsx`, `uiComponents.test.jsx`, `visualQaAndLogos.test.jsx`).  
+> **Referencias de diseño:** [`docs/design/MOCKUP_IMPLEMENTATION_MATRIX.md`](../design/MOCKUP_IMPLEMENTATION_MATRIX.md) y [`docs/design/ESPECIFICACIONES_PANTALLAS.md`](../design/ESPECIFICACIONES_PANTALLAS.md).
 
 | Pantalla | Ruta | Dispositivo | Ancho (`375 px` o `390 px`) | Resultado | Captura | Estado |
 |---|---|---|---|---|---|---|
