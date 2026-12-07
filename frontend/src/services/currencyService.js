@@ -2,6 +2,7 @@ import integrationService from './integrationService';
 
 const CACHE_KEY = 'stockpilot_exchange_rates_cache_v2';
 const CACHE_TTL_MS = 10 * 60 * 1000;
+export const EXCHANGE_RATE_UPDATED_EVENT = 'stockpilot:exchange-rate-updated';
 
 export const POPULAR_CURRENCIES = [
   { code: 'USD', name: 'Dólar Estadounidense', symbol: '$', flag: '🇺🇸' },
@@ -47,19 +48,105 @@ const FALLBACK_RATES = {
   warning: 'Sin conexión verificada con el servicio de tipo de cambio.'
 };
 
+function isUsableRateResult(data) {
+  if (!data || typeof data !== 'object') return false;
+  if (data.rateType === 'fallback_local' || data.status === 'unavailable' || data.source === 'local_fallback') {
+    return false;
+  }
+  return Boolean(data.sell || data.buy || data.referenceRate);
+}
+
+function normalizeBackendPayload(payload) {
+  const isReferenceOnly = payload?.status === 'reference_only' || payload?.source === 'frankfurter';
+  const rawBuy = !isReferenceOnly ? (payload?.buy ?? payload?.buyRate ?? payload?.buy_rate ?? null) : null;
+  const rawSell = !isReferenceOnly ? (payload?.sell ?? payload?.sellRate ?? payload?.sell_rate ?? null) : null;
+  const rawRef = payload?.referenceRate ?? payload?.reference_rate ?? null;
+
+  const buy = rawBuy !== null && Number.isFinite(Number(rawBuy)) && Number(rawBuy) > 0 ? Number(rawBuy) : null;
+  const sell = rawSell !== null && Number.isFinite(Number(rawSell)) && Number(rawSell) > 0 ? Number(rawSell) : null;
+  const referenceRate = rawRef !== null && Number.isFinite(Number(rawRef)) && Number(rawRef) > 0 ? Number(rawRef) : null;
+
+  const crcConverterRate = sell ?? buy ?? referenceRate ?? FALLBACK_RATES.rates.CRC;
+  const rateType = sell ? 'sell' : (buy ? 'buy' : (referenceRate ? 'reference_only' : 'fallback_local'));
+  const effectiveDate = payload?.date || payload?.referenceDate || null;
+  const fetchedAt = payload?.fetchedAt || payload?.updatedAt || new Date().toISOString();
+
+  return {
+    base: 'USD',
+    baseCurrency: payload?.baseCurrency || 'USD',
+    quoteCurrency: payload?.quoteCurrency || 'CRC',
+    buy,
+    sell,
+    buyRate: buy,
+    sellRate: sell,
+    referenceRate,
+    date: effectiveDate,
+    referenceDate: effectiveDate,
+    source: payload?.source || 'none',
+    sourceLabel: payload?.sourceLabel || payload?.source || 'Servicio de divisas',
+    rates: {
+      ...FALLBACK_RATES.rates,
+      CRC: crcConverterRate
+    },
+    rateType,
+    fetchedAt,
+    lastUpdated: fetchedAt,
+    isLive: Boolean(payload?.isLive && !isReferenceOnly),
+    isStale: Boolean(payload?.isStale),
+    isCached: Boolean(payload?.isCached),
+    status: payload?.status || 'unavailable',
+    warning: payload?.warning || null
+  };
+}
+
+function persistAndBroadcast(result) {
+  if (isUsableRateResult(result)) {
+    try {
+      sessionStorage.setItem(CACHE_KEY, JSON.stringify({ timestamp: Date.now(), data: result }));
+    } catch {
+      // Ignore storage quota errors
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent(EXCHANGE_RATE_UPDATED_EVENT, { detail: result }));
+    }
+  }
+}
+
 export const currencyService = {
+  getCachedRates() {
+    try {
+      const cached = sessionStorage.getItem(CACHE_KEY);
+      if (!cached) return null;
+      const parsed = JSON.parse(cached);
+      if (Date.now() - parsed.timestamp < CACHE_TTL_MS && isUsableRateResult(parsed.data)) {
+        return parsed.data;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return null;
+  },
+
+  syncFromBackendPayload(payload) {
+    if (!payload) return null;
+    const normalized = normalizeBackendPayload(payload);
+    persistAndBroadcast(normalized);
+    return normalized;
+  },
+
+  clearCache() {
+    try {
+      sessionStorage.removeItem(CACHE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  },
+
   async getRates(forceRefresh = false) {
     if (!forceRefresh) {
-      try {
-        const cached = sessionStorage.getItem(CACHE_KEY);
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Date.now() - parsed.timestamp < CACHE_TTL_MS) {
-            return parsed.data;
-          }
-        }
-      } catch {
-        // Ignore storage errors
+      const validCached = this.getCachedRates();
+      if (validCached) {
+        return validCached;
       }
     }
 
@@ -73,52 +160,8 @@ export const currencyService = {
         ? await integrationService.refreshExchangeRates()
         : await integrationService.getExchangeRates({ forceRefresh: false });
 
-      const isReferenceOnly = payload?.status === 'reference_only' || payload?.source === 'frankfurter';
-      const rawBuy = !isReferenceOnly ? (payload?.buy ?? payload?.buyRate ?? payload?.buy_rate ?? null) : null;
-      const rawSell = !isReferenceOnly ? (payload?.sell ?? payload?.sellRate ?? payload?.sell_rate ?? null) : null;
-      const rawRef = payload?.referenceRate ?? payload?.reference_rate ?? null;
-
-      const buy = rawBuy !== null && Number.isFinite(Number(rawBuy)) && Number(rawBuy) > 0 ? Number(rawBuy) : null;
-      const sell = rawSell !== null && Number.isFinite(Number(rawSell)) && Number(rawSell) > 0 ? Number(rawSell) : null;
-      const referenceRate = rawRef !== null && Number.isFinite(Number(rawRef)) && Number(rawRef) > 0 ? Number(rawRef) : null;
-
-      const crcConverterRate = sell ?? referenceRate ?? FALLBACK_RATES.rates.CRC;
-      const rateType = sell ? 'sell' : (referenceRate ? 'reference_only' : 'fallback_local');
-      const effectiveDate = payload?.date || payload?.referenceDate || null;
-      const fetchedAt = payload?.fetchedAt || payload?.updatedAt || new Date().toISOString();
-
-      const result = {
-        base: 'USD',
-        baseCurrency: payload?.baseCurrency || 'USD',
-        quoteCurrency: payload?.quoteCurrency || 'CRC',
-        buy,
-        sell,
-        buyRate: buy,
-        sellRate: sell,
-        referenceRate,
-        date: effectiveDate,
-        referenceDate: effectiveDate,
-        source: payload?.source || 'none',
-        sourceLabel: payload?.sourceLabel || payload?.source || 'Servicio de divisas',
-        rates: {
-          ...FALLBACK_RATES.rates,
-          CRC: crcConverterRate
-        },
-        rateType,
-        fetchedAt,
-        lastUpdated: fetchedAt,
-        isLive: Boolean(payload?.isLive && !isReferenceOnly),
-        isStale: Boolean(payload?.isStale),
-        isCached: Boolean(payload?.isCached),
-        status: payload?.status || 'unavailable',
-        warning: payload?.warning || null
-      };
-
-      try {
-        sessionStorage.setItem(CACHE_KEY, JSON.stringify({ timestamp: Date.now(), data: result }));
-      } catch {
-        // Ignore storage quota errors
-      }
+      const result = normalizeBackendPayload(payload);
+      persistAndBroadcast(result);
       return result;
     } catch {
       return { ...FALLBACK_RATES, lastUpdated: new Date().toISOString() };
