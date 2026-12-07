@@ -6,13 +6,18 @@ import { formatTokens, formatUsdCost, formatCrcEquivalent, formatRelativeTime } 
 
 export default function WelcomeUsageIndicator({ onOpenUsageCenter }) {
   const [summary, setSummary] = useState(null);
+  const [budgetStatus, setBudgetStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
 
   const loadSummary = useCallback(async () => {
     try {
-      const data = await aiService.getUsageSummary({ bypassCache: true });
+      const [data, myBudget] = await Promise.all([
+        aiService.getUsageSummary({ bypassCache: true }),
+        aiService.getMyBudget().catch(() => null)
+      ]);
       setSummary(data);
+      setBudgetStatus(myBudget);
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -105,6 +110,17 @@ export default function WelcomeUsageIndicator({ onOpenUsageCenter }) {
           <Radio size={11} color={connectionStatus === 'live' ? '#10B981' : '#94A3B8'} />
           <span>{formatRelativeTime(summary.lastUpdatedAt)}</span>
         </span>
+
+        {budgetStatus?.hasActiveLimits && ['warning', 'critical', 'blocked'].includes(budgetStatus.accessStatus) && (
+          <span
+            className={`badge ${budgetStatus.accessStatus === 'blocked' || budgetStatus.accessStatus === 'critical' ? 'badge-danger' : 'badge-warning'}`}
+            style={{ fontSize: '11px' }}
+          >
+            {budgetStatus.accessStatus === 'blocked'
+              ? 'Límite de IA alcanzado'
+              : `Presupuesto IA al ${budgetStatus.utilizationPct}%`}
+          </span>
+        )}
       </div>
 
       {typeof onOpenUsageCenter === 'function' && (

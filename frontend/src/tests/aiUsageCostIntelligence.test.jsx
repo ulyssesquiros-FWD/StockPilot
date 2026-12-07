@@ -30,12 +30,13 @@ describe('AI Usage & Token Cost Intelligence — 3 UI Levels', () => {
       lastUpdatedAt: new Date().toISOString(),
       exchangeRate: { available: true, appliedRate: 512.0 }
     });
+    jest.spyOn(aiService, 'getMyBudget').mockResolvedValue({ hasActiveLimits: false });
     const onOpenMock = jest.fn();
 
     render(<WelcomeUsageIndicator onOpenUsageCenter={onOpenMock} />);
 
     await waitFor(() => expect(spySummary).toHaveBeenCalled());
-    expect(screen.getByText(/Consumo de IA/i)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/Consumo de IA/i)).toBeInTheDocument());
     expect(screen.getByText(/deepseek-flash/i)).toBeInTheDocument();
     expect(screen.getByText(/\$0\.0032/)).toBeInTheDocument();
 
