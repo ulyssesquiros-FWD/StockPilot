@@ -54,6 +54,25 @@ export default function AIAgentsCenterPage() {
         </span>
       </div>
 
+      {/* Navigation Tabs inside AI Center */}
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '18px', borderBottom: '1px solid var(--border-color)', paddingBottom: '10px', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+        >
+          <Bot size={14} /> Agentes especializados
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => navigate('/agentes-ia/consumo')}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+        >
+          <Activity size={14} /> Consumo y costos
+        </button>
+      </div>
+
       {metrics && (
         <div className="kpi-grid" style={{ marginBottom: '20px' }}>
           <div className="sp-card" style={{ padding: '14px' }}>

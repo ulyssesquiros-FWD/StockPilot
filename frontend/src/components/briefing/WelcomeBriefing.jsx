@@ -10,6 +10,7 @@ import BriefingHighlights from './BriefingHighlights';
 import BriefingPriorityCard from './BriefingPriorityCard';
 import BriefingActivityTimeline from './BriefingActivityTimeline';
 import BriefingActions from './BriefingActions';
+import WelcomeUsageIndicator from './WelcomeUsageIndicator';
 
 const SESSION_BRIEFING_PREFIX = 'stockpilot_welcome_briefing_v1';
 
@@ -223,6 +224,8 @@ export default function WelcomeBriefing() {
             priorities={briefing.priorities}
             onNavigate={(route) => navigate(route)}
           />
+
+          <WelcomeUsageIndicator onOpenUsageCenter={() => navigate('/agentes-ia/consumo')} />
 
           {showTimeline && <BriefingActivityTimeline timeline={briefing.timeline} />}
 

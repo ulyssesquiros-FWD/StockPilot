@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const env = require('../config/env');
 const models = require('../models');
 const { CANONICAL_PERMISSIONS, ROLE_CANONICAL_PERMISSIONS } = require('../constants/permissions');
+const { seedDefaultAiPricing } = require('../services/agents/aiPricingService');
 
 const ROLES_CATALOG = [
   { code: 'admin', name: 'Administrador', description: 'Acceso total a empresa, usuarios, políticas, agentes y configuración.' },
@@ -121,6 +122,7 @@ async function seedLegalDocuments() {
 async function seedDemoData() {
   const { roleMap } = await seedRolesAndPermissions();
   const { privacy, terms } = await seedLegalDocuments();
+  await seedDefaultAiPricing();
 
   const existingAdmin = await models.User.findOne({ where: { email: 'admin@stockpilot.com' } });
   if (existingAdmin) {

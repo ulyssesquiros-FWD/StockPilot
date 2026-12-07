@@ -6,6 +6,7 @@ import NaturalMessageContent from '../ai/NaturalMessageContent';
 import ReportDownloadCard from '../ai/ReportDownloadCard';
 import ToolResultCards from '../ai/ToolResultCards';
 import ExecutionStepsIndicator from '../ai/ExecutionStepsIndicator';
+import ChatUsagePopover from '../ai/ChatUsagePopover';
 import {
   Sparkles,
   Send,
@@ -21,7 +22,7 @@ import {
 } from 'lucide-react';
 
 export default function AIChatWidget({ isOpen, onClose }) {
-  const { messages, loading, executionStatus, sendMessage, confirmPendingAction, clearChat, remainingMinutes } = useAI();
+  const { messages, loading, executionStatus, backendConversationId, sendMessage, confirmPendingAction, clearChat, remainingMinutes } = useAI();
   const [inputPrompt, setInputPrompt] = useState('');
   const [isMinimized, setIsMinimized] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -258,6 +259,7 @@ export default function AIChatWidget({ isOpen, onClose }) {
             </>
           ) : (
             <>
+              <ChatUsagePopover conversationId={backendConversationId} compact darkHeader />
               <button
                 type="button"
                 className="btn-icon btn-ghost"

@@ -512,6 +512,7 @@ async function generateBriefingPayload(businessId, user, sessionKey = null) {
       CONVERSATIONAL_SYSTEM_RULES
     ].join(' ');
 
+    const crypto = require('crypto');
     llmResult = await invokeModel({
       businessId,
       systemPrompt,
@@ -528,7 +529,14 @@ async function generateBriefingPayload(businessId, user, sessionKey = null) {
       }),
       fallbackText: deterministicText,
       maxTokensOverride: 380,
-      temperature: 0.35
+      temperature: 0.35,
+      usageContext: {
+        userId: user.id,
+        parentRequestId: crypto.randomUUID(),
+        agentId: null,
+        feature: 'welcome_briefing',
+        executionType: 'system_feature'
+      }
     });
   }
 

@@ -25,6 +25,8 @@ const AiConversation = require('./AiConversation')(sequelize);
 const AiMessage = require('./AiMessage')(sequelize);
 const AiGeneratedReport = require('./AiGeneratedReport')(sequelize);
 const AiWelcomeBriefing = require('./AiWelcomeBriefing')(sequelize);
+const AiModelPricing = require('./AiModelPricing')(sequelize);
+const AiUsageLog = require('./AiUsageLog')(sequelize);
 const ExternalApiLog = require('./ExternalApiLog')(sequelize);
 const ExchangeRate = require('./ExchangeRate')(sequelize);
 const AuditLog = require('./AuditLog')(sequelize);
@@ -162,6 +164,18 @@ AiWelcomeBriefing.belongsTo(Business, { foreignKey: 'business_id', as: 'business
 User.hasMany(AiWelcomeBriefing, { foreignKey: 'user_id', as: 'aiWelcomeBriefings' });
 AiWelcomeBriefing.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 
+Business.hasMany(AiModelPricing, { foreignKey: 'business_id', as: 'aiModelPricings' });
+AiModelPricing.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+Business.hasMany(AiUsageLog, { foreignKey: 'business_id', as: 'aiUsageLogs' });
+AiUsageLog.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+User.hasMany(AiUsageLog, { foreignKey: 'user_id', as: 'aiUsageLogs' });
+AiUsageLog.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+AiConversation.hasMany(AiUsageLog, { foreignKey: 'conversation_id', as: 'usageLogs' });
+AiUsageLog.belongsTo(AiConversation, { foreignKey: 'conversation_id', as: 'conversation' });
+AiModelPricing.hasMany(AiUsageLog, { foreignKey: 'pricing_id', as: 'usageLogs' });
+AiUsageLog.belongsTo(AiModelPricing, { foreignKey: 'pricing_id', as: 'pricing' });
+
 Business.hasMany(ExternalApiLog, { foreignKey: 'business_id', as: 'externalApiLogs' });
 ExternalApiLog.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 
@@ -242,6 +256,8 @@ module.exports = {
   AiMessage,
   AiGeneratedReport,
   AiWelcomeBriefing,
+  AiModelPricing,
+  AiUsageLog,
   ExternalApiLog,
   ExchangeRate,
   AuditLog,

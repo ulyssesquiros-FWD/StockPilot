@@ -4,6 +4,7 @@ const { requirePermission } = require('../middlewares/authorize');
 const { aiRateLimiter, reportRateLimiter } = require('../middlewares/rateLimiter');
 const validate = require('../middlewares/validate');
 const controller = require('../controllers/aiController');
+const usageController = require('../controllers/aiUsageController');
 
 const router = express.Router();
 router.use(authenticate);
@@ -32,5 +33,22 @@ router.get('/briefing/history', requirePermission('dashboard:read'), controller.
 
 // AI Observability & Telemetry
 router.get('/metrics', requirePermission('agents:read'), controller.getMetrics);
+
+// AI Usage & Token Cost Intelligence (static routes before :id)
+router.get('/usage/summary', requirePermission('ai_usage:read'), validate(usageController.usageFilterQuerySchema, 'query'), usageController.getUsageSummary);
+router.get('/usage/stream', requirePermission('ai_usage:read'), usageController.streamUsageEvents);
+router.get('/usage/session/:requestId', requirePermission('ai_usage:read'), usageController.getSessionUsage);
+router.get('/usage/history', requirePermission('ai_usage:detail'), validate(usageController.usageFilterQuerySchema, 'query'), usageController.getUsageHistory);
+router.get('/usage/by-feature', requirePermission('ai_usage:detail'), validate(usageController.usageFilterQuerySchema, 'query'), usageController.getUsageByFeature);
+router.get('/usage/by-agent', requirePermission('ai_usage:detail'), validate(usageController.usageFilterQuerySchema, 'query'), usageController.getUsageByAgent);
+router.get('/usage/by-model', requirePermission('ai_usage:detail'), validate(usageController.usageFilterQuerySchema, 'query'), usageController.getUsageByModel);
+router.get('/usage/timeline', requirePermission('ai_usage:detail'), validate(usageController.usageFilterQuerySchema, 'query'), usageController.getUsageTimeline);
+router.get('/usage/export', reportRateLimiter, requirePermission('ai_usage:detail'), validate(usageController.usageFilterQuerySchema, 'query'), usageController.exportUsage);
+router.get('/usage/:id', requirePermission('ai_usage:detail'), usageController.getUsageDetail);
+
+// Configurable AI Model Pricing Catalog
+router.get('/pricing', requirePermission('ai_usage:detail', 'ai_pricing:manage'), usageController.listPricing);
+router.post('/pricing', requirePermission('ai_pricing:manage'), validate(usageController.createPricingSchema), usageController.createPricing);
+router.patch('/pricing/:id', requirePermission('ai_pricing:manage'), validate(usageController.updatePricingSchema), usageController.updatePricing);
 
 module.exports = router;
