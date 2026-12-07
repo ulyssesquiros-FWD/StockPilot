@@ -233,7 +233,9 @@ export default function ExchangeRateModal({ isOpen, onClose }) {
                     🇨🇷 COSTA RICA (CRC)
                   </div>
                   <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-main)', marginTop: '2px' }}>
-                    ₡{ratesData?.rates?.CRC ? ratesData.rates.CRC.toFixed(2) : '452.34'}
+                    {ratesData?.sell || ratesData?.referenceRate
+                      ? `₡${Number(ratesData.sell || ratesData.referenceRate).toFixed(2)}`
+                      : 'No disponible'}
                   </div>
                   <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Por 1.00 USD</div>
                 </div>
@@ -257,7 +259,7 @@ export default function ExchangeRateModal({ isOpen, onClose }) {
                     🇪🇺 UNIÓN EUROPEA (EUR)
                   </div>
                   <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-main)', marginTop: '2px' }}>
-                    €{ratesData?.rates?.EUR ? ratesData.rates.EUR.toFixed(4) : '0.8800'}
+                    {ratesData?.rates?.EUR ? `€${ratesData.rates.EUR.toFixed(4)}` : 'No disponible'}
                   </div>
                   <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Por 1.00 USD</div>
                 </div>

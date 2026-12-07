@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, DollarSign, RefreshCw, ArrowRightLeft, Calendar } from 'lucide-react';
 import { useNotification } from '../../context/NotificationContext';
 import integrationService from '../../services/integrationService';
+import currencyService from '../../services/currencyService';
 import KpiCard from '../../components/ui/KpiCard';
 import Button from '../../components/ui/Button';
 import LoadingState from '../../components/ui/LoadingState';
@@ -41,6 +42,7 @@ export default function BccrExchangePage() {
         integrationService.getExchangeRateHistory({ limit: 8 }).catch(() => [])
       ]);
       setData(rateRes);
+      currencyService.syncFromBackendPayload(rateRes);
       setHistory(Array.isArray(historyRes) ? historyRes : []);
     } catch (err) {
       notifyError(err.message || 'No se pudo consultar el servicio de tipo de cambio.');
@@ -58,6 +60,7 @@ export default function BccrExchangePage() {
     try {
       const res = await integrationService.refreshExchangeRates();
       setData(res);
+      currencyService.syncFromBackendPayload(res);
       const updatedHistory = await integrationService.getExchangeRateHistory({ limit: 8 }).catch(() => []);
       setHistory(Array.isArray(updatedHistory) ? updatedHistory : []);
       notifySuccess('Consulta de tipo de cambio actualizada.');
