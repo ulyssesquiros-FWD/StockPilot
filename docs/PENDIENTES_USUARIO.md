@@ -49,7 +49,7 @@ Estas variables deben configurarse exclusivamente en `backend/.env` local o en e
 | Inspección visual interactiva en navegador móvil real (`375 px` / `390 px`) | [`docs/design/MOCKUP_IMPLEMENTATION_MATRIX.md`](design/MOCKUP_IMPLEMENTATION_MATRIX.md), [`ESPECIFICACIONES_PANTALLAS.md`](design/ESPECIFICACIONES_PANTALLAS.md) | [`docs/evidencia/EVIDENCIA_MOVIL.md`](evidencia/EVIDENCIA_MOVIL.md) | `PENDIENTE DE EJECUCIÓN` *(Chrome DevTools local bloqueado `ENOENT`)* |
 | Configurar SMTP real y ejecutar flujo completo de recuperación/correos | [`docs/deployment/GO_LIVE_READINESS.md`](deployment/GO_LIVE_READINESS.md) | — | `[PENDIENTE: usuario]` |
 | Revisión jurídica final de los borradores v1.0 de Privacidad y Términos (Ley N.° 8968) | [`docs/governance/PRIVACY_POLICY.md`](governance/PRIVACY_POLICY.md), [`docs/governance/TERMS_AND_CONDITIONS.md`](governance/TERMS_AND_CONDITIONS.md) | — | `[PENDIENTE: usuario]` |
-| Configurar protección de ramas (`main` / `develop`) en GitHub | [`docs/qa/FINAL_GIT_INTEGRATION_STATUS.md`](qa/FINAL_GIT_INTEGRATION_STATUS.md) | — | `[PENDIENTE: usuario]` |
+| Configurar protección de ramas (`main` / `develop`) en GitHub | [`docs/qa/FINAL_REPOSITORY_CLEANUP.md`](qa/FINAL_REPOSITORY_CLEANUP.md) | [`docs/qa/FINAL_REPOSITORY_CLEANUP.md`](qa/FINAL_REPOSITORY_CLEANUP.md) | **Completado (`2026-12-06`, activa en `main` y `develop`; elevar `required_approving_review_count` a `1` al sumar un segundo revisor)** |
 
 ---
 
