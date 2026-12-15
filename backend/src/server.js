@@ -2,6 +2,7 @@ const env = require('./config/env');
 const { sequelize, testDatabaseConnection } = require('./config/database');
 const logger = require('./utils/logger');
 const createApp = require('./app');
+const { stopAllSchedulers } = require('./services/iot/WarehouseMonitoringService');
 
 let activeServer = null;
 let shuttingDown = false;
@@ -18,6 +19,7 @@ async function shutdownGracefully(signal) {
   forceTimer.unref();
 
   try {
+    stopAllSchedulers();
     if (activeServer) {
       await new Promise((resolve) => activeServer.close(resolve));
     }
