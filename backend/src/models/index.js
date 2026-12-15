@@ -20,6 +20,13 @@ const Alert = require('./Alert')(sequelize);
 const IotDevice = require('./IotDevice')(sequelize);
 const SensorCalibration = require('./SensorCalibration')(sequelize);
 const DeviceEvent = require('./DeviceEvent')(sequelize);
+const WarehouseMonitoringConfig = require('./WarehouseMonitoringConfig')(sequelize);
+const WarehouseMonitoringSession = require('./WarehouseMonitoringSession')(sequelize);
+const WarehouseSensorReading = require('./WarehouseSensorReading')(sequelize);
+const WarehouseSimulatedBalance = require('./WarehouseSimulatedBalance')(sequelize);
+const WarehouseSimulatedMovement = require('./WarehouseSimulatedMovement')(sequelize);
+const WarehouseAgentInspection = require('./WarehouseAgentInspection')(sequelize);
+const WarehouseNotificationBatch = require('./WarehouseNotificationBatch')(sequelize);
 const AiAgentRun = require('./AiAgentRun')(sequelize);
 const AiConversation = require('./AiConversation')(sequelize);
 const AiMessage = require('./AiMessage')(sequelize);
@@ -261,6 +268,54 @@ StockReservation.belongsTo(User, { foreignKey: 'created_by', as: 'creator' });
 DeviceEvent.hasMany(Alert, { foreignKey: 'device_event_id', as: 'alerts' });
 Alert.belongsTo(DeviceEvent, { foreignKey: 'device_event_id', as: 'deviceEvent' });
 
+// Smart Warehouse Simulation & Monitoring
+Business.hasMany(WarehouseMonitoringConfig, { foreignKey: 'business_id', as: 'warehouseMonitoringConfigs' });
+WarehouseMonitoringConfig.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+Location.hasOne(WarehouseMonitoringConfig, { foreignKey: 'warehouse_id', as: 'monitoringConfig' });
+WarehouseMonitoringConfig.belongsTo(Location, { foreignKey: 'warehouse_id', as: 'warehouse' });
+WarehouseMonitoringConfig.belongsTo(User, { foreignKey: 'activated_by', as: 'activator' });
+
+Business.hasMany(WarehouseMonitoringSession, { foreignKey: 'business_id', as: 'warehouseMonitoringSessions' });
+WarehouseMonitoringSession.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+Location.hasMany(WarehouseMonitoringSession, { foreignKey: 'warehouse_id', as: 'monitoringSessions' });
+WarehouseMonitoringSession.belongsTo(Location, { foreignKey: 'warehouse_id', as: 'warehouse' });
+WarehouseMonitoringSession.belongsTo(User, { foreignKey: 'started_by', as: 'starter' });
+WarehouseMonitoringSession.belongsTo(User, { foreignKey: 'stopped_by', as: 'stopper' });
+
+Business.hasMany(WarehouseSensorReading, { foreignKey: 'business_id', as: 'warehouseSensorReadings' });
+WarehouseSensorReading.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+WarehouseSensorReading.belongsTo(Location, { foreignKey: 'warehouse_id', as: 'warehouse' });
+WarehouseSensorReading.belongsTo(Location, { foreignKey: 'location_id', as: 'location' });
+WarehouseSensorReading.belongsTo(IotDevice, { foreignKey: 'device_id', as: 'device' });
+WarehouseSensorReading.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+WarehouseSensorReading.belongsTo(WarehouseMonitoringSession, { foreignKey: 'session_id', as: 'session' });
+
+Business.hasMany(WarehouseSimulatedBalance, { foreignKey: 'business_id', as: 'warehouseSimulatedBalances' });
+WarehouseSimulatedBalance.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+WarehouseSimulatedBalance.belongsTo(Location, { foreignKey: 'warehouse_id', as: 'warehouse' });
+WarehouseSimulatedBalance.belongsTo(Location, { foreignKey: 'location_id', as: 'location' });
+WarehouseSimulatedBalance.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+
+Business.hasMany(WarehouseSimulatedMovement, { foreignKey: 'business_id', as: 'warehouseSimulatedMovements' });
+WarehouseSimulatedMovement.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+WarehouseSimulatedMovement.belongsTo(Location, { foreignKey: 'warehouse_id', as: 'warehouse' });
+WarehouseSimulatedMovement.belongsTo(Location, { foreignKey: 'location_id', as: 'location' });
+WarehouseSimulatedMovement.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+WarehouseSimulatedMovement.belongsTo(WarehouseMonitoringSession, { foreignKey: 'session_id', as: 'session' });
+WarehouseSimulatedMovement.belongsTo(WarehouseSensorReading, { foreignKey: 'weight_reading_id', as: 'weightReading' });
+WarehouseSimulatedMovement.belongsTo(WarehouseSensorReading, { foreignKey: 'camera_reading_id', as: 'cameraReading' });
+
+Business.hasMany(WarehouseAgentInspection, { foreignKey: 'business_id', as: 'warehouseAgentInspections' });
+WarehouseAgentInspection.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+WarehouseAgentInspection.belongsTo(Location, { foreignKey: 'warehouse_id', as: 'warehouse' });
+WarehouseAgentInspection.belongsTo(WarehouseMonitoringSession, { foreignKey: 'session_id', as: 'session' });
+WarehouseAgentInspection.belongsTo(WarehouseSimulatedMovement, { foreignKey: 'movement_id', as: 'movement' });
+
+Business.hasMany(WarehouseNotificationBatch, { foreignKey: 'business_id', as: 'warehouseNotificationBatches' });
+WarehouseNotificationBatch.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+WarehouseNotificationBatch.belongsTo(Location, { foreignKey: 'warehouse_id', as: 'warehouse' });
+WarehouseNotificationBatch.belongsTo(WarehouseMonitoringSession, { foreignKey: 'session_id', as: 'session' });
+
 module.exports = {
   sequelize,
   Sequelize,
@@ -284,6 +339,13 @@ module.exports = {
   IotDevice,
   SensorCalibration,
   DeviceEvent,
+  WarehouseMonitoringConfig,
+  WarehouseMonitoringSession,
+  WarehouseSensorReading,
+  WarehouseSimulatedBalance,
+  WarehouseSimulatedMovement,
+  WarehouseAgentInspection,
+  WarehouseNotificationBatch,
   AiAgentRun,
   AiConversation,
   AiMessage,

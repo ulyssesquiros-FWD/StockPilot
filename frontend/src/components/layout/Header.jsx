@@ -17,7 +17,9 @@ import ExchangeRateModal from '../ui/ExchangeRateModal';
 import productService from '../../services/productService';
 import alertService from '../../services/alertService';
 import aiService from '../../services/aiService';
+import iotService from '../../services/iotService';
 import useAiUsageRealtime from '../../hooks/useAiUsageRealtime';
+import useWarehouseRealtime from '../../hooks/useWarehouseRealtime';
 import currencyService, { EXCHANGE_RATE_UPDATED_EVENT } from '../../services/currencyService';
 
 export default function Header({ onMenuClick, onOpenAI }) {
@@ -30,6 +32,7 @@ export default function Header({ onMenuClick, onOpenAI }) {
   const [showSearchPopup, setShowSearchPopup] = useState(false);
   const [alerts, setAlerts] = useState([]);
   const [aiAlerts, setAiAlerts] = useState([]);
+  const [whNotifications, setWhNotifications] = useState([]);
   const [showAlertsDropdown, setShowAlertsDropdown] = useState(false);
   const [showFontSizeDropdown, setShowFontSizeDropdown] = useState(false);
   const [showExchangeModal, setShowExchangeModal] = useState(false);
@@ -58,12 +61,14 @@ export default function Header({ onMenuClick, onOpenAI }) {
   useEffect(() => {
     async function loadAlerts() {
       try {
-        const [stockData, aiData] = await Promise.all([
+        const [stockData, aiData, whData] = await Promise.all([
           alertService.getAll({ status: 'active' }),
-          aiService.listAiAlerts({ status: 'active', unreadOnly: 'true', limit: 6 }).catch(() => [])
+          aiService.listAiAlerts({ status: 'active', unreadOnly: 'true', limit: 6 }).catch(() => []),
+          iotService.listWarehouseNotifications({ unreadOnly: 'true', limit: 4 }).catch(() => [])
         ]);
         setAlerts((stockData || []).filter((a) => a.status === 'active'));
         setAiAlerts(Array.isArray(aiData) ? aiData : []);
+        setWhNotifications(Array.isArray(whData) ? whData : []);
       } catch {
         // Ignore header refresh failure
       }
@@ -77,6 +82,15 @@ export default function Header({ onMenuClick, onOpenAI }) {
       setAiAlerts(Array.isArray(aiData) ? aiData : []);
     } catch {
       // Ignore realtime header refresh failure
+    }
+  }, Boolean(user?.id));
+
+  useWarehouseRealtime(async () => {
+    try {
+      const whData = await iotService.listWarehouseNotifications({ unreadOnly: 'true', limit: 4 });
+      setWhNotifications(Array.isArray(whData) ? whData : []);
+    } catch {
+      // Ignore realtime warehouse refresh failure
     }
   }, Boolean(user?.id));
 
@@ -352,7 +366,7 @@ export default function Header({ onMenuClick, onOpenAI }) {
             style={{ position: 'relative' }}
           >
             <Bell size={19} />
-            {(alerts.length + aiAlerts.length) > 0 && (
+            {(alerts.length + aiAlerts.length + whNotifications.length) > 0 && (
               <span
                 style={{
                   position: 'absolute',
@@ -385,16 +399,42 @@ export default function Header({ onMenuClick, onOpenAI }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                 <span style={{ fontSize: '14px', fontWeight: 700 }}>Alertas Prioritarias</span>
                 <span style={{ fontSize: '11px', color: 'var(--sp-red)', fontWeight: 700 }}>
-                  {alerts.length + aiAlerts.length} activa(s)
+                  {alerts.length + aiAlerts.length + whNotifications.length} activa(s)
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '240px', overflowY: 'auto' }}>
-                {alerts.length === 0 && aiAlerts.length === 0 ? (
+                {alerts.length === 0 && aiAlerts.length === 0 && whNotifications.length === 0 ? (
                   <p style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', padding: '14px 0' }}>
                     No hay alertas activas pendientes.
                   </p>
                 ) : (
                   <>
+                    {whNotifications.slice(0, 3).map((wn) => (
+                      <div
+                        key={`wh-${wn.id}`}
+                        onClick={async () => {
+                          await iotService.markWarehouseNotificationRead(wn.warehouseId, wn.id).catch(() => {});
+                          setWhNotifications(prev => prev.filter(x => x.id !== wn.id));
+                          setShowAlertsDropdown(false);
+                          navigate('/bodega-inteligente');
+                        }}
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 'var(--radius-sm)',
+                          backgroundColor: 'rgba(16, 185, 129, 0.08)',
+                          borderLeft: '3px solid var(--sp-green)',
+                          cursor: 'pointer',
+                          fontSize: '12px'
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, color: '#0B1F3A' }}>
+                          Bodega Inteligente (SIMULACIÓN)
+                        </div>
+                        <div style={{ color: 'var(--text-main)', marginTop: '2px' }}>
+                          {wn.summaryTitle} · {wn.movementsCount} mov.
+                        </div>
+                      </div>
+                    ))}
                     {aiAlerts.slice(0, 3).map((al) => (
                       <div
                         key={`ai-${al.id}`}

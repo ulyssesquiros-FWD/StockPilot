@@ -49,6 +49,9 @@ const CANONICAL_PERMISSIONS = [
   'iot:read',
   'iot:manage',
   'iot:review',
+  'warehouse_monitoring:read',
+  'warehouse_monitoring:manage',
+  'warehouse_monitoring:simulate',
   'audit:read',
   'governance:read',
   'governance:manage'
@@ -70,7 +73,10 @@ const PERMISSION_EQUIVALENTS = {
   'agents:execute': ['agents:run'],
   'agents:run': ['agents:execute'],
   'company:manage': ['settings:write'],
-  'settings:write': ['company:manage']
+  'settings:write': ['company:manage'],
+  'warehouse_monitoring:read': ['iot:read'],
+  'warehouse_monitoring:manage': ['iot:manage'],
+  'warehouse_monitoring:simulate': ['iot:manage']
 };
 
 const ROLE_CANONICAL_PERMISSIONS = {
@@ -117,6 +123,9 @@ const ROLE_CANONICAL_PERMISSIONS = {
     'iot:read',
     'iot:manage',
     'iot:review',
+    'warehouse_monitoring:read',
+    'warehouse_monitoring:manage',
+    'warehouse_monitoring:simulate',
     'governance:read'
   ],
   operator: [
@@ -137,6 +146,7 @@ const ROLE_CANONICAL_PERMISSIONS = {
     'ai_alert:read',
     'ai_budget_request:create',
     'iot:read',
+    'warehouse_monitoring:read',
     'governance:read'
   ],
   purchasing: [
@@ -189,6 +199,7 @@ const ROLE_CANONICAL_PERMISSIONS = {
     'ai_alert:read',
     'ai_budget_request:create',
     'iot:read',
+    'warehouse_monitoring:read',
     'audit:read',
     'governance:read'
   ]

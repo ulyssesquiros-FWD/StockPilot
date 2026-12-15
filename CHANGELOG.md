@@ -4,6 +4,20 @@ Todos los cambios relevantes de StockPilot se documentan en este archivo siguien
 
 ---
 
+## [1.8.0-smart-warehouse] - 2026-12-15 (Smart Warehouse Simulation & Intelligent Monitoring)
+
+### Agregado
+- **Arquitectura Desacoplada de Adaptadores de Hardware (`backend/src/services/iot/hardware/`):**
+  - [`HardwareAdapterInterface.js`](backend/src/services/iot/hardware/HardwareAdapterInterface.js), [`SimulationHardwareAdapter.js`](backend/src/services/iot/hardware/SimulationHardwareAdapter.js) (activo) y [`ESP32HardwareAdapter.js`](backend/src/services/iot/hardware/ESP32HardwareAdapter.js) (preparado para futuro hardware físico, marcado `pending_physical_hardware`).
+- **Vigilancia por Bodega, Sensores, Agentes, Inventario Aislado y Notificaciones:**
+  - Modelos `warehouse_monitoring_configs`, `warehouse_monitoring_sessions`, `warehouse_sensor_readings`, `warehouse_simulated_balances`, `warehouse_simulated_movements`, `warehouse_agent_inspections` y `warehouse_notification_batches` mediante migración idempotente `202612150001-smart-warehouse-simulation.js`.
+  - [`WeightSensorService.js`](backend/src/services/iot/WeightSensorService.js) (pesos unitarios y rechazo de redondeo silencioso en variaciones ambiguas), [`CameraDetectionService.js`](backend/src/services/iot/CameraDetectionService.js), [`WarehouseAgentSupervisor.js`](backend/src/services/iot/WarehouseAgentSupervisor.js) (`AG-07`, `AG-01`, `AG-06`, `ORCH`), [`WarehouseMonitoringService.js`](backend/src/services/iot/WarehouseMonitoringService.js) (ciclos cada 15s configurables, bloqueo anti-duplicados y reinicio aislado `REINICIAR`), [`WarehouseNotificationService.js`](backend/src/services/iot/WarehouseNotificationService.js) (resúmenes periódicos solo cuando hay cambios + SSE + SMTP condicional) y [`WarehouseReportService.js`](backend/src/services/iot/WarehouseReportService.js) (`PDF`/`XLSX`/`CSV` con marca `INFORME GENERADO EN MODO SIMULACIÓN`).
+- **Interfaz Interactiva y Simulador de Presentación:**
+  - Renovación de [`SmartWarehousePage.jsx`](frontend/src/pages/iot/SmartWarehousePage.jsx) con botón de activar/desactivar vigilancia por bodega, `WarehouseMonitoringOverview`, `WarehouseSimulatorPanel` (11 escenarios + secuencia guiada de presentación), `WarehouseConfigPanel`, `WarehouseReportPanel`, streaming SSE (`useWarehouseRealtime`) y alertas de bodega en [`Header.jsx`](frontend/src/components/layout/Header.jsx).
+- **Pruebas y Documentación:** [`SMART_WAREHOUSE_SIMULATION.md`](docs/iot/SMART_WAREHOUSE_SIMULATION.md), [`SMART_WAREHOUSE_SIMULATION_VALIDATION.md`](docs/qa/SMART_WAREHOUSE_SIMULATION_VALIDATION.md), `smart_warehouse_simulation.integration.test.js` (`5/5` bloques / 22 escenarios) y `smartWarehouseSimulation.test.jsx` (`2/2` pruebas).
+
+---
+
 ## [1.7.0-ai-budgets] - 2026-12-07 (AI Usage Budgets, Token Limits & Smart Alerts)
 
 ### Agregado
