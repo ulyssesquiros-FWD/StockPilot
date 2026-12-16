@@ -4,8 +4,13 @@ const { Op } = require('sequelize');
 const AppError = require('../../utils/AppError');
 const models = require('../../models');
 
-const PRIVATE_STORAGE_ROOT = path.resolve(__dirname, '../../../storage/private_reports');
+const DEFAULT_PRIVATE_STORAGE_ROOT = path.resolve(__dirname, '../../../storage/private_reports');
 const ALLOWED_EXTENSIONS = new Set(['pdf', 'xlsx', 'csv']);
+
+function getPrivateStorageRoot() {
+  const customDir = String(process.env.PRIVATE_REPORTS_DIR || '').trim();
+  return customDir ? path.resolve(customDir) : DEFAULT_PRIVATE_STORAGE_ROOT;
+}
 const MIME_BY_FORMAT = {
   pdf: 'application/pdf',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -28,7 +33,7 @@ function resolveTenantFilePath(businessId, reportUuid, format) {
   if (!safeUuid) {
     throw AppError.badRequest('Identificador de reporte inválido.');
   }
-  const tenantDir = path.resolve(PRIVATE_STORAGE_ROOT, safeBiz);
+  const tenantDir = path.resolve(getPrivateStorageRoot(), safeBiz);
   const fullPath = path.resolve(tenantDir, `${safeUuid}.${ext}`);
   if (!fullPath.startsWith(tenantDir + path.sep) && fullPath !== tenantDir) {
     throw AppError.forbidden('Ruta de almacenamiento inválida.');
@@ -43,7 +48,7 @@ async function savePrivateFile({ businessId, reportUuid, format, buffer }) {
   const stat = await fs.promises.stat(fullPath);
 
   return {
-    storagePath: path.relative(PRIVATE_STORAGE_ROOT, fullPath),
+    storagePath: path.relative(getPrivateStorageRoot(), fullPath),
     absolutePath: fullPath,
     sizeBytes: stat.size,
     mimeType: MIME_BY_FORMAT[ext]
@@ -52,8 +57,9 @@ async function savePrivateFile({ businessId, reportUuid, format, buffer }) {
 
 function resolveStoredPath(storagePath) {
   if (!storagePath || typeof storagePath !== 'string') return null;
-  const resolved = path.resolve(PRIVATE_STORAGE_ROOT, storagePath);
-  if (!resolved.startsWith(PRIVATE_STORAGE_ROOT + path.sep)) {
+  const rootDir = getPrivateStorageRoot();
+  const resolved = path.resolve(rootDir, storagePath);
+  if (!resolved.startsWith(rootDir + path.sep)) {
     return null;
   }
   return resolved;
@@ -98,7 +104,8 @@ async function cleanupExpiredReports() {
 }
 
 module.exports = {
-  PRIVATE_STORAGE_ROOT,
+  getPrivateStorageRoot,
+  PRIVATE_STORAGE_ROOT: getPrivateStorageRoot(),
   ALLOWED_EXTENSIONS,
   MIME_BY_FORMAT,
   getReportTtlMs,

@@ -29,7 +29,9 @@ function createApp() {
           frameAncestors: ["'none'"]
         }
       },
-      crossOriginResourcePolicy: { policy: 'same-origin' }
+      crossOriginResourcePolicy: {
+        policy: env.isProduction && env.corsOrigins.length > 0 ? 'cross-origin' : 'same-origin'
+      }
     })
   );
 
