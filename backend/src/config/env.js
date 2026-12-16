@@ -8,6 +8,20 @@ const parseIntOr = (value, fallback) => {
   return Number.isNaN(parsed) ? fallback : parsed;
 };
 
+const decodeMultilineSecret = (raw) => String(raw || '').replace(/\\n/g, '\n').trim();
+
+const resolveDbSslCa = () => {
+  const plain = decodeMultilineSecret(process.env.DB_SSL_CA);
+  if (plain) return plain;
+  const b64 = String(process.env.DB_SSL_CA_BASE64 || '').trim();
+  if (!b64) return '';
+  try {
+    return Buffer.from(b64, 'base64').toString('utf8').trim();
+  } catch {
+    return '';
+  }
+};
+
 // Solo NODE_ENV explícitamente 'development' o 'test' relaja los secretos por defecto.
 // Cualquier otro valor (incluido no definido) aplica las validaciones estrictas.
 const isDevOrTestEnv = (value) => value === 'development' || value === 'test';
@@ -19,13 +33,23 @@ const env = {
   port: parseIntOr(process.env.PORT, 4000),
   db: {
     dialect: process.env.DB_DIALECT || 'mysql',
-    host: process.env.DB_HOST || '127.0.0.1',
-    port: parseIntOr(process.env.DB_PORT, 3306),
-    name: process.env.DB_NAME || 'stockpilot_db',
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    storage: process.env.DB_STORAGE || ':memory:'
+    host: process.env.DB_HOST || process.env.MYSQLHOST || '127.0.0.1',
+    port: parseIntOr(process.env.DB_PORT || process.env.MYSQLPORT, 3306),
+    name: process.env.DB_NAME || process.env.MYSQLDATABASE || 'stockpilot_db',
+    user: process.env.DB_USER || process.env.MYSQLUSER || 'root',
+    password: process.env.DB_PASSWORD || process.env.MYSQLPASSWORD || '',
+    storage: process.env.DB_STORAGE || ':memory:',
+    ssl: process.env.DB_SSL === 'true',
+    sslRejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false',
+    sslVerifyHostname: process.env.DB_SSL_VERIFY_HOSTNAME !== 'false',
+    sslCa: resolveDbSslCa()
   },
+  authCookieSameSite: (() => {
+    const raw = String(process.env.AUTH_COOKIE_SAMESITE || 'lax').trim().toLowerCase();
+    if (raw === 'none' && process.env.NODE_ENV === 'production') return 'none';
+    if (raw === 'strict') return 'strict';
+    return 'lax';
+  })(),
   jwt: {
     // Fallback solo para desarrollo/pruebas explícitos. Sin NODE_ENV definido, JWT_SECRET es obligatorio.
     secret: process.env.JWT_SECRET || (isDevOrTestEnv(process.env.NODE_ENV) ? 'stockpilot_dev_secret_key_change_in_production_32chars' : ''),
