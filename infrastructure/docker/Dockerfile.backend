@@ -10,6 +10,14 @@ RUN apk add --no-cache su-exec
 RUN addgroup -S stockpilot && adduser -S stockpilot -G stockpilot
 COPY --from=deps /app/node_modules ./node_modules
 COPY backend ./
+COPY docs/qa/INVENTORY_VALIDATION.md ./docs/qa/INVENTORY_VALIDATION.md
+COPY docs/architecture/INVENTORY_CONCURRENCY_AND_TRANSFERS.md ./docs/architecture/INVENTORY_CONCURRENCY_AND_TRANSFERS.md
+COPY docs/iot/SMART_WAREHOUSE_SIMULATION.md ./docs/iot/SMART_WAREHOUSE_SIMULATION.md
+COPY docs/requirements/HISTORIAS_DE_USUARIO.md ./docs/requirements/HISTORIAS_DE_USUARIO.md
+COPY docs/security/RBAC_AND_PERMISSIONS.md ./docs/security/RBAC_AND_PERMISSIONS.md
+COPY docs/governance/PRIVACY_POLICY.md ./docs/governance/PRIVACY_POLICY.md
+COPY docs/n8n/WORKFLOWS.md ./docs/n8n/WORKFLOWS.md
+COPY docs/deployment/RAILWAY_MYSQL_DEPLOYMENT.md ./docs/deployment/RAILWAY_MYSQL_DEPLOYMENT.md
 COPY infrastructure/docker/backend-entrypoint.sh /usr/local/bin/backend-entrypoint.sh
 RUN chmod +x /usr/local/bin/backend-entrypoint.sh && \
     mkdir -p /app/storage/private_reports && \

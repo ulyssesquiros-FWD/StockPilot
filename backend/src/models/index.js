@@ -50,6 +50,8 @@ const UserInvitation = require('./UserInvitation')(sequelize);
 const BusinessSequence = require('./BusinessSequence')(sequelize);
 const InventoryTransfer = require('./InventoryTransfer')(sequelize);
 const StockReservation = require('./StockReservation')(sequelize);
+const KnowledgeDocument = require('./KnowledgeDocument')(sequelize);
+const KnowledgeChunk = require('./KnowledgeChunk')(sequelize);
 
 // Auth, Roles & Multi-tenant associations
 Business.hasMany(BusinessUserRole, { foreignKey: 'business_id', as: 'memberships' });
@@ -316,6 +318,14 @@ WarehouseNotificationBatch.belongsTo(Business, { foreignKey: 'business_id', as: 
 WarehouseNotificationBatch.belongsTo(Location, { foreignKey: 'warehouse_id', as: 'warehouse' });
 WarehouseNotificationBatch.belongsTo(WarehouseMonitoringSession, { foreignKey: 'session_id', as: 'session' });
 
+// RAG Knowledge Base (multi-tenant MySQL persistence)
+Business.hasMany(KnowledgeDocument, { foreignKey: 'business_id', as: 'knowledgeDocuments' });
+KnowledgeDocument.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+KnowledgeDocument.belongsTo(User, { foreignKey: 'ingested_by', as: 'ingestor' });
+KnowledgeDocument.hasMany(KnowledgeChunk, { foreignKey: 'document_id', as: 'chunks' });
+KnowledgeChunk.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+KnowledgeChunk.belongsTo(KnowledgeDocument, { foreignKey: 'document_id', as: 'document' });
+
 module.exports = {
   sequelize,
   Sequelize,
@@ -368,5 +378,7 @@ module.exports = {
   UserInvitation,
   BusinessSequence,
   InventoryTransfer,
-  StockReservation
+  StockReservation,
+  KnowledgeDocument,
+  KnowledgeChunk
 };

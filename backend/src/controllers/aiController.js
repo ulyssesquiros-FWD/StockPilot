@@ -3,6 +3,7 @@ const agentOrchestrator = require('../services/agents/agentOrchestrator');
 const { listAuthorizedToolsForUser, confirmPendingAction } = require('../services/agents/agentToolkit');
 const welcomeBriefingService = require('../services/agents/welcomeBriefingService');
 const reportOrchestrator = require('../services/reports/reportOrchestrator');
+const ragKnowledgeService = require('../services/rag/ragKnowledgeService');
 
 const chatSchema = z.object({
   message: z.string().trim().min(2, 'Escribe una consulta de al menos 2 caracteres.').max(800),
@@ -27,6 +28,19 @@ const generateReportSchema = z.object({
 
 const briefingRefreshSchema = z.object({
   sessionKey: z.string().trim().max(120).optional()
+});
+
+const ingestKnowledgeSchema = z.object({
+  title: z.string().trim().min(3).max(200),
+  sourceRef: z.string().trim().min(2).max(255),
+  sourceType: z.enum(['markdown', 'text', 'policy', 'manual']).optional().default('markdown'),
+  category: z.string().trim().min(2).max(60).optional().default('operations'),
+  content: z.string().trim().min(20).max(120000)
+});
+
+const searchKnowledgeSchema = z.object({
+  query: z.string().trim().min(2).max(500),
+  topK: z.coerce.number().int().min(1).max(8).optional().default(4)
 });
 
 async function postChat(req, res, next) {
@@ -192,10 +206,64 @@ async function getMetrics(req, res, next) {
   }
 }
 
+async function listKnowledgeDocuments(req, res, next) {
+  try {
+    const documents = await ragKnowledgeService.listDocuments(req.tenantId);
+    res.status(200).json({
+      success: true,
+      data: {
+        embeddingModel: ragKnowledgeService.EMBEDDING_MODEL,
+        totalDocuments: documents.length,
+        totalChunks: documents.reduce((sum, d) => sum + Number(d.chunkCount || 0), 0),
+        documents
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function postKnowledgeDocument(req, res, next) {
+  try {
+    const data = await ragKnowledgeService.ingestDocument({
+      businessId: req.tenantId,
+      userId: req.user.id,
+      ...req.body
+    });
+    res.status(data.skippedUnchanged ? 200 : 201).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function postKnowledgeSearch(req, res, next) {
+  try {
+    const data = await ragKnowledgeService.retrieveRelevantChunks({
+      businessId: req.tenantId,
+      query: req.body.query,
+      topK: req.body.topK
+    });
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function deleteKnowledgeDocument(req, res, next) {
+  try {
+    const data = await ragKnowledgeService.deleteDocument(req.tenantId, req.params.id);
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   chatSchema,
   generateReportSchema,
   briefingRefreshSchema,
+  ingestKnowledgeSchema,
+  searchKnowledgeSchema,
   postChat,
   getConversations,
   getConversationDetail,
@@ -210,5 +278,9 @@ module.exports = {
   getBriefing,
   postBriefingRefresh,
   getBriefingHistory,
-  getMetrics
+  getMetrics,
+  listKnowledgeDocuments,
+  postKnowledgeDocument,
+  postKnowledgeSearch,
+  deleteKnowledgeDocument
 };

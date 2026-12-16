@@ -356,7 +356,7 @@ export default function SmartWarehousePage() {
         <div className="page-header-info">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <h1>Bodega Inteligente · Monitoreo y Simulación</h1>
-            <span className="badge badge-warning">MODO SIMULACIÓN · HARDWARE ESP32 PENDIENTE</span>
+            <span className="badge badge-warning">MODO SIMULACIÓN — HARDWARE FÍSICO PENDIENTE</span>
             <span className={`badge ${connectionStatus === 'live' ? 'badge-success' : 'badge-neutral'}`}>
               {connectionStatus === 'live' ? 'En vivo SSE' : 'Polling 15s'}
             </span>
@@ -470,6 +470,7 @@ export default function SmartWarehousePage() {
           onRunScenario={handleRunScenario}
           onDispatchNotifications={handleDispatchNotifications}
           onResetSimulation={handleResetSimulation}
+          onDeactivate={() => handleToggleMonitoring(false, 'Cierre de demostración guiada')}
           onOpenReportsTab={() => setActiveTab('reports')}
         />
       )}
