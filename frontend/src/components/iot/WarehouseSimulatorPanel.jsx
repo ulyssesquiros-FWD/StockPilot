@@ -4,17 +4,20 @@ import Button from '../ui/Button';
 import Modal from '../ui/Modal';
 
 const GUIDED_DEMO_STEPS = [
-  { id: 'activate', label: '1. Activar vigilancia inteligente', type: 'activate' },
-  { id: 'verified_entry', label: '2. Entrada confirmada (peso + cámara)', type: 'scenario', scenarioCode: 'verified_entry', quantity: 4 },
-  { id: 'weight_camera_discrepancy', label: '3. Discrepancia entre báscula y cámara', type: 'scenario', scenarioCode: 'weight_camera_discrepancy', quantity: 5, cameraUnits: 2 },
-  { id: 'dispatch_notif', label: '4. Notificación periódica por cambios reales', type: 'dispatch' },
-  { id: 'report', label: '5. Ir a generar reporte en modo simulación', type: 'open_reports' }
+  { id: 'activate', label: '1. Activar bodega en simulación', type: 'activate' },
+  { id: 'verified_entry', label: '2. Entrada verificada de 10 unidades (peso + cámara)', type: 'scenario', scenarioCode: 'verified_entry', quantity: 10 },
+  { id: 'verified_exit', label: '3. Salida verificada de 3 unidades', type: 'scenario', scenarioCode: 'verified_exit', quantity: 3 },
+  { id: 'weight_camera_discrepancy', label: '4. Discrepancia peso/cámara + alerta y agentes', type: 'scenario', scenarioCode: 'weight_camera_discrepancy', quantity: 5, cameraUnits: 2 },
+  { id: 'dispatch_notif', label: '5. Notificación por cambios reales', type: 'dispatch' },
+  { id: 'report', label: '6. Generar reporte de bodega', type: 'open_reports' },
+  { id: 'deactivate', label: '7. Desactivar vigilancia', type: 'deactivate' }
 ];
 
 export default function WarehouseSimulatorPanel({
   dashboard,
   busy,
   onActivate,
+  onDeactivate,
   onPause,
   onResume,
   onRunCycle,
@@ -63,6 +66,8 @@ export default function WarehouseSimulatorPanel({
           });
         } else if (step.type === 'dispatch') {
           await onDispatchNotifications();
+        } else if (step.type === 'deactivate') {
+          if (typeof onDeactivate === 'function') await onDeactivate();
         } else if (step.type === 'open_reports') {
           if (typeof onOpenReportsTab === 'function') onOpenReportsTab();
         }

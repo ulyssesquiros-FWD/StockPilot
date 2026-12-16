@@ -35,6 +35,12 @@ router.get('/briefing/history', requirePermission('dashboard:read'), controller.
 // AI Observability & Telemetry
 router.get('/metrics', requirePermission('agents:read'), controller.getMetrics);
 
+// Multi-tenant RAG Knowledge Base
+router.get('/knowledge/documents', requirePermission('agents:read'), controller.listKnowledgeDocuments);
+router.post('/knowledge/documents', requirePermission('company:manage', 'settings:write'), validate(controller.ingestKnowledgeSchema), controller.postKnowledgeDocument);
+router.post('/knowledge/search', requirePermission('agents:read'), validate(controller.searchKnowledgeSchema), controller.postKnowledgeSearch);
+router.delete('/knowledge/documents/:id', requirePermission('company:manage', 'settings:write'), controller.deleteKnowledgeDocument);
+
 // AI Usage & Token Cost Intelligence (static routes before :id)
 router.get('/usage/summary', requirePermission('ai_usage:read'), validate(usageController.usageFilterQuerySchema, 'query'), usageController.getUsageSummary);
 router.get('/usage/stream', requirePermission('ai_usage:read'), usageController.streamUsageEvents);

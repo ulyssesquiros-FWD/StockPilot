@@ -13,6 +13,7 @@ if [ -z "${MYSQL_HOST:-}" ] || [ -z "${MYSQL_DATABASE:-}" ]; then
 fi
 
 mysqldump \
+  --no-tablespaces \
   --host="${MYSQL_HOST}" \
   --port="${MYSQL_PORT:-3306}" \
   --user="${MYSQL_USER}" \

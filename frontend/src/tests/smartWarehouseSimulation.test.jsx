@@ -167,7 +167,7 @@ describe('Smart Warehouse Simulation & Intelligent Monitoring Frontend UI', () =
 
     renderPage('admin');
 
-    await waitFor(() => expect(screen.getByText(/MODO SIMULACIÓN · HARDWARE ESP32 PENDIENTE/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/MODO SIMULACIÓN — HARDWARE FÍSICO PENDIENTE/i)).toBeInTheDocument());
     expect(screen.getAllByText(/ESP32-BODEGA-01/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/CAM-01/i).length).toBeGreaterThanOrEqual(1);
 
