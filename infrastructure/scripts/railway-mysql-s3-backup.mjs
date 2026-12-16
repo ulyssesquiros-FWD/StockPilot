@@ -213,24 +213,24 @@ async function runBackup() {
   const retentionDays = Math.max(1, Number(process.env.BACKUP_RETENTION_DAYS || 7));
   const prefix = String(process.env.BACKUP_PREFIX || 'backups/mysql').replace(/^\/+|\/+$/g, '');
 
-  const dumpSql = execFileSync(
-    'mysqldump',
-    [
-      '--no-tablespaces',
-      `--host=${mysql.host}`,
-      `--port=${mysql.port}`,
-      `--user=${mysql.user}`,
-      '--single-transaction',
-      '--routines',
-      '--triggers',
-      '--set-gtid-purged=OFF',
-      mysql.database
-    ],
-    {
-      env: { ...process.env, MYSQL_PWD: mysql.password },
-      maxBuffer: 128 * 1024 * 1024
-    }
-  );
+  const versionOut = execFileSync('mysqldump', ['--version'], { encoding: 'utf8' });
+  const isMariaDbDump = /MariaDB|mariadb/i.test(versionOut);
+  const dumpArgs = [
+    '--no-tablespaces',
+    `--host=${mysql.host}`,
+    `--port=${mysql.port}`,
+    `--user=${mysql.user}`,
+    '--single-transaction',
+    '--routines',
+    '--triggers',
+    ...(isMariaDbDump ? ['--skip-ssl-verify-server-cert'] : ['--set-gtid-purged=OFF']),
+    mysql.database
+  ];
+
+  const dumpSql = execFileSync('mysqldump', dumpArgs, {
+    env: { ...process.env, MYSQL_PWD: mysql.password },
+    maxBuffer: 128 * 1024 * 1024
+  });
 
   const gzipped = zlib.gzipSync(dumpSql, { level: 9 });
   const gzipSha256 = sha256Hex(gzipped);
@@ -353,10 +353,13 @@ async function runRestoreVerify(targetDbArg = null) {
     const mysql = getMysqlArgs();
     const adminUser = process.env.MYSQL_ROOT_USER || 'root';
     const adminPass = process.env.MYSQL_ROOT_PASSWORD || mysql.password;
+    const clientVer = execFileSync('mysql', ['--version'], { encoding: 'utf8' });
+    const isMariaDbClient = /MariaDB|mariadb/i.test(clientVer);
     const baseFlags = [
       `--host=${mysql.host}`,
       `--port=${mysql.port}`,
-      `--user=${adminUser}`
+      `--user=${adminUser}`,
+      ...(isMariaDbClient ? ['--skip-ssl-verify-server-cert'] : [])
     ];
 
     execFileSync(
