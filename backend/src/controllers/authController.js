@@ -17,7 +17,7 @@ function setAuthCookies(res, authData) {
   const cookieOpts = {
     httpOnly: true,
     secure: env.isProduction,
-    sameSite: 'lax'
+    sameSite: env.authCookieSameSite || 'lax'
   };
 
   res.cookie('sp_access_token', authData.token, {
@@ -38,7 +38,7 @@ function setAuthCookies(res, authData) {
     res.cookie('sp_csrf_token', authData.csrfToken, {
       httpOnly: false,
       secure: env.isProduction,
-      sameSite: 'lax',
+      sameSite: env.authCookieSameSite || 'lax',
       path: '/',
       maxAge: 8 * 60 * 60 * 1000
     });
@@ -49,11 +49,11 @@ function clearAuthCookies(res) {
   const base = {
     httpOnly: true,
     secure: env.isProduction,
-    sameSite: 'lax'
+    sameSite: env.authCookieSameSite || 'lax'
   };
   res.clearCookie('sp_access_token', { ...base, path: '/api/v1' });
   res.clearCookie('sp_refresh_token', { ...base, path: '/api/v1/auth' });
-  res.clearCookie('sp_csrf_token', { httpOnly: false, secure: env.isProduction, sameSite: 'lax', path: '/' });
+  res.clearCookie('sp_csrf_token', { httpOnly: false, secure: env.isProduction, sameSite: env.authCookieSameSite || 'lax', path: '/' });
 }
 
 async function register(req, res, next) {

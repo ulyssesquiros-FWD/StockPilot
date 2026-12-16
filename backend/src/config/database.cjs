@@ -5,7 +5,9 @@ const sslConfig =
     ? {
         ssl: {
           minVersion: 'TLSv1.2',
-          rejectUnauthorized: env.db.sslRejectUnauthorized
+          rejectUnauthorized: env.db.sslRejectUnauthorized,
+          ...(env.db.sslCa ? { ca: env.db.sslCa } : {}),
+          ...(env.db.sslVerifyHostname === false ? { checkServerIdentity: () => undefined } : {})
         }
       }
     : {};
