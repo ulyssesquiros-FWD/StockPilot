@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import jsQR from 'jsqr';
 import {
   Camera,
   CameraOff,
@@ -27,11 +28,14 @@ export default function ScannerPage() {
   const [searchParams] = useSearchParams();
 
   const videoRef = useRef(null);
+  const canvasRef = useRef(null);
   const streamRef = useRef(null);
   const detectorIntervalRef = useRef(null);
+  const decodingRef = useRef(false);
 
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState('');
+  const [decoderEngine, setDecoderEngine] = useState('');
   const [codeInput, setCodeInput] = useState(searchParams.get('code') || '');
   const [resolving, setResolving] = useState(false);
   const [scanResult, setScanResult] = useState(null);
@@ -41,6 +45,7 @@ export default function ScannerPage() {
   const [quantity, setQuantity] = useState('1');
   const [locationId, setLocationId] = useState('');
   const [reason, setReason] = useState('Escaneo QR / código de barras en bodega');
+  const [awaitingSecondConfirm, setAwaitingSecondConfirm] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
   const stopCamera = useCallback(() => {
@@ -52,6 +57,10 @@ export default function ScannerPage() {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    decodingRef.current = false;
     setCameraActive(false);
   }, []);
 
@@ -65,19 +74,24 @@ export default function ScannerPage() {
     if (!clean) return;
     setResolving(true);
     setCameraError('');
+    setAwaitingSecondConfirm(false);
     try {
       const res = await scannerService.resolveCode(clean);
       setScanResult(res);
       if (res?.found && res?.product) {
         const defaultLoc = res.product.locationId || res.product.balances?.[0]?.locationId || '';
         setLocationId(defaultLoc ? String(defaultLoc) : '');
+        const allowed = Array.isArray(res.allowedMovementTypes) ? res.allowedMovementTypes : ['ENTRY', 'EXIT'];
+        if (!allowed.includes(movementType)) {
+          setMovementType(allowed.includes('ENTRY') ? 'ENTRY' : allowed[0] || 'ENTRY');
+        }
       }
     } catch (err) {
       notifyError(err.message || 'Error al resolver código.');
     } finally {
       setResolving(false);
     }
-  }, [notifyError]);
+  }, [movementType, notifyError]);
 
   useEffect(() => {
     const initialCode = searchParams.get('code');
@@ -86,51 +100,150 @@ export default function ScannerPage() {
     }
   }, [searchParams, resolveCode]);
 
+  const handleDetectedValue = useCallback((detectedValue) => {
+    const clean = String(detectedValue || '').trim();
+    if (!clean) return;
+    setCodeInput(clean);
+    stopCamera();
+    resolveCode(clean);
+  }, [resolveCode, stopCamera]);
+
+  // Attach MediaStream AFTER <video> mounts and run cross-browser QR + Barcode detection
+  useEffect(() => {
+    if (!cameraActive || !streamRef.current) return undefined;
+
+    const videoEl = videoRef.current;
+    if (videoEl) {
+      videoEl.srcObject = streamRef.current;
+      videoEl.setAttribute('playsinline', 'true');
+      const playPromise = videoEl.play?.();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {});
+      }
+    }
+
+    let nativeDetector = null;
+    if (typeof window.BarcodeDetector === 'function') {
+      try {
+        nativeDetector = new window.BarcodeDetector({
+          formats: ['qr_code', 'ean_13', 'ean_8', 'code_128', 'upc_a']
+        });
+      } catch {
+        nativeDetector = null;
+      }
+    }
+    setDecoderEngine(nativeDetector ? 'BarcodeDetector + jsQR' : 'jsQR (compatible Safari iOS y Android)');
+
+    detectorIntervalRef.current = setInterval(async () => {
+      const currentVideo = videoRef.current;
+      if (!currentVideo || currentVideo.readyState < 2 || decodingRef.current) return;
+      decodingRef.current = true;
+      try {
+        if (nativeDetector) {
+          try {
+            const codes = await nativeDetector.detect(currentVideo);
+            if (codes.length > 0 && codes[0].rawValue) {
+              handleDetectedValue(codes[0].rawValue);
+              return;
+            }
+          } catch {
+            // Fall back to jsQR below
+          }
+        }
+
+        const vw = currentVideo.videoWidth;
+        const vh = currentVideo.videoHeight;
+        if (vw > 0 && vh > 0) {
+          if (!canvasRef.current) {
+            canvasRef.current = document.createElement('canvas');
+          }
+          const canvas = canvasRef.current;
+          if (canvas.width !== vw || canvas.height !== vh) {
+            canvas.width = vw;
+            canvas.height = vh;
+          }
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          if (ctx) {
+            ctx.drawImage(currentVideo, 0, 0, vw, vh);
+            const imageData = ctx.getImageData(0, 0, vw, vh);
+            const qrCode = jsQR(imageData.data, vw, vh, { inversionAttempts: 'attemptBoth' });
+            if (qrCode && qrCode.data) {
+              handleDetectedValue(qrCode.data);
+            }
+          }
+        }
+      } finally {
+        decodingRef.current = false;
+      }
+    }, 280);
+
+    return () => {
+      if (detectorIntervalRef.current) {
+        clearInterval(detectorIntervalRef.current);
+        detectorIntervalRef.current = null;
+      }
+    };
+  }, [cameraActive, handleDetectedValue]);
+
   const startCamera = async () => {
     setCameraError('');
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      setCameraError('La cámara móvil requiere HTTPS seguro (o localhost). Abre StockPilot desde el dominio HTTPS de Railway.');
+      return;
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setCameraError('Este navegador o dispositivo no expone cámara. Usa el ingreso manual a continuación.');
       return;
     }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
-      setCameraActive(true);
 
-      if (typeof window.BarcodeDetector === 'function') {
-        const detector = new window.BarcodeDetector({
-          formats: ['qr_code', 'ean_13', 'ean_8', 'code_128', 'upc_a']
-        });
-        detectorIntervalRef.current = setInterval(async () => {
-          if (!videoRef.current || videoRef.current.readyState < 2) return;
-          try {
-            const codes = await detector.detect(videoRef.current);
-            if (codes.length > 0 && codes[0].rawValue) {
-              const detectedValue = codes[0].rawValue;
-              setCodeInput(detectedValue);
-              stopCamera();
-              resolveCode(detectedValue);
-            }
-          } catch {
-            // Ignore frame errors
+    try {
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
           }
-        }, 650);
+        });
+      } catch (firstErr) {
+        if (firstErr?.name === 'OverconstrainedError' || firstErr?.name === 'ConstraintNotSatisfiedError') {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: { facingMode: 'environment' }
+          });
+        } else {
+          throw firstErr;
+        }
       }
-    } catch {
-      setCameraError('No se pudo activar la cámara (permiso denegado o sin dispositivo). Usa el campo manual.');
+      streamRef.current = stream;
+      setCameraActive(true);
+    } catch (err) {
+      const name = err?.name || '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setCameraError('Permiso de cámara denegado. Habilita el acceso a cámara para este sitio en Chrome o Safari y vuelve a intentarlo.');
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setCameraError('No se detectó cámara trasera disponible en este dispositivo. Usa el campo manual.');
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        setCameraError('La cámara está siendo utilizada por otra aplicación. Ciérrala e intenta nuevamente.');
+      } else {
+        setCameraError('No se pudo activar la cámara. Usa el campo manual de código o SKU.');
+      }
       stopCamera();
     }
   };
 
   const product = scanResult?.found ? scanResult.product : null;
   const qtyNum = Number(quantity || 0);
+  const validPositiveQty = Number.isFinite(qtyNum) && Number.isInteger(qtyNum) && qtyNum > 0;
   const currentStock = Number(product?.stock || 0);
+  const allowedTypes = Array.isArray(scanResult?.allowedMovementTypes)
+    ? scanResult.allowedMovementTypes
+    : ['ENTRY', 'EXIT', 'ADJUSTMENT'];
 
   let projectedStock = currentStock;
-  if (product && qtyNum > 0) {
+  if (product && validPositiveQty) {
     if (movementType === 'ENTRY') projectedStock = currentStock + qtyNum;
     else if (movementType === 'EXIT') projectedStock = currentStock - qtyNum;
     else if (movementType === 'ADJUSTMENT') projectedStock = currentStock + qtyNum;
@@ -139,8 +252,8 @@ export default function ScannerPage() {
 
   const handleConfirmMovement = async () => {
     if (!product) return;
-    if (qtyNum <= 0) {
-      notifyError('La cantidad debe ser mayor a cero.');
+    if (!validPositiveQty) {
+      notifyError('La cantidad debe ser un número entero mayor a cero.');
       return;
     }
     if (negativeBlocked) {
@@ -155,11 +268,12 @@ export default function ScannerPage() {
         locationId: locationId ? Number(locationId) : undefined,
         type: movementType,
         quantity: qtyNum,
-        source: String(scanResult.code || '').startsWith('SP-') ? 'qr_scan' : 'barcode_scan',
+        source: String(scanResult.code || '').toUpperCase().startsWith('SP-') ? 'qr_scan' : 'barcode_scan',
         reason,
         referenceCode: scanResult.code
       });
       notifySuccess(`Movimiento confirmado (${movementType} ${qtyNum} uds) para ${product.name}.`);
+      setAwaitingSecondConfirm(false);
       await resolveCode(scanResult.code);
       setQuantity('1');
     } catch (err) {
@@ -175,19 +289,19 @@ export default function ScannerPage() {
         <div className="page-header-info">
           <h1>Escanear QR o Código de Barras</h1>
           <p className="text-secondary">
-            Identificación inmediata con cámara o ingreso manual y confirmación humana obligatoria antes de afectar inventario.
+            Identificación inmediata con cámara trasera (Chrome Android / Safari iOS) o ingreso manual y confirmación humana obligatoria antes de afectar inventario.
           </p>
         </div>
       </div>
 
       <div className="sp-grid-2">
-        {/* Left: Dark Camera Viewfinder + Manual Fallback — Mockups 03 & 44 */}
+        {/* Left: Dark Camera Viewfinder + Manual Fallback */}
         <div className="sp-card" style={{ padding: '20px' }}>
           <div
             style={{
               backgroundColor: '#0B1F3A',
               borderRadius: '12px',
-              padding: '18px',
+              padding: '14px',
               color: '#FFFFFF',
               position: 'relative',
               minHeight: '250px',
@@ -200,13 +314,21 @@ export default function ScannerPage() {
             }}
           >
             {cameraActive ? (
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                style={{ width: '100%', maxHeight: '240px', borderRadius: '8px', objectFit: 'cover' }}
-              />
+              <div style={{ width: '100%', textAlign: 'center' }}>
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  aria-label="Visor de cámara trasera"
+                  style={{ width: '100%', maxHeight: '280px', borderRadius: '8px', objectFit: 'cover', backgroundColor: '#000' }}
+                />
+                {decoderEngine && (
+                  <div style={{ fontSize: '11px', color: '#93C5FD', marginTop: '6px' }}>
+                    Escaneando con cámara trasera · {decoderEngine}
+                  </div>
+                )}
+              </div>
             ) : (
               <div style={{ textAlign: 'center', padding: '18px' }}>
                 <div
@@ -245,7 +367,7 @@ export default function ScannerPage() {
           </div>
 
           {cameraError && (
-            <div style={{ padding: '10px 12px', borderRadius: '8px', backgroundColor: 'var(--sp-amber-light)', color: '#92400E', fontSize: '12.5px', marginBottom: '14px' }}>
+            <div role="alert" style={{ padding: '10px 12px', borderRadius: '8px', backgroundColor: 'var(--sp-amber-light)', color: '#92400E', fontSize: '12.5px', marginBottom: '14px' }}>
               {cameraError}
             </div>
           )}
@@ -260,14 +382,15 @@ export default function ScannerPage() {
             <label className="form-label" htmlFor="manual-scan-code">
               Ingreso manual (QR, código de barras o SKU)
             </label>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <input
                 id="manual-scan-code"
                 type="text"
                 className="form-input"
+                style={{ flex: '1 1 180px' }}
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value)}
-                placeholder="Ej. SP-PROD-0001 o 7441001234501"
+                placeholder="Ej. SP-PROD-00128 o STK-00128"
               />
               <Button type="submit" variant="navy" loading={resolving} icon={<Search size={15} />}>
                 Buscar
@@ -277,7 +400,7 @@ export default function ScannerPage() {
 
           <div style={{ marginTop: '14px', display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
             <span className="text-secondary">Códigos de prueba:</span>
-            {['SP-PROD-0001', 'SP-PROD-0002', '7441001234501'].map((sample) => (
+            {['SP-PROD-00128', 'STK-00128', '7501234567890'].map((sample) => (
               <button
                 key={sample}
                 type="button"
@@ -339,7 +462,8 @@ export default function ScannerPage() {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  gap: '12px'
+                  gap: '12px',
+                  flexWrap: 'wrap'
                 }}
               >
                 <div>
@@ -377,13 +501,13 @@ export default function ScannerPage() {
 
               <div className="form-group">
                 <label className="form-label">Operación a realizar</label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: '8px' }}>
                   <Button
                     type="button"
                     variant={movementType === 'ENTRY' ? 'success' : 'secondary'}
                     size="sm"
                     icon={<Plus size={14} />}
-                    onClick={() => setMovementType('ENTRY')}
+                    onClick={() => { setMovementType('ENTRY'); setAwaitingSecondConfirm(false); }}
                   >
                     Entrada
                   </Button>
@@ -392,19 +516,21 @@ export default function ScannerPage() {
                     variant={movementType === 'EXIT' ? 'danger' : 'secondary'}
                     size="sm"
                     icon={<Minus size={14} />}
-                    onClick={() => setMovementType('EXIT')}
+                    onClick={() => { setMovementType('EXIT'); setAwaitingSecondConfirm(false); }}
                   >
                     Salida
                   </Button>
-                  <Button
-                    type="button"
-                    variant={movementType === 'ADJUSTMENT' ? 'primary' : 'secondary'}
-                    size="sm"
-                    icon={<Settings2 size={14} />}
-                    onClick={() => setMovementType('ADJUSTMENT')}
-                  >
-                    Ajuste
-                  </Button>
+                  {allowedTypes.includes('ADJUSTMENT') && (
+                    <Button
+                      type="button"
+                      variant={movementType === 'ADJUSTMENT' ? 'primary' : 'secondary'}
+                      size="sm"
+                      icon={<Settings2 size={14} />}
+                      onClick={() => { setMovementType('ADJUSTMENT'); setAwaitingSecondConfirm(false); }}
+                    >
+                      Ajuste
+                    </Button>
+                  )}
                 </div>
               </div>
 
@@ -415,9 +541,11 @@ export default function ScannerPage() {
                     id="scan-qty"
                     type="number"
                     min="1"
+                    step="1"
+                    inputMode="numeric"
                     className="form-input"
                     value={quantity}
-                    onChange={(e) => setQuantity(e.target.value)}
+                    onChange={(e) => { setQuantity(e.target.value); setAwaitingSecondConfirm(false); }}
                   />
                 </div>
                 <div className="form-group">
@@ -457,17 +585,54 @@ export default function ScannerPage() {
                 </div>
               )}
 
-              <Button
-                type="button"
-                variant="primary"
-                loading={confirming}
-                disabled={negativeBlocked || qtyNum <= 0}
-                icon={<CheckCircle2 size={16} />}
-                onClick={handleConfirmMovement}
-                style={{ width: '100%' }}
-              >
-                Confirmar movimiento
-              </Button>
+              {!awaitingSecondConfirm ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={negativeBlocked || !validPositiveQty}
+                  icon={<CheckCircle2 size={16} />}
+                  onClick={() => setAwaitingSecondConfirm(true)}
+                  style={{ width: '100%' }}
+                >
+                  Confirmar movimiento
+                </Button>
+              ) : (
+                <div
+                  role="region"
+                  aria-label="Confirmación final de movimiento"
+                  style={{
+                    padding: '12px',
+                    borderRadius: '10px',
+                    border: '1px solid #93C5FD',
+                    backgroundColor: '#EFF6FF'
+                  }}
+                >
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#0B1F3A', marginBottom: '8px' }}>
+                    ¿Confirmar {movementType === 'ENTRY' ? 'entrada' : movementType === 'EXIT' ? 'salida' : 'ajuste'} de {qtyNum} {product.unit} para {product.name}?
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      loading={confirming}
+                      disabled={negativeBlocked || !validPositiveQty}
+                      icon={<CheckCircle2 size={16} />}
+                      onClick={handleConfirmMovement}
+                      style={{ flex: '1 1 160px' }}
+                    >
+                      Guardar en inventario
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={confirming}
+                      onClick={() => setAwaitingSecondConfirm(false)}
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

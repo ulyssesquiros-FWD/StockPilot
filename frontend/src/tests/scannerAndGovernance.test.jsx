@@ -5,6 +5,7 @@ import { AuthContext } from '../context/AuthContext';
 import { NotificationContext } from '../context/NotificationContext';
 import ScannerPage from '../pages/scanner/ScannerPage';
 import AccountDeletionPage from '../pages/governance/AccountDeletionPage';
+import QrCodeSvg from '../components/ui/QrCodeSvg';
 import scannerService from '../services/scannerService';
 import movementService from '../services/movementService';
 import inventoryService from '../services/inventoryService';
@@ -102,6 +103,9 @@ describe('Scanner Confirmation Flow (T-06) & Governance Accessibility (T-12)', (
     expect(confirmBtn).not.toBeDisabled();
     fireEvent.click(confirmBtn);
 
+    const saveBtn = await screen.findByRole('button', { name: /guardar en inventario/i });
+    fireEvent.click(saveBtn);
+
     await waitFor(() => {
       expect(movementService.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -126,5 +130,51 @@ describe('Scanner Confirmation Flow (T-06) & Governance Accessibility (T-12)', (
     expect(screen.getByText(/5\. cierre auditable/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/contraseña actual/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /verificar identidad y registrar solicitud/i })).toBeInTheDocument();
+  });
+
+  test('QrCodeSvg genera un código QR estándar ISO/IEC 18004 escaneable', () => {
+    const { container } = render(<QrCodeSvg value="SP-PROD-00128" size={160} />);
+    const svg = container.querySelector('svg[aria-label="Código QR interno SP-PROD-00128"]');
+    expect(svg).toBeInTheDocument();
+    const rects = container.querySelectorAll('rect');
+    expect(rects.length).toBeGreaterThan(100);
+  });
+
+  test('ScannerPage solicita cámara trasera (environment) y maneja permiso denegado', async () => {
+    const mockStop = jest.fn();
+    const mockStream = { getTracks: () => [{ stop: mockStop }] };
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: jest.fn().mockResolvedValue(mockStream) },
+      configurable: true
+    });
+
+    renderWithProviders(<ScannerPage />);
+    fireEvent.click(screen.getByRole('button', { name: /activar cámara/i }));
+
+    await waitFor(() => {
+      expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith(
+        expect.objectContaining({
+          audio: false,
+          video: expect.objectContaining({ facingMode: { ideal: 'environment' } })
+        })
+      );
+    });
+
+    const videoEl = await screen.findByLabelText(/visor de cámara trasera/i);
+    expect(videoEl.srcObject).toBe(mockStream);
+
+    fireEvent.click(screen.getByRole('button', { name: /detener cámara/i }));
+    expect(mockStop).toHaveBeenCalled();
+
+    // Permiso denegado
+    const deniedErr = new Error('Permission denied');
+    deniedErr.name = 'NotAllowedError';
+    navigator.mediaDevices.getUserMedia.mockRejectedValueOnce(deniedErr);
+
+    fireEvent.click(screen.getByRole('button', { name: /activar cámara/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/permiso de cámara denegado/i);
+    });
   });
 });

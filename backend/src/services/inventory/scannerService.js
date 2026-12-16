@@ -1,8 +1,24 @@
 const { Op } = require('sequelize');
 const models = require('../../models');
 
+function extractScannableCode(rawCode) {
+  let code = String(rawCode || '').trim();
+  if (/^https?:\/\//i.test(code)) {
+    try {
+      const parsed = new URL(code);
+      const paramCode = parsed.searchParams.get('code') || parsed.searchParams.get('sku');
+      if (paramCode && paramCode.trim()) {
+        code = paramCode.trim();
+      }
+    } catch {
+      // Keep raw string if URL parsing fails
+    }
+  }
+  return code;
+}
+
 async function resolveCode(businessId, actorUser, rawCode) {
-  const code = String(rawCode || '').trim();
+  const code = extractScannableCode(rawCode);
   const upperCode = code.toUpperCase();
 
   const product = await models.Product.findOne({
